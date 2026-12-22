@@ -44,10 +44,13 @@ public static class Builder
         Mat("Dirt", "#9A7B5F", Matte); Mat("Trunk", "#8A6A50", Matte);
         Mat("Plaster", "#F0E1C8", Matte); Mat("Roof", "#B87468", Painted); Mat("Rind", "#E6BF78", Painted); Mat("RindHole", "#A87638", Matte);
         Mat("Glow", "#FFD58A", Painted);
+        Mat("Aged", "#E6B565", Painted); Mat("Brie", "#F3E4C4", Painted); Mat("Door", "#7FA6A8", Painted); Mat("Soil", "#7A5F4C", Matte); Mat("Carrot", "#DE9358", Matte);
         foreach (var (n, c) in new[] { ("Cloth", "#EFE2CC"), ("Red", "#CB7A6E"), ("Cream", "#FBEBD2"), ("Teal", "#8FBFD6"), ("Yellow", "#EBCF8A") })
             Mat(n, c, Painted).SetFloat("_Cull", 0);
         foreach (var (n, c, wind) in new[] {
-            ("Blade1", "#86AC62", .12f), ("Blade2", "#A2C47C", .12f),
+            ("Blade1", "#86AC62", .12f), ("Blade2", "#A2C47C", .12f), ("Blade3", "#BFC783", .12f),
+            ("Gold1", "#C08A4E", .05f), ("Gold2", "#DDB067", .05f), ("Gold3", "#EFD08E", .05f),
+            ("FlagRed", "#CB7A6E", .12f), ("FlagCream", "#FBEBD2", .12f), ("FlagTeal", "#8FBFD6", .12f), ("FlagYellow", "#EBCF8A", .12f),
             ("Leaf1", "#6A8E5C", .05f), ("Leaf2", "#86AB6C", .05f), ("Leaf3", "#A6C487", .05f),
             ("Blossom1", "#D592A5", .05f), ("Blossom2", "#E8ABBC", .05f), ("Blossom3", "#F5C8D2", .05f) })
         {
@@ -57,7 +60,7 @@ public static class Builder
         foreach (var n in new[] { "Rock", "Grass", "Wood" }) scenery.SetTexture("_" + n, AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "T_" + n + ".png"));
         var foliage = Asset("Foliage", "Cheese/Foliage"); foliage.SetColor("_BaseColor", Color.white); foliage.SetFloat("_Wind", .12f);
         Baker.Clear();
-        Asset("Water", "Cheese/Waterfall"); Asset("Cloud", "Cheese/Cloud").SetColor("_Horizon", Horizon.gamma);
+        var water = Asset("Water", "Cheese/Waterfall"); water.SetColor("_Color", Hex("#7FC4D6")); water.SetColor("_Deep", Hex("#5BA3C4")); Asset("Cloud", "Cheese/Cloud").SetColor("_Horizon", Horizon.gamma);
 
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         var level = JsonUtility.FromJson<Course>(File.ReadAllText(Art + "level.json"));
@@ -234,7 +237,7 @@ public static class Builder
             var t = Child(d.mesh, root, new Vector3(d.y, d.z, d.x));
             t.localRotation = Quaternion.Euler(0, d.yaw, 0); t.localScale = Vector3.one * d.scale;
             bool distant = d.scale > 1.5f;
-            if (d.mesh == "SM_Balloon") t.gameObject.AddComponent<Decor>().sway = new Vector3(1.5f, .9f, 1.5f);
+            if (d.mesh == "SM_Balloon") { var drift = t.gameObject.AddComponent<Decor>(); drift.sway = new Vector3(3, 1.1f, 3); drift.period = 14; }
             else Solid(d.mesh, t, distant);
             Baker.Lods(t, d.mesh, lod => Baker.Parts(d.mesh, lod), .45f, !distant, distant);
             if (Isle(d.mesh)) Baker.Water(t, d.mesh);

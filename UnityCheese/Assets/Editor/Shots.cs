@@ -18,6 +18,7 @@ public static class Shots
     {
         ("7_character", new Vector3(-2.1f, 1.5f, -1.4f), new Vector3(0, .85f, -4)), ("8_wood", new Vector3(-3.2f, 1.6f, 9), new Vector3(-.5f, 0, 12.5f)),
         ("9_island", new Vector3(8, 4.5f, 12), new Vector3(19, -.5f, 21)),
+        ("10_village", new Vector3(10.5f, 2.6f, 11.5f), new Vector3(19, -.6f, 21)), ("11_vegetation", new Vector3(66, -1.2f, 61), new Vector3(71.5f, -3.1f, 65.5f)), ("12_overview", new Vector3(-26, 27, -24), new Vector3(48, -4, 46)),
     };
 
     public static void Take()
