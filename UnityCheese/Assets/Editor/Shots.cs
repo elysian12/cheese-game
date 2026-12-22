@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.Rendering.Universal;
 
 /// Fixed-camera captures for before/after comparisons. Never saves the scene.
-/// Unity -batchmode -quit -executeMethod Shots.Take -shots <folder>
+/// Unity -batchmode -quit -executeMethod Shots.Take -shots <folder> : one subfolder per quality level
 public static class Shots
 {
     static readonly (string name, Vector3 rider, float yaw)[] Ride =   // the game camera at these spots
@@ -23,12 +23,12 @@ public static class Shots
     public static void Take()
     {
         string[] args = Environment.GetCommandLineArgs();
-        string dir = args[Array.IndexOf(args, "-shots") + 1];
-        Directory.CreateDirectory(dir);
+        string root = args[Array.IndexOf(args, "-shots") + 1], dir = root;
         ShaderUtil.allowAsyncCompilation = false;
         EditorSceneManager.OpenScene("Assets/Sky.unity");
-        var rider = UnityEngine.Object.FindFirstObjectByType<CheeseRider>();
+        var rider = UnityEngine.Object.FindAnyObjectByType<CheeseRider>();
         var cam = rider.cam;
+        foreach (var g in UnityEngine.Object.FindObjectsByType<LODGroup>()) g.fadeMode = LODFadeMode.None;   // a still cannot wait for a dissolve
         var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
         cam.targetTexture = rt;
         void Snap(string name)
@@ -39,6 +39,10 @@ public static class Shots
             t.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); t.Apply();
             File.WriteAllBytes($"{dir}/{name}.png", t.EncodeToPNG());
         }
+        foreach (string level in QualitySettings.names)
+        {
+        Quality.Set(level); UnityEngine.Object.FindAnyObjectByType<Quality>().Awake();
+        Directory.CreateDirectory(dir = $"{root}/{level}");
         foreach (var (name, pos, yaw) in Ride)
         {
             rider.transform.SetPositionAndRotation(pos, Quaternion.Euler(0, yaw, 0));
@@ -47,6 +51,7 @@ public static class Shots
         }
         rider.transform.SetPositionAndRotation(Ride[0].rider, Quaternion.identity);
         foreach (var (name, eye, look) in Close) { cam.transform.position = eye; cam.transform.LookAt(look); Snap(name); }
+        }
         Debug.Log("SHOTS done");
     }
 }

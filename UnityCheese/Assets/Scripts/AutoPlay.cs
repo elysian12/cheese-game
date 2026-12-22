@@ -6,6 +6,7 @@ using UnityEngine;
 /// Exits 0 on reaching the finish, 1 on timeout. Screenshots land next to the app.
 public class AutoPlay : MonoBehaviour
 {
+    [System.NonSerialized] public bool benchmark;   // Benchmark.cs times the ride: no screenshots, no quitting
     CheeseRider rider;
     Platform[] course;
     readonly List<Vector3> path = new();
@@ -61,12 +62,12 @@ public class AutoPlay : MonoBehaviour
     void Update()
     {
         clock += Time.deltaTime;
-        if (clock > shots * 3 + 1) ScreenCapture.CaptureScreenshot(Shot($"{shots++:00}"));
+        if (!benchmark && clock > shots * 3 + 1) ScreenCapture.CaptureScreenshot(Shot($"{shots++:00}"));
         if (rider.falls != lastFalls) { lastFalls = rider.falls; Debug.Log($"AUTOTEST fell after {course[at].name} at {clock:0.0}s"); }
         if (rider.floor && rider.floor.index != at) { at = rider.floor.index; Debug.Log($"AUTOTEST on {course[at].name} at {clock:0.0}s, falls {rider.falls}"); }
-        if (rider.finished && doneAt < 0) { doneAt = clock; ScreenCapture.CaptureScreenshot(Shot("finish")); }
+        if (!benchmark && rider.finished && doneAt < 0) { doneAt = clock; ScreenCapture.CaptureScreenshot(Shot("finish")); }
         if (doneAt > 0 && clock > doneAt + 1) { Debug.Log($"AUTOTEST PASS {rider.runTime:0.0}s, falls {rider.falls}, {Time.frameCount / Time.time:0} fps"); Application.Quit(0); }
-        if (clock > 100) { Debug.Log("AUTOTEST FAIL timeout"); Application.Quit(1); }
+        if (!benchmark && clock > 100) { Debug.Log("AUTOTEST FAIL timeout"); Application.Quit(1); }
 
         float error = Vector3.SignedAngle(transform.forward, Ahead(3) - Flat(transform.position), Vector3.up) * Mathf.Deg2Rad;
         float lean = Mathf.Clamp(error * 1.2f, -.5f, .5f);

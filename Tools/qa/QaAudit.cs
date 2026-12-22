@@ -22,7 +22,7 @@ public static class QaAudit
     public static void Build()
     {
         PlayerSettings.enableFrameTimingStats = true;
-        foreach (bool dev in new[] { false, true })
+        foreach (bool dev in Environment.GetEnvironmentVariable("QA_DEV") == "0" ? new[] { false } : new[] { false, true })
         {
             var r = BuildPipeline.BuildPlayer(new[] { "Assets/Sky.unity" }, dev ? "Build/QaDev.app" : "Build/Qa.app", BuildTarget.StandaloneOSX, dev ? BuildOptions.Development : BuildOptions.None);
             if (r.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) throw new Exception("build " + r.summary.result);
@@ -50,7 +50,7 @@ public static class QaAudit
             for (int s = 0; s < m.subMeshCount; s++)
             {
                 var mat = r.sharedMaterials[Mathf.Min(s, r.sharedMaterials.Length - 1)]; var t = m.GetTriangles(s); tris += t.Length / 3;
-                bool lit = mat && mat.shader.name.Contains("Lit"); var tex = lit ? mat.GetTexture("_BaseMap") : null;
+                bool lit = mat && (mat.shader.name.Contains("Lit") || mat.shader.name == "Cheese/Scenery"); var tex = lit && mat.HasProperty("_BaseMap") ? mat.GetTexture("_BaseMap") : null;
                 for (int i = 0; i < t.Length; i += 3)
                 {
                     total++;
@@ -59,7 +59,7 @@ public static class QaAudit
                     if (n.Length > 0)
                     {
                         Vector3 avg = n[t[i]] + n[t[i + 1]] + n[t[i + 2]]; if (avg.sqrMagnitude < 1e-6f || float.IsNaN(avg.x)) zero++;
-                        else if (lit && Vector3.Dot(l2w.MultiplyVector(avg).normalized, g.normalized) < -.05f) { flipped++; flipBy[f.name + "/" + mat.name] = flipBy.GetValueOrDefault(f.name + "/" + mat.name) + 1; }
+                        else if (lit && Vector3.Dot(l2w.MultiplyVector(avg).normalized, g.normalized) < -.05f) { flipped++; string id = m.name + "/" + mat.name; flipBy[id] = flipBy.GetValueOrDefault(id) + 1; }
                     }
                     if (!tex || uv.Length == 0) continue;
                     Vector2 p = uv[t[i + 1]] - uv[t[i]], q = uv[t[i + 2]] - uv[t[i]]; double ua = Math.Abs(p.x * q.y - p.y * q.x) / 2;
@@ -95,7 +95,7 @@ public static class QaAudit
         var urp = (UniversalRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
         Line($"pipeline {urp.name}; quality {string.Join(",", QualitySettings.names)} current {QualitySettings.names[QualitySettings.GetQualityLevel()]}; vSync {QualitySettings.vSyncCount}; SRP batcher {urp.useSRPBatcher}; HDR {urp.supportsHDR}; MSAA {urp.msaaSampleCount}; shadows {urp.mainLightShadowmapResolution} distance {urp.shadowDistance} cascades {urp.shadowCascadeCount}; mac APIs {string.Join(",", PlayerSettings.GetGraphicsAPIs(BuildTarget.StandaloneOSX))}; backend {PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone)}; aniso {QualitySettings.anisotropicFiltering}; mip limit {QualitySettings.globalTextureMipmapLimit}");
         Flicker();
-        foreach (var s in new[] { "Cheese/Foliage", "Cheese/Waterfall", "Cheese/Cloud", "Cheese/Cloud Sea", "Cheese/Sky", "Universal Render Pipeline/Lit" })
+        foreach (var s in new[] { "Cheese/Scenery", "Cheese/Foliage", "Cheese/Waterfall", "Cheese/Cloud", "Cheese/Cloud Sea", "Cheese/Sky", "Universal Render Pipeline/Lit" })
         {
             var sh = Shader.Find(s); var code = typeof(ShaderUtil).GetMethod("GetSRPBatcherCompatibilityCode", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public); var inst = typeof(ShaderUtil).GetMethod("HasInstancing", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
             var why = typeof(ShaderUtil).GetMethod("GetSRPBatcherCompatibilityIssueReason", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
@@ -118,6 +118,7 @@ public static class QaAudit
             if (r.sharedMaterials.Any(m => m && (m.shader.name is "Cheese/Cloud Sea" or "Cheese/Cloud"))) r.enabled = false;
             r.sharedMaterials = r.sharedMaterials.Select(m => { if (!m || !(m.HasProperty("_Wind") || m.name == "Water")) return m; var c = new Material(m); if (c.HasProperty("_Wind")) c.SetFloat("_Wind", 0); else c.shader = Shader.Find("Universal Render Pipeline/Unlit"); return c; }).ToArray();
         }
+        foreach (var g in UnityEngine.Object.FindObjectsByType<LODGroup>()) g.fadeMode = LODFadeMode.None;         // no half-finished dissolves
         RenderSettings.skybox = null; cam.clearFlags = CameraClearFlags.SolidColor;
         foreach (var (name, pos, yaw) in new[] { ("start", new Vector3(0, .5f, -4), 0f), ("ramp", new Vector3(0, 1.1f, 28), 0), ("turn", new Vector3(0, 2.8f, 47), 50), ("beam", new Vector3(12, 2.8f, 47.8f), 90), ("steps", new Vector3(60, .2f, 47.8f), 90), ("finish", new Vector3(90.7f, 1.3f, 60), 0) })
         {
@@ -174,6 +175,42 @@ public static class QaAudit
             if (f == 200) { o.AppendLine(Now("as shipped, GPU instancing ticked on every material")); Inst(false); }
             if (f == 400) { o.AppendLine(Now("instancing unticked")); GraphicsSettings.useScriptableRenderPipelineBatching = false; }
             if (f == 600) { o.AppendLine(Now("instancing unticked, SRP Batcher off")); File.WriteAllText(Out + "/batcher.txt", o.ToString()); EditorApplication.Exit(0); }
+        };
+    }
+
+    /// Frame Debugger dump of the start view: one line per event, with the reason each batch was broken. QA_LEVEL picks the quality level.
+    [InitializeOnLoadMethod]
+    static void FrameEvents()
+    {
+        if (Environment.GetEnvironmentVariable("QA_MODE") != "framedebug") return;
+        const BindingFlags any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        var types = typeof(Editor).Assembly.GetTypes(); var util = types.First(t => t.Name == "FrameDebuggerUtility"); var dataType = types.First(t => t.Name == "FrameDebuggerEventData");
+        string level = Environment.GetEnvironmentVariable("QA_LEVEL") ?? "Medium"; int f = 0, at = 0, wait = 0; var o = new StringBuilder();
+        object Call(string n, params object[] a) => util.GetMethods(any).First(m => m.Name == n && m.GetParameters().Length == a.Length).Invoke(null, a);
+        EditorApplication.update += () =>
+        {
+            if (!EditorApplication.isPlaying) return;
+            if (f % 50 == 0 || wait == 0 && at % 20 == 0) Debug.Log($"FD update {f} event {at}");
+            try
+            {
+                if (f++ == 5) { Quality.Set(level); SceneManager.LoadScene(0); }
+                if (f == 12) UnityEngine.Object.FindAnyObjectByType<CheeseRider>().enabled = false;
+                if (f == 120) EditorApplication.isPaused = true;                          // as the Frame Debugger window does
+                if (f == 125) Call("SetEnabled", true, Call("GetRemotePlayerGUID"));
+                if (f < 150) return;
+                int count = (int)util.GetProperty("count", any).GetValue(null);
+                if (count == 0 && f < 2000) { UnityEditorInternal.InternalEditorUtility.RepaintAllViews(); return; }
+                if (wait == 0) { util.GetProperty("limit", any).SetValue(null, at + 1); EditorApplication.QueuePlayerLoopUpdate(); UnityEditorInternal.InternalEditorUtility.RepaintAllViews(); }
+                if (++wait < 4) return;
+                var d = Activator.CreateInstance(dataType); bool ok = (bool)Call("GetFrameEventData", at, d);
+                if (!ok && wait < 12) return;
+                object F(string n) => dataType.GetField(n, any)?.GetValue(d);
+                var all = (Array)Call("GetFrameEvents"); if (at >= all.Length) return; var ev = all.GetValue(at); object type = ev.GetType().GetField("m_Type", any)?.GetValue(ev);
+                o.AppendLine($"{at}|{type}|{Call("GetFrameEventInfoName", at)}|draws {F("m_DrawCallCount")}|instances {F("m_InstanceCount")}|vertices {F("m_VertexCount")}|{F("m_RealShaderName") ?? F("m_OriginalShaderName")}|{F("m_PassLightMode")}|break {((string[])Call("GetBatchBreakCauseStrings"))[(int)F("m_BatchBreakCause")]}");
+                wait = 0; if (++at < count) return;
+            }
+            catch (Exception e) { o.AppendLine("ERROR " + e); o.AppendLine(string.Join(",", util.GetMembers(any).Select(m => m.ToString()))); o.AppendLine(string.Join(",", dataType.GetFields(any).Select(m => m.Name))); }
+            File.WriteAllText($"{Out}/framedebug_{level}.txt", o.ToString()); EditorApplication.Exit(0);
         };
     }
 

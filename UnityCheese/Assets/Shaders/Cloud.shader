@@ -10,6 +10,7 @@ Shader "Cheese/Cloud"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_fragment _ CHEESE_LITE
             #include "Noise.hlsl"
             CBUFFER_START(UnityPerMaterial)
             float4 _Lit, _Shade, _Horizon;
@@ -20,7 +21,7 @@ Shader "Cheese/Cloud"
             {
                 float3 to = i.w - _WorldSpaceCameraPos; float dist = length(to); to /= dist;
                 float3 n = normalize(i.n);
-                float puff = Fbm(i.w.xy * .9 + i.w.z * .7, 4);
+                float puff = FBM4(i.w.xy * .9 + i.w.z * .7);
                 float a = smoothstep(.12, 1.0, saturate(dot(n, -to)) + (puff - .5) * .7);   // wispy silhouettes
                 float l = saturate(dot(n, _MainLightPosition.xyz) * .5 + .5 + (puff - .5) * .35 + n.y * .15);
                 float s = saturate(dot(to, _MainLightPosition.xyz));

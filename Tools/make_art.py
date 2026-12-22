@@ -161,7 +161,7 @@ def slab(verts, x0, x1, y0, y1, z0, z1, faces, uvs):
         for k in f:
             q = [verts[i+k][j]-lo[j] for j in range(3)]
             uvs.append((q[ax]/3+o, (strip+.03+.94*(sum(q)-q[ax])/across)/ROWS))   # grain along the longest side
-def box_mesh(name, boxes, bevel=.012):
+def box_mesh(name, boxes, bevel=.012, segments=2):
     """boxes: (x0, x1, y0, y1, z0, z1[, material])"""
     V, F, U, mats, idx = [], [], [], [], []
     for bx in boxes:
@@ -173,8 +173,9 @@ def box_mesh(name, boxes, bevel=.012):
     me.polygons.foreach_set("material_index", idx)
     l = me.uv_layers.new(); l.data.foreach_set("uv", np.array(U).ravel()); me.validate()
     o = bpy.data.objects.new(name, me); S.collection.objects.link(o)
-    bv = o.modifiers.new("b", "BEVEL"); bv.width = bevel; bv.segments = 2; apply_mods(o); return o
-def platform(p):
+    if bevel: bv = o.modifiers.new("b", "BEVEL"); bv.width = bevel; bv.segments = segments; apply_mods(o)
+    return o
+def platform(p, lod=0):                                    # LOD1: one bevel step, plain bolts. LOD2: plain planks, no bolts.
     L, W, T = p["L"]/100, p["W"]/100, level.THICK/100
     n = round(L/.4); w = L/n; bs, bolts = [], []
     for i in range(n):                                    # deck planks across the path, all flush on top
@@ -184,10 +185,14 @@ def platform(p):
     bs += [(-L/2+.1, L/2-.1, y-.09, y+.09, -T, -.10) for y in (-W/2+.25, W/2-.25)]
     bs += [(-L/2+.02, L/2-.02, y-.03, y+.03, -.30, -.025) for y in (-W/2, W/2)]              # side boards
     bs += [(x-.10, x+.10, -W/2+.1, W/2-.1, -T+.02, -.22) for x in np.linspace(-L/2+.6, L/2-.6, max(2, round(L/3)))]
-    return join([box_mesh(level.mesh_name(p), bs, .028), box_mesh("bolts", bolts, .006)], level.mesh_name(p))   # soft rounded planks
+    name = level.mesh_name(p)+(f"_LOD{lod}" if lod else "")
+    return join([box_mesh(name, bs, (.028, .028, 0)[lod], 2-lod)]+([box_mesh("bolts", bolts, 0 if lod else .006)] if lod < 2 else []), name)   # soft rounded planks
 P = level.platforms(); meshes = {}
 for p in P:
-    if level.mesh_name(p) not in meshes: meshes[level.mesh_name(p)] = platform(p)
+    if level.mesh_name(p) in meshes: continue
+    dice = random.getstate(); meshes[level.mesh_name(p)] = platform(p); after = random.getstate()
+    for lod in (1, 2): random.setstate(dice); o = platform(p, lod); meshes[o.name] = o      # same dice: the same planks
+    random.setstate(after)
 
 for o in [cheese, mouse, *meshes.values()]: export(o)
 print("TRIS", {o.name: sum(len(f.vertices)-2 for f in o.data.polygons) for o in (cheese, mouse)},

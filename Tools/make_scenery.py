@@ -1,7 +1,7 @@
 """blender -b --python Tools/make_scenery.py : runs make_art.py, then models the scenery into Art/."""
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from make_art import *
-from make_art import ART, S, M, P
+from make_art import ART, S, M, P, mouse, cheese
 from mathutils import noise as mn
 import bmesh
 for o in list(S.collection.objects):
@@ -42,8 +42,8 @@ def stone_uv(o, c=(0, 0, 0)):
         for l in f.loop_indices:
             d = o.data.vertices[o.data.loops[l].vertex_index].co-Vector(c); uvl[l].uv = (.5+d[a]/8, .66+d[b]/16)
     return o
-def rock(loc, r, seed):
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1); o = bpy.context.object
+def rock(loc, r, seed, detail=3):
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=detail, radius=1); o = bpy.context.object
     for v in o.data.vertices:
         n = mn.noise(v.co*1.3+Vector((seed*7.1, 0, 0)))*.5+mn.noise(v.co*3+Vector((0, seed*3.3, 0)))*.15
         v.co = Vector((v.co.x, v.co.y*.85, v.co.z*.7))*(1+n)*r+Vector(loc)
@@ -55,6 +55,32 @@ class Tris:
     def add(s, pts, n, m, uv=None):
         i = len(s.V); s.V += pts; s.N += [n]*len(pts); s.F.append(list(range(i, i+len(pts)))); s.I.append(m); s.U += uv or [(0, 0)]*len(pts)
     def obj(s, name): return mesh_obj(name, s.V, s.F, s.mats, s.I, s.U, s.N)
+    def thin(s, keep, grow, flowers=0):
+        """Fewer, bigger leaves and blades covering the same area. Lower keeps are subsets of higher ones, so nothing jumps between LODs."""
+        o = Tris(s.mats); petal = 0; order = random.Random(5).sample(range(1000), 1000)
+        for i, f in enumerate(s.F):
+            p = [Vector(s.V[k]) for k in f]; blade = len(f) == 3; g = grow
+            if s.I[i] > 1 and "Blade1" in s.mats:                                # flower: five petals live or die together
+                petal += 1
+                if not flowers or ((petal-1)//5) % flowers: continue
+                g = 1
+            elif order[i % 1000] >= keep*1000: continue
+            c = (p[0]+p[1])/2 if blade else sum(p, Vector())/len(p)              # blades widen from the root, leaves from the middle
+            o.add([c+Vector(((q-c).x*g, (q-c).y*g, (q-c).z*(1 if blade else g))) for q in p], s.N[f[0]], s.I[i], [s.U[k] for k in f])
+        return o
+def simplify(objs, ratio, name):
+    """One joined copy of objs, collapsed to ratio of its triangles."""
+    out = []
+    for o in objs: c = o.copy(); c.data = o.data.copy(); S.collection.objects.link(c); c.hide_set(False); out.append(c)
+    o = join(out, name); d = o.modifiers.new("d", "DECIMATE"); d.ratio = ratio; apply_mods(o); return o
+def fix_normals(o):
+    """Smooth normals, except where a tight fold would make one point away from its own face."""
+    me = o.data; vn = [Vector(v.vector) for v in me.vertex_normals]; ln = []
+    for f in me.polygons:
+        for l in f.loop_indices:
+            n = vn[me.loops[l].vertex_index].copy(); d = n.dot(f.normal)
+            ln.append((n+f.normal*(.35-d)).normalized() if d < .35 else n)
+    me.normals_split_custom_set([tuple(n) for n in ln]); return o
 def tree(loc, h, leaves, solids, blossom):
     loc = Vector(loc); lean = Vector((random.uniform(-.12, .12), random.uniform(-.12, .12), 1))*h
     top = loc+lean*.62; bend = Vector((random.uniform(-.2, .2), random.uniform(-.2, .2), 0))
@@ -80,7 +106,7 @@ def island(name, R, depth, seed, hill, trees=(), clear=0, grass=2600, flowers=70
     def height(x, y):
         d = min(1, math.hypot(x, y)/rim(math.atan2(y, x)))
         return (hill*(.5+mn.noise(Vector((x, y, 0))*.16+off))*(1-d*d)-.55*d**6)
-    seg, nt, nb = 96, 16, 13; V, F, I, U, SM = [(0, 0, height(0, 0))], [], [], [], []
+    seg, nt, nb = 96, 16, 13; V = [(0, 0, height(0, 0))]
     ring = lambda k: 1+(k-1)*seg
     for k in range(1, nt+1):
         for j in range(seg):
@@ -98,17 +124,20 @@ def island(name, R, depth, seed, hill, trees=(), clear=0, grass=2600, flowers=70
     girth = np.linalg.norm(np.roll(cliff, -1, 1)-cliff, axis=2).sum(1); wraps = [max(1, round(girth[0]/8))]
     for k in range(1, nb-1):                               # fewer repeats as the island narrows, changed only when it would show
         want = max(1, (girth[k]+girth[k+1])/16); wraps.append(max(1, round(want)) if wraps[-1]/want > 1.45 else wraps[-1])
-    def face(f, m, sm, uvs=None):
-        F.append(f); I.append(m); SM.append(sm); U.extend(uvs or [(V[i][0]/4, V[i][1]/4) for i in f])
-    for j in range(seg): face([0, 1+j, 1+(j+1) % seg], 0, True)
-    for k in range(1, nt+nb):
-        a, b = ring(k), ring(k+1)
-        for j in range(seg):
-            jj = (j+1) % seg; c = k-nt-1
-            face([a+j, b+j, b+jj, a+jj], 0 if k < nt else 1 if k == nt else 2, k <= nt,
-                 [(u/seg*wraps[c], v_[r, u % seg]) for u, r in ((j, c), (j, c+1), (j+1, c+1), (j+1, c))] if c >= 0 else None)
-    last = ring(nt+nb); face([last+j for j in range(seg)], 2, False, [(V[last+j][0]/8, .05+V[last+j][1]/16) for j in range(seg)])
-    ground = mesh_obj("Ground", V, F, ["Grass", "Dirt", "Rock"], I, U)   # smooth shading: soft carved stone, no facets
+    def ground(name, step, rings):                         # every step-th spoke and only these rings, on the very same surface
+        F, I, U = [], [], []; js = range(0, seg, step)
+        def face(f, m, uvs=None): F.append(f); I.append(m); U.extend(uvs or [(V[i][0]/4, V[i][1]/4) for i in f])
+        for j in js: face([0, ring(rings[0])+j, ring(rings[0])+(j+step) % seg], 0)
+        for k, k2 in zip(rings, rings[1:]):
+            a, b, c = ring(k), ring(k2), k-nt-1
+            for j in js:
+                jj = (j+step) % seg
+                face([a+j, b+j, b+jj, a+jj], 0 if k < nt else 1 if k == nt else 2,
+                     [(u/seg*wraps[c], v_[r, u % seg]) for u, r in ((j, c), (j, k2-nt-1), (j+step, k2-nt-1), (j+step, c))] if c >= 0 else None)
+        last = ring(nt+nb); face([last+j for j in js], 2, [(V[last+j][0]/8, .05+V[last+j][1]/16) for j in js])
+        used = sorted({i for f in F for i in f}); at = {i: n for n, i in enumerate(used)}
+        return fix_normals(mesh_obj(name, [V[i] for i in used], [[at[i] for i in f] for f in F], ["Grass", "Dirt", "Rock"], I, U))
+    grounds = [ground("Ground", 1, list(range(1, nt+nb+1))), ground("Ground", 2, [2, 5, 8, 11, 14, 16, 17, 19, 21, 23, 25, 27, 29]), ground("Ground", 2, [4, 9, 13, 16, 17, 19, 21, 23, 25, 27, 29])]
     leaves, blades, solids = Tris(["Leaf1", "Leaf2", "Leaf3", "Blossom1", "Blossom2", "Blossom3"]), Tris(["Blade1", "Blade2", "Cream", "Red", "Yellow"]), []
     def spot(lo, hi):
         a = random.uniform(0, TAU); r = rim(a)*math.sqrt(random.uniform(lo*lo, hi*hi)); return r*math.cos(a), r*math.sin(a)
@@ -125,12 +154,14 @@ def island(name, R, depth, seed, hill, trees=(), clear=0, grass=2600, flowers=70
         for k in range(5):
             a = a0+k*TAU/5
             blades.add([(x, y, z), (x+r*math.cos(a-.5), y+r*math.sin(a-.5), z+.02), (x+r*1.3*math.cos(a), y+r*1.3*math.sin(a), z+.03), (x+r*math.cos(a+.5), y+r*math.sin(a+.5), z+.02)], (0, 0, 1), m, [(0, .7)]*4)
+    stones = []
     for k in range(rocks):
-        x, y = spot(max(lo, .55), .92); solids.append(rock((x, y, height(x, y)), random.uniform(.25, .8), seed*10+k))
+        x, y = spot(max(lo, .55), .92); stones.append(((x, y, height(x, y)), random.uniform(.25, .8), seed*10+k))
     for k in range(4):                                     # loose boulders hanging in the air below
-        a = random.uniform(0, TAU); solids.append(rock((math.cos(a)*R*1.12, math.sin(a)*R*1.12, -random.uniform(2, depth*.7)), random.uniform(.4, 1.1), seed*20+k))
-    objs = [ground, blades.obj("Grass")]
+        a = random.uniform(0, TAU); stones.append(((math.cos(a)*R*1.12, math.sin(a)*R*1.12, -random.uniform(2, depth*.7)), random.uniform(.4, 1.1), seed*20+k))
+    objs = [grounds[0], blades.obj("Grass")]
     if leaves.V: objs.append(leaves.obj("Leaves"))
+    water = []
     if waterfall is not None:
         a = waterfall; r = rim(a); d = Vector((math.cos(a), math.sin(a), 0)); side = Vector((-d.y, d.x, 0))
         pts = [(r*.45, height(d.x*r*.45, d.y*r*.45)+.05), (r*.75, height(d.x*r*.75, d.y*r*.75)+.07), (r*.95, height(d.x*r*.95, d.y*r*.95)+.10), (r+.35, -.55), (r+.75, -1.6), (r+1.0, -4), (r+1.15, -8), (r+1.25, -13), (r+1.3, -19)]
@@ -141,11 +172,15 @@ def island(name, R, depth, seed, hill, trees=(), clear=0, grass=2600, flowers=70
             for k in range(5): VV.append(d*rr+side*(k/2-1)*w+Vector((0, 0, z))+d*(.15*(1-(k/2-1)**2) if i > 2 else 0)); UU.append((k/4, dist))
         for i in range(len(pts)-1):
             for k in range(4): FF.append([i*5+k, i*5+k+1, (i+1)*5+k+1, (i+1)*5+k])
-        objs.append(mesh_obj("Water", VV, FF, ["Water"], [0]*len(FF), [UU[i] for f in FF for i in f]))
-    solids += extra(height)
+        water.append(mesh_obj("Water", VV, FF, ["Water"], [0]*len(FF), [UU[i] for f in FF for i in f]))
+    objs += water; solids += extra(height)
     if extra is mill_tower:                                # marks where Unity mounts the turning sails
         hub = ball((2.1, 0, 5.1+height(0, 0)), .12, "Iron", seg=8); hub.name = hub.data.name = "Hub"; objs.append(hub)
-    objs.append(join(solids, "Props")); export_group(objs, name); return objs
+    for lod, detail, ratio, leaf, blade, flowers in ((1, 2, .35, (.5, 1.32), (.8, 1.2), 1), (2, 1, .12, (.24, 1.85), (.35, 1.9), 0)):
+        low = [grounds[lod], blades.thin(*blade, flowers).obj("Grass"), join(([simplify(solids, ratio, "p")] if solids else [])+[rock(*s, detail if s[0][2] > -1.5 else 2) for s in stones], "Props")]
+        if leaves.V: low.append(leaves.thin(*leaf).obj("Leaves"))
+        export_group(low, f"{name}_LOD{lod}")
+    objs.append(join(solids+[rock(*s) for s in stones], "Props")); export_group(objs, name); return objs
 
 # ---------- buildings ----------
 def cheese_house(h):
@@ -231,6 +266,14 @@ for i in range(3):
     c = join(bs, f"SM_Cloud{i}"); r = c.modifiers.new("r", "REMESH"); r.mode = "VOXEL"; r.voxel_size = .22; r.use_smooth_shade = True
     s = c.modifiers.new("s", "SMOOTH"); s.iterations = 6; apply_mods(c); export_group([c], c.name)
 
+# ---------- lighter copies of everything else ----------
+GROUPS["SM_Mouse"], GROUPS["SM_Cheese"] = [mouse], [cheese]
+for o in (mouse, cheese): o.matrix_world = Matrix()        # make_art posed them for its preview pictures
+for name, (r1, r2) in {"SM_Mouse": (.4, .12), "SM_Cheese": (.45, .15), "SM_Finish": (.3, .1), "SM_Balloon": (.35, .1), "SM_Sails": (.35, .12), "SM_Lantern": (.6, .25),
+                       **{n: (.35, .12) for n in GROUPS if "Bunting" in n}, **{f"SM_Cloud{i}": (.2, .08) for i in range(3)}}.items():
+    flags = [o for o in GROUPS[name] if o.name[0] == "f"]                      # single triangles already
+    for lod, k in ((1, r1), (2, r2)):
+        export_group([simplify([o for o in GROUPS[name] if o not in flags], k, "m")]+[simplify([o], 1, "f") for o in flags], f"{name}_LOD{lod}")
 print("SCENERY TRIS", {n: sum(len(f.vertices)-2 for o in os for f in o.data.polygons) for n, os in GROUPS.items()})
 # ---------- line-up preview ----------
 x = 0

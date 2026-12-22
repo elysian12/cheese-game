@@ -1,0 +1,23 @@
+0 | SRPBatch | MainLightShadow/Shadows.DrawSRPBatcher | draws 14 | vertices 77348 | Cheese/Foliage | break SRP: First call from ScriptableRenderLoopJob
+1 | DrawProcedural | (RP 1:0) Blit Color LUT/ColorGradingLUT | draws 1 | vertices 3 | Hidden/Universal Render Pipeline/LutBuilderLdr | break Unknown reason.
+2 | SRPBatch | (RP 2:0) DrawOpaqueObjects/RenderLoop.DrawSRPBatcher | draws 34 | vertices 111523 | Cheese/Scenery | break SRP: First call from ScriptableRenderLoopJob
+3 | SRPBatch | (RP 2:0) DrawOpaqueObjects/RenderLoop.DrawSRPBatcher | draws 17 | vertices 294529 | Cheese/Foliage | break SRP: Node have different shaders.
+4 | SRPBatch | (RP 2:0) DrawOpaqueObjects/RenderLoop.DrawSRPBatcher | draws 1 | vertices 2489 | Universal Render Pipeline/Lit | break SRP: Node have different shaders.
+5 | SRPBatch | (RP 2:0) DrawOpaqueObjects/RenderLoop.DrawSRPBatcher | draws 4 | vertices 7466 | Universal Render Pipeline/Lit | break SRP: Node use different shader keywords
+6 | SRPBatch | (RP 2:0) DrawOpaqueObjects/RenderLoop.DrawSRPBatcher | draws 3 | vertices 4788 | Universal Render Pipeline/Lit | break SRP: Node use different shader keywords
+7 | DynamicGeometry | (RP 2:0) DrawOpaqueObjects/RenderLoop.Draw | draws 1 | vertices 1944 | Cheese/Foliage | break SRP: Node is not compatible with SRP batcher
+8 | SRPBatch | (RP 2:0) DrawOpaqueObjects/RenderLoop.DrawSRPBatcher | draws 1 | vertices 14641 | Cheese/Cloud Sea | break SRP: First call from ScriptableRenderLoopJob
+9 | Mesh | (RP 2:0) DrawSkybox/Camera.RenderSkybox | draws 1 | vertices 5040 | Cheese/Sky | break Unknown reason.
+10 | SRPBatch | (RP 2:0) DrawTransparentObjects/RenderLoop.DrawSRPBatcher | draws 5 | vertices 450 | Cheese/Waterfall | break SRP: First call from ScriptableRenderLoopJob
+11 | SRPBatch | (RP 2:0) DrawTransparentObjects/RenderLoop.DrawSRPBatcher | draws 13 | vertices 12228 | Cheese/Cloud | break SRP: Node have different shaders.
+12 | DrawProcedural | Bloom/BloomPrefilter | draws 1 | vertices 3 | Hidden/Universal Render Pipeline/Bloom | break Unknown reason.
+13 | DrawProcedural | Bloom/BloomDownsample | draws 1 | vertices 3 | Hidden/Universal Render Pipeline/Bloom | break Unknown reason.
+14 | DrawProcedural | Bloom/BloomDownsample | draws 1 | vertices 3 | Hidden/Universal Render Pipeline/Bloom | break Unknown reason.
+15 | DrawProcedural | Bloom/BloomDownsample | draws 1 | vertices 3 | Hidden/Universal Render Pipeline/Bloom | break Unknown reason.
+16 | DrawProcedural | Bloom/BloomDownsample | draws 1 | vertices 3 | Hidden/Universal Render Pipeline/Bloom | break Unknown reason.
+17 | DrawProcedural | Bloom/BloomDownsample | draws 1 | vertices 3 | Hidden/Universal Render Pipeline/Bloom | break Unknown reason.
+18 | DrawProcedural | Bloom/BloomDownsample | draws 1 | vertices 3 | Hidden/Universal Render Pipeline/Bloom | break Unknown reason.
+19 | DrawProcedural | Bloom/BloomUpsample | draws 1 | vertices 3 | Hidden/Universal Render Pipeline/Bloom | break Unknown reason.
+20 | DrawProcedural | Bloom/BloomUpsample | draws 1 | vertices 3 | Hidden/Universal Render Pipeline/Bloom | break Unknown reason.
+21 | DrawProcedural | Bloom/BloomUpsample | draws 1 | vertices 3 | Hidden/Universal Render Pipeline/Bloom | break Unknown reason.
+22 | DrawProcedural | ExecuteRenderGraph/(RP 3:0) UberPostProcess | draws 1 | vertices 3 | Hidden/Universal Render Pipeline/UberPost | break Unknown reason.

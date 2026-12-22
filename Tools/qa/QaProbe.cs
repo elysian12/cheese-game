@@ -36,7 +36,7 @@ public class QaProbe : MonoBehaviour
         if (Mode == "perf") yield return Perf();
         if (Mode == "keys") yield return Keys();
         if (Mode == "capture") yield return Capture();
-        if (Mode == "batcher") yield break;
+        if (Mode is "batcher" or "framedebug") yield break;
         File.WriteAllText($"{Out}/{Mode}.txt", log.ToString());
         Debug.Log($"QA {Mode} done, {bad} failed");
 #if UNITY_EDITOR

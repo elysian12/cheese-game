@@ -43,7 +43,7 @@ public static class Builder
         Mat("Grass", "#FFFFFF", Matte, "T_Grass"); Mat("Rock", "#FFFFFF", Matte, "T_Rock");
         Mat("Dirt", "#9A7B5F", Matte); Mat("Trunk", "#8A6A50", Matte);
         Mat("Plaster", "#F0E1C8", Matte); Mat("Roof", "#B87468", Painted); Mat("Rind", "#E6BF78", Painted); Mat("RindHole", "#A87638", Matte);
-        Mat("Glow", "#FFD58A", Painted, null, new Color(1f, .42f, .10f) * 2.4f);
+        Mat("Glow", "#FFD58A", Painted);
         foreach (var (n, c) in new[] { ("Cloth", "#EFE2CC"), ("Red", "#CB7A6E"), ("Cream", "#FBEBD2"), ("Teal", "#8FBFD6"), ("Yellow", "#EBCF8A") })
             Mat(n, c, Painted).SetFloat("_Cull", 0);
         foreach (var (n, c, wind) in new[] {
@@ -53,11 +53,16 @@ public static class Builder
         {
             var leaf = Asset(n, "Cheese/Foliage"); leaf.SetColor("_BaseColor", Hex(c)); leaf.SetFloat("_Wind", wind);
         }
+        var scenery = Asset("Scenery", "Cheese/Scenery");
+        foreach (var n in new[] { "Rock", "Grass", "Wood" }) scenery.SetTexture("_" + n, AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "T_" + n + ".png"));
+        var foliage = Asset("Foliage", "Cheese/Foliage"); foliage.SetColor("_BaseColor", Color.white); foliage.SetFloat("_Wind", .12f);
+        Baker.Clear();
         Asset("Water", "Cheese/Waterfall"); Asset("Cloud", "Cheese/Cloud").SetColor("_Horizon", Horizon.gamma);
 
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         var level = JsonUtility.FromJson<Course>(File.ReadAllText(Art + "level.json"));
         var course = level.platforms;
+        int dressed = 0;
         for (int i = 0; i < course.Length; i++)
         {
             P p = course[i];
@@ -70,7 +75,16 @@ public static class Builder
             plat.checkpoint = p.tag == "Checkpoint"; plat.finish = p.tag == "Finish";
             Bounds b = Model(p.mesh, go.transform, go.transform.position);
             if (p.pitch == 0) Near(p.yaw == 0 ? b.size.z : b.size.x, plat.length, p.mesh);
+            Object.DestroyImmediate(go.transform.Find("Model").gameObject);
+            var toDeck = go.transform.worldToLocalMatrix;                         // lanterns, bunting and finish arch join their deck's draw
+            var on = level.scenery.Where(d => !Isle(d.mesh) && d.mesh != "SM_Balloon" && Mathf.Abs(d.z - p.z / 100) < .01f && box.bounds.SqrDistance(new Vector3(d.y, d.z, d.x)) < .25f).ToArray();
+            dressed += on.Length;
+            Baker.Lods(go.transform, p.mesh + "_" + p.name, lod => Baker.Parts(p.mesh, lod).Concat(on.SelectMany(d => Baker.Parts(d.mesh, lod,
+                toDeck * Matrix4x4.TRS(new Vector3(d.y, d.z, d.x), Quaternion.Euler(0, d.yaw, 0), Vector3.one * d.scale)))).ToList(), .12f);                 // decks switch far away, never where the player lands
         }
+
+        int loose = level.scenery.Count(d => !Isle(d.mesh) && d.mesh != "SM_Balloon");
+        if (dressed != loose) throw new Exception($"{dressed} of {loose} course props found a deck");
 
         var rider = new GameObject("Rider").AddComponent<CheeseRider>();
         rider.transform.position = new Vector3(0, .6f, -course[0].L / 200 + 2);
@@ -84,6 +98,7 @@ public static class Builder
         Bounds m = Model("SM_Mouse", rider.mouse, rider.mouse.position);
         Vector3 back = rider.mouse.position - m.min, front = m.max - rider.mouse.position;
         if (!(back.z > front.z && front.y > .5f)) throw new Exception($"mouse is not facing +Z: {m}"); // tail is the longest side
+        Baker.Swap(rider.wheel, "SM_Cheese", true, 0); Baker.Swap(rider.mouse, "SM_Mouse", true);
 
         rider.crumbs = Particles("Crumbs", rider.transform, new Vector3(0, -.42f, -.25f), "Cheese", .035f, .09f, .7f, 1.6f, 1);
         rider.puff = Particles("Puff", rider.transform, new Vector3(0, -.45f, 0), "Cream", .05f, .12f, .5f, 2.4f, .6f);
@@ -103,6 +118,24 @@ public static class Builder
     }
 
     /// Batch entry point: level, then the Mac app.
+    /// Unity -batchmode -quit -buildTarget Android -executeMethod Builder.BuildApk : the benchmark APK (debug-signed, not for the store).
+    public static void BuildApk()
+    {
+        var android = UnityEditor.Build.NamedBuildTarget.Android;
+        PlayerSettings.SetApplicationIdentifier(android, "com.cheeserider.game");
+        PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
+        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+        PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLES3 });
+        PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+        PlayerSettings.enableFrameTimingStats = true;                            // GPU times in the report
+        BuildLevel();
+        EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC;
+        var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = "Build/CheeseRider-benchmark.apk", target = BuildTarget.Android, extraScriptingDefines = new[] { "CHEESE_BENCHMARK" } });
+        if (r.summary.result != BuildResult.Succeeded) throw new Exception($"apk build {r.summary.result}, {r.summary.totalErrors} errors");
+        Debug.Log("CHEESE apk built");
+    }
+
     public static void BuildApp()
     {
         BuildLevel();
@@ -135,35 +168,76 @@ public static class Builder
             urp = UniversalRenderPipelineAsset.Create(renderer);
             AssetDatabase.CreateAsset(urp, dir + "URP.asset");
         }
-        urp.supportsHDR = true; urp.msaaSampleCount = 4; urp.shadowDistance = 90; urp.shadowCascadeCount = 4;
-        var u = new SerializedObject(urp);
-        u.FindProperty("m_MainLightShadowmapResolution").intValue = 4096;
-        u.FindProperty("m_SoftShadowsSupported").boolValue = true;
-        u.ApplyModifiedPropertiesWithoutUndo();
-        EditorUtility.SetDirty(urp); AssetDatabase.SaveAssets();
+        Tune(urp, 4096, 90, 4, 4, 1, 3);
         GraphicsSettings.defaultRenderPipeline = urp;
-        for (int i = 0; i < QualitySettings.names.Length; i++) { QualitySettings.SetQualityLevel(i, false); QualitySettings.renderPipeline = urp; }
+
+        const string lite = dir + "Renderer_Mobile.asset";                       // no ambient occlusion: it would draw the whole scene twice
+        var mobile = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(lite);
+        if (!mobile)
+        {
+            mobile = ScriptableObject.CreateInstance<UniversalRendererData>(); AssetDatabase.CreateAsset(mobile, lite);
+            mobile.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>("Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset"); EditorUtility.SetDirty(mobile);
+        }
+        UniversalRenderPipelineAsset Phone(string name)
+        {
+            var a = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>($"{dir}URP_{name}.asset");
+            if (!a) AssetDatabase.CreateAsset(a = UniversalRenderPipelineAsset.Create(mobile), $"{dir}URP_{name}.asset");
+            return a;
+        }
+        //                        shadow map, distance, cascades, MSAA, render scale, softness (0 hard, 1 low, 2 medium, 3 high)
+        var low = Phone("Low"); Tune(low, 1024, 30, 1, 2, .75f, 0);
+        var mid = Phone("Medium"); Tune(mid, 2048, 45, 1, 4, .85f, 1);
+        var high = Phone("High"); Tune(high, 2048, 60, 2, 4, 1, 2);
+        Levels(new (string, UniversalRenderPipelineAsset, float)[] { ("Low", low, .7f), ("Medium", mid, 1), ("High", high, 1.6f), ("Desktop", urp, 1000) });
+    }
+
+    static void Tune(UniversalRenderPipelineAsset a, int map, float distance, int cascades, int msaa, float scale, int soft)
+    {
+        a.supportsHDR = true; a.msaaSampleCount = msaa; a.shadowDistance = distance; a.shadowCascadeCount = cascades; a.renderScale = scale;
+        var u = new SerializedObject(a);
+        u.FindProperty("m_MainLightShadowmapResolution").intValue = map;
+        u.FindProperty("m_SoftShadowsSupported").boolValue = soft > 0; if (soft > 0 && soft < 3) u.FindProperty("m_SoftShadowQuality").intValue = soft;
+        u.ApplyModifiedPropertiesWithoutUndo(); EditorUtility.SetDirty(a); AssetDatabase.SaveAssets();
+    }
+
+    /// Replaces the quality list. Desktop keeps the old Ultra level, and its huge LOD bias means it always shows the full meshes.
+    static void Levels((string name, UniversalRenderPipelineAsset urp, float bias)[] want)
+    {
+        var q = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/QualitySettings.asset")[0]);
+        var list = q.FindProperty("m_QualitySettings");
+        while (list.arraySize > 1) list.DeleteArrayElementAtIndex(0);            // the last one was Ultra, later Desktop
+        for (int i = 1; i < want.Length; i++) list.InsertArrayElementAtIndex(0);
+        for (int i = 0; i < want.Length; i++)
+        {
+            var e = list.GetArrayElementAtIndex(i); bool phone = want[i].name != "Desktop";
+            e.FindPropertyRelative("name").stringValue = want[i].name;
+            e.FindPropertyRelative("customRenderPipeline").objectReferenceValue = want[i].urp;
+            e.FindPropertyRelative("lodBias").floatValue = want[i].bias;
+            e.FindPropertyRelative("maximumLODLevel").intValue = phone ? 1 : 0;  // phones never load the full meshes onto the screen
+        }
+        q.FindProperty("m_CurrentQuality").intValue = want.Length - 1;
+        var per = q.FindProperty("m_PerPlatformDefaultQuality"); bool android = false;
+        for (int i = 0; i < per.arraySize; i++)
+        {
+            var e = per.GetArrayElementAtIndex(i); string platform = e.FindPropertyRelative("first").stringValue;
+            e.FindPropertyRelative("second").intValue = platform == "Android" ? 1 : want.Length - 1; android |= platform == "Android";
+        }
+        if (!android) throw new Exception("no Android entry in the quality defaults");
+        q.ApplyModifiedPropertiesWithoutUndo(); QualitySettings.SetQualityLevel(want.Length - 1, true); AssetDatabase.SaveAssets();
     }
 
     static void Scenery(D[] items)
     {
         var root = Child("Scenery", null, Vector3.zero);
-        foreach (D d in items)
+        foreach (D d in items.Where(d => Isle(d.mesh) || d.mesh == "SM_Balloon"))
         {
             var t = Child(d.mesh, root, new Vector3(d.y, d.z, d.x));
             t.localRotation = Quaternion.Euler(0, d.yaw, 0); t.localScale = Vector3.one * d.scale;
-            Model(d.mesh, t, t.position);
-            foreach (var r in t.GetComponentsInChildren<MeshRenderer>())
-            {
-                if (r.name.StartsWith("Ground") && d.scale < 1.5f) r.gameObject.AddComponent<MeshCollider>();
-                if (r.name.StartsWith("Water") || d.scale > 1.5f) r.shadowCastingMode = ShadowCastingMode.Off;
-                if (!r.name.StartsWith("Hub")) continue;
-                var hub = Child("Sails", t, Vector3.zero);
-                hub.position = r.bounds.center;
-                Model("SM_Sails", hub, hub.position);
-                hub.gameObject.AddComponent<Decor>().spin = new Vector3(0, 0, 22);
-            }
+            bool distant = d.scale > 1.5f;
             if (d.mesh == "SM_Balloon") t.gameObject.AddComponent<Decor>().sway = new Vector3(1.5f, .9f, 1.5f);
+            else Solid(d.mesh, t, distant);
+            Baker.Lods(t, d.mesh, lod => Baker.Parts(d.mesh, lod), .45f, !distant, distant);
+            if (Isle(d.mesh)) Baker.Water(t, d.mesh);
         }
 
         var rng = new System.Random(11);
@@ -175,26 +249,54 @@ public static class Builder
             c.localRotation = Quaternion.Euler(0, R(0, 360), 0); c.localScale = Vector3.one * R(1.4f, 2.2f) * (far / 90);
             Model("SM_Cloud" + i % 3, c, c.position);
             foreach (var r in c.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+            Baker.Swap(c, "SM_Cloud" + i % 3, false);
             c.gameObject.AddComponent<Decor>().sway = new Vector3(5, .5f, 5);
             c.GetComponent<Decor>().period = 60;
         }
 
-        const int n = 360; const float size = 1100;                              // the sea of clouds
-        var v = new Vector3[(n + 1) * (n + 1)]; var tri = new int[n * n * 6];
-        for (int z = 0, k = 0; z <= n; z++) for (int x = 0; x <= n; x++, k++) v[k] = new Vector3((float)x / n - .5f, 0, (float)z / n - .5f) * size;
-        for (int z = 0, k = 0; z < n; z++) for (int x = 0; x < n; x++)
+        var sea = Child("CloudSea", root, new Vector3(45, -17, 40));             // the sea of clouds: full grid, and a light one that is finest near the course
+        var seaMat = Asset("CloudSea", "Cheese/Cloud Sea"); seaMat.SetColor("_Horizon", Horizon.gamma);
+        seaMat.SetColor("_Lit", Hex("#FFF0D8")); seaMat.SetColor("_Shade", Hex("#9FA9D6"));
+        Renderer Sea(string name, int n, float ease)
         {
-            int q = z * (n + 1) + x;
-            foreach (int o in new[] { 0, n + 1, 1, 1, n + 1, n + 2 }) tri[k++] = q + o;
+            const float size = 1100;
+            float At(int i) { float u = 2f * i / n - 1; return Mathf.Sign(u) * Mathf.Pow(Mathf.Abs(u), ease) * size / 2; }
+            var v = new Vector3[(n + 1) * (n + 1)]; var tri = new int[n * n * 6];
+            for (int z = 0, k = 0; z <= n; z++) for (int x = 0; x <= n; x++, k++) v[k] = new Vector3(At(x), 0, At(z));
+            for (int z = 0, k = 0; z < n; z++) for (int x = 0; x < n; x++)
+            {
+                int q = z * (n + 1) + x;
+                foreach (int o in new[] { 0, n + 1, 1, 1, n + 1, n + 2 }) tri[k++] = q + o;
+            }
+            var mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32, vertices = v, triangles = tri, bounds = new Bounds(Vector3.zero, new Vector3(size, 40, size)) };
+            AssetDatabase.CreateAsset(mesh, $"Assets/Settings/{name}.asset");
+            var go = Child(name, sea, Vector3.zero).gameObject;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = seaMat; r.shadowCastingMode = ShadowCastingMode.Off; return r;
         }
-        var mesh = new Mesh { name = "CloudSea", indexFormat = IndexFormat.UInt32, vertices = v, triangles = tri, bounds = new Bounds(Vector3.zero, new Vector3(size, 40, size)) };
-        AssetDatabase.CreateAsset(mesh, "Assets/Settings/CloudSea.asset");
-        var sea = Child("CloudSea", root, new Vector3(45, -17, 40)).gameObject;
-        sea.AddComponent<MeshFilter>().sharedMesh = mesh;
-        var sr = sea.AddComponent<MeshRenderer>();
-        sr.sharedMaterial = Asset("CloudSea", "Cheese/Cloud Sea"); sr.sharedMaterial.SetColor("_Horizon", Horizon.gamma);
-        sr.sharedMaterial.SetColor("_Lit", Hex("#FFF0D8")); sr.sharedMaterial.SetColor("_Shade", Hex("#9FA9D6"));
-        sr.shadowCastingMode = ShadowCastingMode.Off;
+        var g = sea.gameObject.AddComponent<LODGroup>();
+        g.SetLODs(new[] { new LOD(.01f, new[] { Sea("CloudSea", 360, 1) }), new LOD(.0001f, new[] { Sea("CloudSea_LOD1", 120, 1.5f) }) }); g.RecalculateBounds();
+    }
+
+    static bool Isle(string mesh) => mesh.StartsWith("SM_Isle");
+
+    /// The parts of an island that are not baked: the exact original collision mesh and the windmill's turning sails.
+    static void Solid(string mesh, Transform t, bool distant)
+    {
+        Model(mesh, t, t.position);
+        var turn = t.Find("Model"); PrefabUtility.UnpackPrefabInstance(turn.GetChild(0).gameObject, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        foreach (var r in turn.GetComponentsInChildren<MeshRenderer>())
+        {
+            if (r.name.StartsWith("Hub"))
+            {
+                var hub = Child("Sails", t, Vector3.zero); hub.position = r.bounds.center;
+                Baker.Lods(hub, "SM_Sails", lod => Baker.Parts("SM_Sails", lod), .25f);
+                hub.gameObject.AddComponent<Decor>().spin = new Vector3(0, 0, 22);
+            }
+            if (!r.name.StartsWith("Ground") || distant) { Object.DestroyImmediate(r.gameObject); continue; }
+            r.gameObject.AddComponent<MeshCollider>();
+            Object.DestroyImmediate(r.GetComponent<MeshFilter>()); Object.DestroyImmediate(r);
+        }
     }
 
     /// Golden hour: low warm sun, cool shadows, haze, bloom and colour grading.
@@ -226,6 +328,14 @@ public static class Builder
         EditorUtility.SetDirty(profile);
         var vol = new GameObject("Look").AddComponent<Volume>();
         vol.isGlobal = true; vol.sharedProfile = profile;
+        VolumeProfile Phone(string name, BloomDownscaleMode size, int steps)     // same grade, cheaper glow
+        {
+            string path = $"Assets/Settings/Look_{name}.asset"; AssetDatabase.DeleteAsset(path); AssetDatabase.SaveAssets();
+            AssetDatabase.CopyAsset("Assets/Settings/Look.asset", path);
+            var look = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path); look.TryGet(out Bloom b);
+            b.downscale.overrideState = b.maxIterations.overrideState = true; b.downscale.value = size; b.maxIterations.value = steps; EditorUtility.SetDirty(b); return look;
+        }
+        vol.gameObject.AddComponent<Quality>().looks = new[] { Phone("Low", BloomDownscaleMode.Quarter, 3), Phone("Medium", BloomDownscaleMode.Quarter, 4), Phone("High", BloomDownscaleMode.Half, 5), profile };
 
         // blossom petals drifting past the camera
         var p = Particles("Petals", cam.transform, new Vector3(0, 3, 14), "Blossom3", .05f, .10f, 9, .5f, .02f);
@@ -281,13 +391,13 @@ public static class Builder
         var sh = Shader.Find(shader) ?? throw new Exception("missing shader " + shader);
         var m = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (!m) { Directory.CreateDirectory("Assets/Materials"); m = new Material(sh); AssetDatabase.CreateAsset(m, path); }
-        m.shader = sh; m.enableInstancing = true;
+        m.shader = sh; m.enableInstancing = false;                               // the SRP Batcher does this work; instancing never got used
         EditorUtility.SetDirty(m); return m;
     }
 
     static Color Hex(string s) => ColorUtility.TryParseHtmlString(s, out Color c) ? c : throw new Exception("bad colour " + s);
 
-    static Material Mat(string name, string srgb, float smooth, string tex = null, Color? glow = null)
+    static Material Mat(string name, string srgb, float smooth, string tex = null)
     {
         var m = Asset(name, "Universal Render Pipeline/Lit");
         m.SetColor("_BaseColor", Hex(srgb)); m.SetFloat("_Smoothness", smooth);
@@ -298,7 +408,6 @@ public static class Builder
         bool matte = smooth < .2f;                                               // no shine to compute: cheaper on phones
         m.SetFloat("_SpecularHighlights", matte ? 0 : 1); m.SetFloat("_EnvironmentReflections", matte ? 0 : 1);
         Key("_SPECULARHIGHLIGHTS_OFF", matte); Key("_ENVIRONMENTREFLECTIONS_OFF", matte);
-        if (glow != null) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", glow.Value); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
         return m;
         void Key(string k, bool on) { if (on) m.EnableKeyword(k); else m.DisableKeyword(k); }
     }

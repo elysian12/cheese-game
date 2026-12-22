@@ -7,6 +7,17 @@ float Noise(float2 p)
     float2 i = floor(p), f = frac(p); f = f * f * f * (f * (f * 6 - 15) + 10);
     return lerp(lerp(Hash(i), Hash(i + float2(1, 0)), f.x), lerp(Hash(i + float2(0, 1)), Hash(i + 1), f.x), f.y);
 }
+float3 NoiseD(float2 p)                                                          // noise and its slope in one go
+{
+    float2 i = floor(p), f = frac(p), u = f * f * f * (f * (f * 6 - 15) + 10), du = 30 * f * f * (f - 1) * (f - 1);
+    float a = Hash(i), b = Hash(i + float2(1, 0)), c = Hash(i + float2(0, 1)), d = Hash(i + 1), k = a - b - c + d;
+    return float3(a + (b - a) * u.x + (c - a) * u.y + k * u.x * u.y, du * float2(b - a + k * u.y, c - a + k * u.x));
+}
+#ifdef CHEESE_LITE                                                               // phones: half the detail, same average
+#define FBM4(p) (Fbm(p, 2) + .094)
+#else
+#define FBM4(p) Fbm(p, 4)
+#endif
 float Fbm(float2 p, int octaves)
 {
     float v = 0, a = .5;

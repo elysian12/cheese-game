@@ -11,6 +11,7 @@ Shader "Cheese/Waterfall"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_fragment _ CHEESE_LITE
             #include "Noise.hlsl"
             CBUFFER_START(UnityPerMaterial)
             float4 _Color;
@@ -21,7 +22,7 @@ Shader "Cheese/Waterfall"
             {
                 float fall = smoothstep(2.5, 7, i.uv.y);                         // calm stream, then falling
                 float t = _Time.y * lerp(1.0, 3.2, fall);
-                float n = Fbm(float2(i.uv.x * 9, i.uv.y * lerp(1.4, .55, fall) - t), 4);
+                float n = FBM4(float2(i.uv.x * 9, i.uv.y * lerp(1.4, .55, fall) - t));
                 float edge = abs(i.uv.x * 2 - 1);
                 float foam = saturate(smoothstep(.48, .72, n + edge * .22) + fall * .25);
                 float a = lerp(.75, .9, foam) * smoothstep(1.0, .72, edge + (n - .5) * .4) * smoothstep(21, 12, i.uv.y);
