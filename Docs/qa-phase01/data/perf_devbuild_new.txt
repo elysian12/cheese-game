@@ -1,0 +1,30 @@
+device Mac16,10, Apple M4, 16384 MB, Mac OS X 27.0.1
+gpu Apple M4, Metal, Metal
+unity 6000.6.7f1, debug build True, 1920x1080, display 100 Hz, quality Ultra, vsync 1, graphics jobs/threading MultiThreaded
+frames 2802, seconds 28.0, average fps 100.0, falls 0
+Frame time ms: mean 10.00, median 10.00, p95 10.73, p99 10.98, max 15.68
+CPU frame ms: mean 10.00, median 10.00, p95 10.42, p99 10.61, max 11.00
+CPU main thread ms: mean 1.51, median 1.26, p95 2.55, p99 2.84, max 3.98
+CPU render thread ms: mean 1.56, median 1.52, p95 2.03, p99 2.18, max 2.43
+GPU frame ms: mean 7.73, median 7.74, p95 8.48, p99 8.79, max 9.29
+Draw Calls Count: mean 1382.70, median 1322.00, p95 2094.00, p99 3365.00, max 3846.00
+Batches Count: not measured
+SetPass Calls Count: mean 83.29, median 76.00, p95 152.00, p99 158.00, max 158.00
+Triangles Count: mean 4020453.08, median 3727790.00, p95 6713438.00, p99 9246184.00, max 10231574.00
+Vertices Count: mean 5708493.76, median 5297316.00, p95 9558740.00, p99 13444546.00, max 14938934.00
+Shadow Casters Count: mean 789.13, median 791.00, p95 1415.00, p99 2098.00, max 2209.00
+Used Textures Count: not measured
+Used Textures Bytes: not measured
+Render Textures Count: mean 25.00, median 25.00, p95 25.00, p99 25.00, max 25.00
+Render Textures Bytes: mean 169849764.00, median 169849764.00, p95 169849764.00, p99 169849764.00, max 169849764.00
+Total Used Memory: mean 473001795.49, median 472604112.00, p95 475627315.00, p99 483907753.00, max 492192080.00
+Total Reserved Memory: mean 647660580.93, median 646955634.00, p95 649852818.00, p99 658219586.00, max 666601474.00
+Gfx Used Memory: mean 323918266.58, median 323307730.00, p95 327350162.00, p99 335716930.00, max 344098818.00
+GC Used Memory: mean 3359385.12, median 3371008.00, p95 4124672.00, p99 4284416.00, max 4329472.00
+System Used Memory: mean 986793218.22, median 988056096.00, p95 992217632.00, p99 993167904.00, max 998050336.00
+App Resident Memory: mean 986793218.22, median 988056096.00, p95 992217632.00, p99 993167904.00, max 998050336.00
+Texture Memory: mean 249714240.00, median 249714240.00, p95 249714240.00, p99 249714240.00, max 249714240.00
+Texture Count: mean 124.00, median 124.00, p95 124.00, p99 124.00, max 124.00
+Mesh Memory: mean 33109820.00, median 33109820.00, p95 33109820.00, p99 33109820.00, max 33109820.00
+Mesh Count: mean 52.00, median 52.00, p95 52.00, p99 52.00, max 52.00
+Material Count: mean 107.00, median 107.00, p95 107.00, p99 107.00, max 107.00

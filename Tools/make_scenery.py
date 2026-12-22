@@ -34,15 +34,20 @@ def cyl(loc, r0, r1, h, m, seg=24, rot=(0, 0, 0)):
     o = bpy.context.object; o.data.materials.append(M[m]); bpy.ops.object.shade_smooth_by_angle(angle=.7); return o
 def moved(o, loc, yaw=0, k=1):
     o.data.transform(Matrix.Translation(loc) @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Scale(k, 4)); return o
+def stone_uv(o, c=(0, 0, 0)):
+    """T_Rock at its true size (8 m wide, 16 m tall), each face mapped from the side it looks at, so nothing stretches."""
+    uvl = o.data.uv_layers.active.data
+    for f in o.data.polygons:
+        n = [abs(k) for k in f.normal]; a, b = ((1, 2), (0, 2), (0, 1))[n.index(max(n))]
+        for l in f.loop_indices:
+            d = o.data.vertices[o.data.loops[l].vertex_index].co-Vector(c); uvl[l].uv = (.5+d[a]/8, .66+d[b]/16)
+    return o
 def rock(loc, r, seed):
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1); o = bpy.context.object
     for v in o.data.vertices:
         n = mn.noise(v.co*1.3+Vector((seed*7.1, 0, 0)))*.5+mn.noise(v.co*3+Vector((0, seed*3.3, 0)))*.15
         v.co = Vector((v.co.x, v.co.y*.85, v.co.z*.7))*(1+n)*r+Vector(loc)
-    o.data.materials.append(M["Rock"])
-    for l in o.data.loops:
-        d = o.data.vertices[l.vertex_index].co-Vector(loc); o.data.uv_layers.active.data[l.index].uv = (.5+d.x/r*.12, min(.95, max(.3, .66+d.z/r*.3)))
-    return o
+    o.data.materials.append(M["Rock"]); bpy.ops.object.shade_smooth(); return stone_uv(o, loc)
 
 # ---------- leaves and grass: loose triangles with borrowed normals, so they shade softly ----------
 class Tris:
@@ -87,17 +92,22 @@ def island(name, R, depth, seed, hill, trees=(), clear=0, grass=2600, flowers=70
             r = rim(a)*max(.02, (1-t)**.75)*(1+.36*mn.noise(q*2.2+Vector((0, 0, t*2.5))+off)+.16*mn.noise(q*6+Vector((0, 0, t*7))+off))
             if k == 1: r = rim(a)*.97
             V.append((r*math.cos(a), r*math.sin(a), -.55-(.45 if k == 1 else .45+depth*(t-1/nb)*(1+.45*(1-t)*mn.noise(q*1.8+off)))))
-    def face(f, m, sm):
-        F.append(f); I.append(m); SM.append(sm)
-        for i in f:
-            x, y, z = V[i]
-            U.append((x/4, y/4) if m == 0 else (math.atan2(y, x)/TAU*round(TAU*R/8), .97-.92*min(1, max(0, (-z-1)/(depth*1.15)))))
+    # Stone: v follows the real distance down the cliff (rim .97, foot .05), so slopes and overhangs keep their proportions.
+    P = np.array(V); cliff = np.stack([P[ring(k):ring(k)+seg] for k in range(nt+1, nt+nb+1)])
+    down = np.vstack([np.zeros(seg), np.cumsum(np.linalg.norm(np.diff(cliff, axis=0), axis=2), 0)]); v_ = .97-.92*down/down[-1]
+    girth = np.linalg.norm(np.roll(cliff, -1, 1)-cliff, axis=2).sum(1); wraps = [max(1, round(girth[0]/8))]
+    for k in range(1, nb-1):                               # fewer repeats as the island narrows, changed only when it would show
+        want = max(1, (girth[k]+girth[k+1])/16); wraps.append(max(1, round(want)) if wraps[-1]/want > 1.45 else wraps[-1])
+    def face(f, m, sm, uvs=None):
+        F.append(f); I.append(m); SM.append(sm); U.extend(uvs or [(V[i][0]/4, V[i][1]/4) for i in f])
     for j in range(seg): face([0, 1+j, 1+(j+1) % seg], 0, True)
     for k in range(1, nt+nb):
         a, b = ring(k), ring(k+1)
         for j in range(seg):
-            jj = (j+1) % seg; face([a+j, b+j, b+jj, a+jj], 0 if k < nt else 1 if k == nt else 2, k <= nt)
-    last = ring(nt+nb); face([last+j for j in range(seg)], 2, False)
+            jj = (j+1) % seg; c = k-nt-1
+            face([a+j, b+j, b+jj, a+jj], 0 if k < nt else 1 if k == nt else 2, k <= nt,
+                 [(u/seg*wraps[c], v_[r, u % seg]) for u, r in ((j, c), (j, c+1), (j+1, c+1), (j+1, c))] if c >= 0 else None)
+    last = ring(nt+nb); face([last+j for j in range(seg)], 2, False, [(V[last+j][0]/8, .05+V[last+j][1]/16) for j in range(seg)])
     ground = mesh_obj("Ground", V, F, ["Grass", "Dirt", "Rock"], I, U)   # smooth shading: soft carved stone, no facets
     leaves, blades, solids = Tris(["Leaf1", "Leaf2", "Leaf3", "Blossom1", "Blossom2", "Blossom3"]), Tris(["Blade1", "Blade2", "Cream", "Red", "Yellow"]), []
     def spot(lo, hi):
@@ -148,6 +158,7 @@ def cheese_house(h):
     b = w.modifiers.new("b", "BEVEL"); b.width = .12; b.segments = 4; apply_mods(w)
     sy = lambda x: (R*.62-x)*math.tan(a)                   # half width of the wedge at x
     holes = [ball((x, s*(sy(x)+.10), z), r, "RindHole", seg=20) for x, s, z, r in ((1.3, 1, 2.2, .30), (.1, 1, .7, .38), (-1.0, 1, 2.3, .25), (1.2, -1, .8, .3), (-.3, -1, 2.3, .34), (-1.2, -1, .6, .22))]
+    holes += [ball((R*.62-R*math.cos(t), R*math.sin(t), z), r, "RindHole", seg=20) for t, z, r in ((-.27, 1.95, .42), (.16, .95, .34), (.36, 2.2, .24))]   # the back
     holes += [ball((x, y, H+.08), r, "RindHole", seg=20) for x, y, r in ((.9, .1, .3), (-.4, .8, .4), (-.8, -.7, .28))]
     c = join(holes, "c"); m = w.modifiers.new("h", "BOOLEAN"); m.object = c; m.operation = "DIFFERENCE"; m.solver = "EXACT"; m.material_mode = "TRANSFER"; apply_mods(w); bpy.data.objects.remove(c)
     active(w); bpy.ops.object.shade_smooth_by_angle(angle=.6); uv(w)
@@ -158,10 +169,10 @@ def cheese_house(h):
         if s > 0: parts += [on_wall(box_mesh("d", [(-.5, .5, -.1, .1, 0, 1.6), (-.6, -.5, -.14, .14, 0, 1.7), (.5, .6, -.14, .14, 0, 1.7), (-.66, .66, -.16, .16, 1.7, 1.84), (.3, .38, -.16, .16, .8, .88, "Iron")]), .55)]
         for x, z in (((-1.05, 1.3),) if s > 0 else ((-.6, 1.3), (.75, 1.5))):
             parts.append(on_wall(box_mesh("g", [(-.32, .32, -.07, .07, z-.32, z+.32, "Glow"), (-.40, -.32, -.12, .12, z-.4, z+.4), (.32, .40, -.12, .12, z-.4, z+.4), (-.44, .44, -.14, .14, z+.32, z+.42), (-.44, .44, -.16, .16, z-.44, z-.32), (-.025, .025, -.1, .1, z-.32, z+.32)]), x))
-    parts += [cyl((-1.0, .2, H+.6), .34, .28, 1.4, "Rock"), cyl((-1.0, .2, H+1.4), .55, .05, .5, "Roof")]
+    parts += [stone_uv(cyl((-1.0, .2, H+.6), .34, .28, 1.4, "Rock")), cyl((-1.0, .2, H+1.4), .55, .05, .5, "Roof")]
     house = join(parts, "House"); return [moved(house, (0, 0, h(0, 0)+.05))]
 def mill_tower(h):
-    parts = [cyl((0, 0, 2.8), 1.9, 1.25, 6, "Plaster", 32), cyl((0, 0, .1), 2.1, 2.0, 1.0, "Rock", 32), cyl((0, 0, 6.6), 1.65, .06, 1.9, "Roof", 32),
+    parts = [cyl((0, 0, 2.8), 1.9, 1.25, 6, "Plaster", 32), stone_uv(cyl((0, 0, .1), 2.1, 2.0, 1.0, "Rock", 32)), cyl((0, 0, 6.6), 1.65, .06, 1.9, "Roof", 32),
              cyl((0, 0, 5.72), 1.42, 1.42, .16, "Wood", 32), cyl((0, 0, 3.0), 1.66, 1.64, .14, "Wood", 32), cyl((1.55, 0, 5.1), .16, .16, 1.0, "Wood", 16, (0, math.pi/2, 0))]
     parts.append(moved(box_mesh("d", [(-.1, .12, -.5, .5, .4, 2.0), (-.1, .18, -.62, -.5, .4, 2.1), (-.1, .18, .5, .62, .4, 2.1), (-.1, .2, -.68, .68, 2.1, 2.25)]), (1.72, 0, 0)))
     for ang, z, r in ((0, 3.7, 1.60), (2.0, 2.2, 1.78), (-1.9, 4.2, 1.52), (1.1, 4.4, 1.5)):

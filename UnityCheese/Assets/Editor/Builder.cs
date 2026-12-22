@@ -42,7 +42,7 @@ public static class Builder
 
         Mat("Grass", "#FFFFFF", Matte, "T_Grass"); Mat("Rock", "#FFFFFF", Matte, "T_Rock");
         Mat("Dirt", "#9A7B5F", Matte); Mat("Trunk", "#8A6A50", Matte);
-        Mat("Plaster", "#F0E1C8", Matte); Mat("Roof", "#B87468", Painted); Mat("Rind", "#E6D3AE", Painted); Mat("RindHole", "#B8935C", Matte);
+        Mat("Plaster", "#F0E1C8", Matte); Mat("Roof", "#B87468", Painted); Mat("Rind", "#E6BF78", Painted); Mat("RindHole", "#A87638", Matte);
         Mat("Glow", "#FFD58A", Painted, null, new Color(1f, .42f, .10f) * 2.4f);
         foreach (var (n, c) in new[] { ("Cloth", "#EFE2CC"), ("Red", "#CB7A6E"), ("Cream", "#FBEBD2"), ("Teal", "#8FBFD6"), ("Yellow", "#EBCF8A") })
             Mat(n, c, Painted).SetFloat("_Cull", 0);
@@ -303,13 +303,13 @@ public static class Builder
         void Key(string k, bool on) { if (on) m.EnableKeyword(k); else m.DisableKeyword(k); }
     }
 
-    /// Environment about 130-170 texels per metre, hero twice that; ASTC on Android.
+    /// Near the path, wood, stone and grass sit at about 130 texels per metre, hero twice that; ASTC on Android.
     static void Textures()
     {
         foreach (string path in Directory.GetFiles(Art, "T_*.png"))
         {
             var ti = (TextureImporter)AssetImporter.GetAtPath(path);
-            int size = path.Contains("T_Cheese") ? 1024 : 512;
+            int size = path.Contains("T_Rock") ? 2048 : path.Contains("T_Cheese") ? 1024 : 512;
             ti.textureType = path.EndsWith("_N.png") ? TextureImporterType.NormalMap : TextureImporterType.Default;
             ti.maxTextureSize = size; ti.anisoLevel = path.Contains("T_Wood") ? 4 : 1; ti.mipmapEnabled = true;
             ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = size, format = TextureImporterFormat.ASTC_6x6 });

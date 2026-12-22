@@ -20,8 +20,8 @@ def noise(fx, fy):
     x0, x1, u = ax(fx); y0, y1, v = ax(fy); v = v[:, None]
     return (g[y0][:, x0]*(1-u)+g[y0][:, x1]*u)*(1-v)+(g[y1][:, x0]*(1-u)+g[y1][:, x1]*u)*v
 def save(name, rgb):
-    im = bpy.data.images.new(name, N, N)
-    a = np.ones((N, N, 4), np.float32); a[..., :3] = np.clip(rgb, 0, 1)
+    h, w = rgb.shape[:2]; im = bpy.data.images.new(name, w, h)
+    a = np.ones((h, w, 4), np.float32); a[..., :3] = np.clip(rgb, 0, 1)
     im.pixels.foreach_set(a.ravel()); im.filepath_raw = str(ART/f"{name}.png"); im.file_format = "PNG"; im.save()
     return im
 def normal(h, k):
@@ -46,7 +46,10 @@ save("T_Wood", wood); save("T_Wood_N", normal(strokes*.35+edge*.9-lines*.35, 5))
 up = np.linspace(0, 1, N)[:, None]                        # T_Rock runs once from an island's foot (0) to its rim (1)
 patch = noise(6, 7)*.65+noise(13, 15)*.35
 strata = .5+.5*np.sin(2*np.pi*(up*7+noise(4, 3)*1.3))
-rk = np.clip(up*.62+patch*.30+strata*.12-.02, 0, 1)
+keep, rng = rng, np.random.default_rng(8)                  # own dice, so the textures painted after this one stay the same
+fine = noise(48, 44)*.6+noise(110, 100)*.4; rng = keep
+# 1024 x 2048: 8 m around by about 16 m down is 128 texels per metre both ways, like the grass and wood beside it
+rk = np.clip(np.repeat(up*.62+patch*.30+strata*.12-.02, 2, 0)+(np.vstack([fine, fine])-.5)*.12, 0, 1)
 stone = mix(rgb("#5F5660"), rgb("#827365"), soft(rk, 0, .5)); stone = stone*(1-soft(rk, .5, 1))[..., None]+np.array(rgb("#A89781"))*soft(rk, .5, 1)[..., None]
 save("T_Rock", stone)
 gr = noise(4, 4)*.6+noise(11, 11)*.4

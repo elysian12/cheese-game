@@ -1,0 +1,31 @@
+PASS | Rolls forward by itself | moved 3.000 m in 0.5 s, speed 6.00
+PASS | Wheel rolls without slipping | surface 0.1000 m vs travel 0.1000 m per frame
+PASS | Steer right | lean 0.2235 rad, yaw 5.553 deg
+PASS |   rights itself when released | lean 0.0198
+PASS | Steer left | lean -0.2235 rad, yaw -5.553 deg
+PASS |   rights itself when released | lean -0.0198
+PASS | Brake speed | 2.500 m/s
+PASS | Topples when slow and over-leaned, then respawns | toppled after 0.70 s, respawned 0.82 s later
+PASS | Jump and land | apex 1.992 m (theory 2.066), air 0.92 s, landed on start
+PASS | Sprint speed | 10.000 m/s
+PASS | Fall into the void respawns | after 1.13 s, back at 0.0000,0.6000,-6.0000
+PASS | Checkpoint respawn | turn1: respawn 0.0000,2.8633,45.3252
+PASS | Landing on an island respawns | after 0.28 s
+PASS | Finish ends the run | clock stopped at 0.733 s, speed 0
+PASS | Scene reload resets state | falls 0, clock 0.70 s
+PASS | Camera follow | offset 0.0000,2.5721,-5.4972, pitch 16.00, fov 60
+PASS | Whole-level collision height map | 8310 hits (6713 on islands), checksum -27976.260
+PASS | Collider start | size 8.0000,0.4000,16.0000 centre 0.0000,-0.2000,0.0000 pos 0.0000,0.0000,0.0000 rot 0.0000,0.0000,0.0000; 289/289 rays, error 0.00 mm
+PASS | Collider hop1 | size 6.0000,0.4000,10.0000 centre 0.0000,-0.2000,0.0000 pos 0.0000,0.0000,15.5000 rot 0.0000,0.0000,0.0000; 289/289 rays, error 0.00 mm
+PASS | Collider hop2 | size 5.0000,0.4000,8.0000 centre 0.0000,-0.2000,0.0000 pos 0.0000,0.6000,28.0000 rot 0.0000,0.0000,0.0000; 289/289 rays, error 0.00 mm
+PASS | Collider rampup | size 5.0000,0.4000,8.0000 centre 0.0000,-0.2000,0.0000 pos 0.0000,1.4316,35.9126 rot 348.0000,0.0000,0.0000; 289/289 rays, error 0.00 mm
+PASS | Collider turn1 | size 9.0000,0.4000,9.0000 centre 0.0000,-0.2000,0.0000 pos 0.0000,2.2633,47.8252 rot 0.0000,0.0000,0.0000; 289/289 rays, error 0.00 mm
+PASS | Collider beam1 | size 2.0000,0.4000,16.0000 centre 0.0000,-0.2000,0.0000 pos 15.0000,2.2633,47.8252 rot 0.0000,90.0000,0.0000; 289/289 rays, error 0.00 mm
+PASS | Collider rest | size 6.0000,0.4000,8.0000 centre 0.0000,-0.2000,0.0000 pos 30.0000,2.2633,47.8252 rot 0.0000,90.0000,0.0000; 289/289 rays, error 0.00 mm
+PASS | Collider rampdown | size 4.0000,0.4000,12.0000 centre 0.0000,-0.2000,0.0000 pos 39.9089,1.2214,47.8252 rot 10.0000,90.0000,0.0000; 289/289 rays, error 0.00 mm
+PASS | Collider bigjump | size 7.0000,0.4000,12.0000 centre 0.0000,-0.2000,0.0000 pos 58.6177,-0.3205,47.8252 rot 0.0000,90.0000,0.0000; 289/289 rays, error 0.00 mm
+PASS | Collider step1 | size 4.0000,0.4000,6.0000 centre 0.0000,-0.2000,0.0000 pos 70.4177,0.0795,46.3252 rot 0.0000,90.0000,0.0000; 289/289 rays, error 0.00 mm
+PASS | Collider step2 | size 4.0000,0.4000,6.0000 centre 0.0000,-0.2000,0.0000 pos 79.2177,0.4795,48.8252 rot 0.0000,90.0000,0.0000; 289/289 rays, error 0.00 mm
+PASS | Collider turn2 | size 11.0000,0.4000,11.0000 centre 0.0000,-0.2000,0.0000 pos 90.7177,0.4795,47.8252 rot 0.0000,90.0000,0.0000; 289/289 rays, error 0.00 mm
+PASS | Collider beam2 | size 2.4000,0.4000,14.0000 centre 0.0000,-0.2000,0.0000 pos 90.7177,1.2112,62.2868 rot 354.0000,0.0000,0.0000; 289/289 rays, error 0.00 mm
+PASS | Collider finish | size 9.0000,0.4000,12.0000 centre 0.0000,-0.2000,0.0000 pos 90.7177,1.9429,79.2485 rot 0.0000,0.0000,0.0000; 289/289 rays, error 0.00 mm

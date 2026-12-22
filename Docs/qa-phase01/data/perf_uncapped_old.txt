@@ -1,0 +1,30 @@
+device Mac16,10, Apple M4, 16384 MB, Mac OS X 27.0.1
+gpu Apple M4, Metal, Metal
+unity 6000.6.7f1, debug build False, 1920x1080, display 100 Hz, quality Ultra, vsync 0, graphics jobs/threading MultiThreaded
+frames 6002, seconds 28.0, average fps 214.2, falls 0
+Frame time ms: mean 4.67, median 2.21, p95 19.20, p99 25.60, max 42.29
+CPU frame ms: mean 4.67, median 2.21, p95 19.20, p99 25.61, max 42.28
+CPU main thread ms: mean 0.90, median 0.86, p95 1.18, p99 1.43, max 3.40
+CPU render thread ms: mean 0.97, median 0.95, p95 1.22, p99 1.33, max 2.10
+GPU frame ms: not measured
+Draw Calls Count: mean 1218.52, median 1157.00, p95 1851.00, p99 1928.00, max 3874.00
+Batches Count: not measured
+SetPass Calls Count: mean 73.64, median 73.00, p95 76.00, p99 76.00, max 152.00
+Triangles Count: mean 3468556.11, median 3347587.00, p95 4946286.00, p99 5181069.00, max 10373816.00
+Vertices Count: mean 5051695.41, median 4852631.00, p95 7397003.00, p99 7809994.00, max 15605158.00
+Shadow Casters Count: mean 667.97, median 578.00, p95 1062.00, p99 1103.00, max 2150.00
+Used Textures Count: not measured
+Used Textures Bytes: not measured
+Render Textures Count: mean 25.00, median 25.00, p95 25.00, p99 25.00, max 25.00
+Render Textures Bytes: mean 169849764.00, median 169849764.00, p95 169849764.00, p99 169849764.00, max 169849764.00
+Total Used Memory: mean 215793498.20, median 216362888.00, p95 217328586.00, p99 217597541.00, max 217681701.00
+Total Reserved Memory: mean 302682334.48, median 303153152.00, p95 303153152.00, p99 303153152.00, max 303153152.00
+Gfx Used Memory: not measured
+GC Used Memory: mean 3414316.27, median 3317760.00, p95 4132864.00, p99 4407296.00, max 4464640.00
+System Used Memory: mean 1034121657.86, median 1003653568.00, p95 1122978240.00, p99 1134954944.00, max 1170622912.00
+App Resident Memory: mean 1034106925.36, median 1003653568.00, p95 1122978240.00, p99 1134954944.00, max 1170622912.00
+Texture Memory: not measured
+Texture Count: not measured
+Mesh Memory: not measured
+Mesh Count: not measured
+Material Count: not measured

@@ -1,0 +1,84 @@
+renderers 198, null material slots 0, error-shader slots 0, unique materials 35, shaders Universal Render Pipeline/Lit / Cheese/Foliage / Cheese/Cloud / Cheese/Cloud Sea / Cheese/Waterfall
+static flags 0/198, LOD groups 0, shadow casting renderers 129
+light Sun Directional intensity 2.1 colour RGBA(1.000, 0.840, 0.640, 1.000) shadows Soft rot (32.00, 112.00, 0.00)
+scene triangles 2142977, vertices 2558326; triangles checked 2142977, degenerate 10, zero/NaN normals 0, normals facing away from the surface 127
+  flipped Ground.001/Rock 44
+  flipped Ground/Rock 42
+  flipped Ground.002/Rock 32
+  flipped Ground.003/Rock 9
+uv Wood: texels/m p5 76 median 146 p95 193; stretch median 1.37 p95 2.55; area 3182 m2; area stretched over 4x 2.0%
+uv Grass: texels/m p5 48 median 60 p95 128; stretch median 1.04 p95 1.18; area 10332 m2; area stretched over 4x 0.0%
+uv Rock: texels/m p5 48 median 75 p95 160; stretch median 1.38 p95 2.29; area 24162 m2; area stretched over 4x 0.3%
+uv Cheese: texels/m p5 305 median 360 p95 503; stretch median 1.00 p95 1.41; area 12 m2; area stretched over 4x 0.0%
+uv Wood within 20 m of a platform: texels/m median 146
+uv Grass within 20 m of a platform: texels/m median 123
+uv Rock within 20 m of a platform: texels/m median 136
+uv Cheese within 20 m of a platform: texels/m median 360
+platform start mesh 8.060x15.984 top 6.0 mm bottom -0.400, tris 13932, collider (8.00, 0.40, 16.00)
+platform hop1 mesh 6.060x9.984 top 6.0 mm bottom -0.400, tris 8856, collider (6.00, 0.40, 10.00)
+platform hop2 mesh 5.060x7.984 top 6.0 mm bottom -0.400, tris 7236, collider (5.00, 0.40, 8.00)
+platform rampup mesh 5.060x7.984 top 6.0 mm bottom -0.400, tris 7236, collider (5.00, 0.40, 8.00)
+platform turn1 mesh 9.060x8.984 top 6.0 mm bottom -0.400, tris 7884, collider (9.00, 0.40, 9.00)
+platform beam1 mesh 2.060x15.984 top 6.0 mm bottom -0.400, tris 13932, collider (2.00, 0.40, 16.00)
+platform rest mesh 6.060x7.984 top 6.0 mm bottom -0.400, tris 7236, collider (6.00, 0.40, 8.00)
+platform rampdown mesh 4.060x11.984 top 6.0 mm bottom -0.400, tris 10584, collider (4.00, 0.40, 12.00)
+platform bigjump mesh 7.060x11.984 top 6.0 mm bottom -0.400, tris 10584, collider (7.00, 0.40, 12.00)
+platform step1 mesh 4.060x5.984 top 6.0 mm bottom -0.400, tris 5508, collider (4.00, 0.40, 6.00)
+platform step2 mesh 4.060x5.984 top 6.0 mm bottom -0.400, tris 5508, collider (4.00, 0.40, 6.00)
+platform turn2 mesh 11.060x10.984 top 6.0 mm bottom -0.400, tris 9936, collider (11.00, 0.40, 11.00)
+platform beam2 mesh 2.460x13.984 top 6.0 mm bottom -0.400, tris 12312, collider (2.40, 0.40, 14.00)
+platform finish mesh 9.060x11.984 top 6.0 mm bottom -0.400, tris 10584, collider (9.00, 0.40, 12.00)
+material Belly; Universal Render Pipeline/Lit; #FFF0D8; smooth 0.08; map -; bump -; instancing True; keywords _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+material Black; Universal Render Pipeline/Lit; #1A1A1E; smooth 0.85; map -; bump -; instancing True; keywords 
+material Blade1; Cheese/Foliage; #86AC62; smooth -; map -; bump -; instancing True; keywords 
+material Blade2; Cheese/Foliage; #A2C47C; smooth -; map -; bump -; instancing True; keywords 
+material Blossom1; Cheese/Foliage; #D592A5; smooth -; map -; bump -; instancing True; keywords 
+material Blossom2; Cheese/Foliage; #E8ABBC; smooth -; map -; bump -; instancing True; keywords 
+material Blossom3; Cheese/Foliage; #F5C8D2; smooth -; map -; bump -; instancing True; keywords 
+material Cheese; Universal Render Pipeline/Lit; #FFFFFF; smooth 0.34; map T_Cheese; bump yes; instancing True; keywords _NORMALMAP
+material CheeseHole; Universal Render Pipeline/Lit; #DE9F42; smooth 0.20; map -; bump -; instancing True; keywords 
+material Cloth; Universal Render Pipeline/Lit; #EFE2CC; smooth 0.14; map -; bump -; instancing True; keywords _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+material Cloud; Cheese/Cloud; -; smooth -; map -; bump -; instancing True; keywords 
+material CloudSea; Cheese/Cloud Sea; -; smooth -; map -; bump -; instancing True; keywords 
+material Cream; Universal Render Pipeline/Lit; #FBEBD2; smooth 0.14; map -; bump -; instancing True; keywords _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+material Dirt; Universal Render Pipeline/Lit; #9A7B5F; smooth 0.08; map -; bump -; instancing True; keywords _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+material Fur; Universal Render Pipeline/Lit; #ACA3A3; smooth 0.08; map -; bump -; instancing True; keywords _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+material Glow; Universal Render Pipeline/Lit; #FFD58A; smooth 0.14; map -; bump -; instancing True; keywords _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+material Grass; Universal Render Pipeline/Lit; #FFFFFF; smooth 0.08; map T_Grass; bump -; instancing True; keywords _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+material Iron; Universal Render Pipeline/Lit; #5E5A5C; smooth 0.35; map -; bump -; instancing True; keywords 
+material Leaf1; Cheese/Foliage; #6A8E5C; smooth -; map -; bump -; instancing True; keywords 
+material Leaf2; Cheese/Foliage; #86AB6C; smooth -; map -; bump -; instancing True; keywords 
+material Leaf3; Cheese/Foliage; #A6C487; smooth -; map -; bump -; instancing True; keywords 
+material Pink; Universal Render Pipeline/Lit; #F2A9B0; smooth 0.25; map -; bump -; instancing True; keywords 
+material Plaster; Universal Render Pipeline/Lit; #F0E1C8; smooth 0.08; map -; bump -; instancing True; keywords _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+material Red; Universal Render Pipeline/Lit; #CB7A6E; smooth 0.14; map -; bump -; instancing True; keywords _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+material Rind; Universal Render Pipeline/Lit; #E6BF78; smooth 0.14; map -; bump -; instancing True; keywords _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+material RindHole; Universal Render Pipeline/Lit; #A87638; smooth 0.08; map -; bump -; instancing True; keywords _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+material Rock; Universal Render Pipeline/Lit; #FFFFFF; smooth 0.08; map T_Rock; bump -; instancing True; keywords _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+material Roof; Universal Render Pipeline/Lit; #B87468; smooth 0.14; map -; bump -; instancing True; keywords _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+material Scarf; Universal Render Pipeline/Lit; #DE4A3D; smooth 0.14; map -; bump -; instancing True; keywords _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+material Teal; Universal Render Pipeline/Lit; #8FBFD6; smooth 0.14; map -; bump -; instancing True; keywords _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+material Trunk; Universal Render Pipeline/Lit; #8A6A50; smooth 0.08; map -; bump -; instancing True; keywords _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+material Water; Cheese/Waterfall; -; smooth -; map -; bump -; instancing True; keywords 
+material White; Universal Render Pipeline/Lit; #FFFFFF; smooth 0.60; map -; bump -; instancing True; keywords 
+material Wood; Universal Render Pipeline/Lit; #FFFFFF; smooth 0.14; map T_Wood; bump yes; instancing True; keywords _ENVIRONMENTREFLECTIONS_OFF _NORMALMAP _SPECULARHIGHLIGHTS_OFF
+material Yellow; Universal Render Pipeline/Lit; #EBCF8A; smooth 0.14; map -; bump -; instancing True; keywords _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+texture T_Cheese 1024x1024 DXT1 mips 11 aniso 1 Bilinear sRGB True storage 683 KB; Android override True 1024 ASTC_6x6
+texture T_Cheese_N 1024x1024 DXT5 mips 11 aniso 1 Bilinear sRGB False storage 1365 KB; Android override True 1024 ASTC_6x6
+texture T_Grass 512x512 DXT1 mips 10 aniso 1 Bilinear sRGB True storage 171 KB; Android override True 512 ASTC_6x6
+texture T_Rock 1024x2048 DXT1 mips 12 aniso 1 Bilinear sRGB True storage 1365 KB; Android override True 2048 ASTC_6x6
+texture T_Wood 512x512 DXT1 mips 10 aniso 4 Bilinear sRGB True storage 171 KB; Android override True 512 ASTC_6x6
+texture T_Wood_N 512x512 DXT5 mips 10 aniso 4 Bilinear sRGB False storage 341 KB; Android override True 512 ASTC_6x6
+pipeline URP; quality Very Low,Low,Medium,High,Very High,Ultra current Ultra; vSync 1; SRP batcher True; HDR True; MSAA 4; shadows 4096 distance 90 cascades 4; mac APIs Metal; backend Mono2x; aniso ForceEnable; mip limit 0
+flicker start: repeat-render noise 0 px, depth-tie pixels 2941, shimmer mean 2.211/255, pixels over 32 1.585%
+flicker ramp: repeat-render noise 0 px, depth-tie pixels 720, shimmer mean 1.146/255, pixels over 32 0.788%
+flicker turn: repeat-render noise 0 px, depth-tie pixels 1196, shimmer mean 2.026/255, pixels over 32 1.386%
+flicker beam: repeat-render noise 0 px, depth-tie pixels 756, shimmer mean 1.471/255, pixels over 32 1.032%
+flicker steps: repeat-render noise 0 px, depth-tie pixels 2656, shimmer mean 2.043/255, pixels over 32 1.345%
+flicker finish: repeat-render noise 0 px, depth-tie pixels 971, shimmer mean 1.326/255, pixels over 32 0.963%
+shader Cheese/Foliage: SRP batcher codes 0:OK (), instancing variant False, has errors False
+shader Cheese/Waterfall: SRP batcher codes 1:Not initialized (), instancing variant False, has errors False
+shader Cheese/Cloud: SRP batcher codes 1:Not initialized (), instancing variant False, has errors False
+shader Cheese/Cloud Sea: SRP batcher codes 1:Not initialized (), instancing variant False, has errors False
+shader Cheese/Sky: SRP batcher codes 1:Not initialized (), instancing variant False, has errors False
+shader Universal Render Pipeline/Lit: SRP batcher codes 0:OK (),0:OK (),0:OK (), instancing variant True, has errors False

@@ -1,0 +1,3 @@
+as shipped, GPU instancing ticked on every material: SRP Batcher 0 draws (0 instances), standard 1424, total 1449, setpass 62, enabled True
+instancing unticked: SRP Batcher 0 draws (0 instances), standard 1424, total 1449, setpass 62, enabled True
+instancing unticked, SRP Batcher off: SRP Batcher 0 draws (0 instances), standard 1424, total 1449, setpass 114, enabled False

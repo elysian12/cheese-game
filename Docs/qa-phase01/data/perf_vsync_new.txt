@@ -1,0 +1,30 @@
+device Mac16,10, Apple M4, 16384 MB, Mac OS X 27.0.1
+gpu Apple M4, Metal, Metal
+unity 6000.6.7f1, debug build False, 1920x1080, display 100 Hz, quality Ultra, vsync 1, graphics jobs/threading MultiThreaded
+frames 2806, seconds 28.1, average fps 100.0, falls 0
+Frame time ms: mean 10.00, median 10.00, p95 10.62, p99 10.96, max 11.15
+CPU frame ms: mean 10.00, median 10.00, p95 10.65, p99 10.90, max 11.14
+CPU main thread ms: mean 9.99, median 9.99, p95 10.62, p99 10.89, max 11.10
+CPU render thread ms: mean 1.62, median 1.60, p95 2.12, p99 2.31, max 2.68
+GPU frame ms: mean 7.72, median 7.77, p95 8.45, p99 8.70, max 9.20
+Draw Calls Count: mean 1477.94, median 1378.00, p95 2666.00, p99 3516.00, max 3846.00
+Batches Count: not measured
+SetPass Calls Count: mean 88.28, median 75.00, p95 150.00, p99 156.00, max 156.00
+Triangles Count: mean 4310705.50, median 3937016.00, p95 7733282.00, p99 9570538.00, max 10474602.00
+Vertices Count: mean 6109336.71, median 5624789.00, p95 11198149.00, p99 13871121.00, max 15428318.00
+Shadow Casters Count: mean 842.81, median 845.00, p95 1742.00, p99 2119.00, max 2209.00
+Used Textures Count: not measured
+Used Textures Bytes: not measured
+Render Textures Count: mean 25.00, median 25.00, p95 25.00, p99 25.00, max 25.00
+Render Textures Bytes: mean 169849764.00, median 169849764.00, p95 169849764.00, p99 169849764.00, max 169849764.00
+Total Used Memory: mean 224134597.47, median 224919539.00, p95 225548976.00, p99 225619748.00, max 225728766.00
+Total Reserved Memory: mean 570566692.49, median 570818560.00, p95 570818560.00, p99 570818560.00, max 570818560.00
+Gfx Used Memory: not measured
+GC Used Memory: mean 3125513.67, median 3137536.00, p95 3633152.00, p99 3710976.00, max 3735552.00
+System Used Memory: mean 981315995.24, median 983910512.00, p95 984844400.00, p99 986368112.00, max 986417264.00
+App Resident Memory: mean 981315995.24, median 983910512.00, p95 984844400.00, p99 986368112.00, max 986417264.00
+Texture Memory: not measured
+Texture Count: not measured
+Mesh Memory: not measured
+Mesh Count: not measured
+Material Count: not measured
