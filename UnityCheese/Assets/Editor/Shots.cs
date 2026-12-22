@@ -1,0 +1,52 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering.Universal;
+
+/// Fixed-camera captures for before/after comparisons. Never saves the scene.
+/// Unity -batchmode -quit -executeMethod Shots.Take -shots <folder>
+public static class Shots
+{
+    static readonly (string name, Vector3 rider, float yaw)[] Ride =   // the game camera at these spots
+    {
+        ("1_start", new Vector3(0, .5f, -4), 0), ("2_ramp", new Vector3(0, 1.1f, 28), 0), ("3_turn", new Vector3(0, 2.8f, 47), 50),
+        ("4_beam", new Vector3(12, 2.8f, 47.8f), 90), ("5_steps", new Vector3(60, .2f, 47.8f), 90), ("6_finish", new Vector3(90.7f, 1.3f, 60), 0),
+    };
+    static readonly (string name, Vector3 eye, Vector3 look)[] Close =
+    {
+        ("7_character", new Vector3(-2.1f, 1.5f, -1.4f), new Vector3(0, .85f, -4)), ("8_wood", new Vector3(-3.2f, 1.6f, 9), new Vector3(-.5f, 0, 12.5f)),
+        ("9_island", new Vector3(8, 4.5f, 12), new Vector3(19, -.5f, 21)),
+    };
+
+    public static void Take()
+    {
+        string[] args = Environment.GetCommandLineArgs();
+        string dir = args[Array.IndexOf(args, "-shots") + 1];
+        Directory.CreateDirectory(dir);
+        ShaderUtil.allowAsyncCompilation = false;
+        EditorSceneManager.OpenScene("Assets/Sky.unity");
+        var rider = UnityEngine.Object.FindFirstObjectByType<CheeseRider>();
+        var cam = rider.cam;
+        var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
+        cam.targetTexture = rt;
+        void Snap(string name)
+        {
+            cam.Render(); cam.Render();
+            RenderTexture.active = rt;
+            var t = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            t.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); t.Apply();
+            File.WriteAllBytes($"{dir}/{name}.png", t.EncodeToPNG());
+        }
+        foreach (var (name, pos, yaw) in Ride)
+        {
+            rider.transform.SetPositionAndRotation(pos, Quaternion.Euler(0, yaw, 0));
+            cam.transform.SetPositionAndRotation(pos + Vector3.up * .9f + Quaternion.Euler(18, yaw, 0) * Vector3.back * 5.2f, Quaternion.Euler(16, yaw, 0));
+            Snap(name);
+        }
+        rider.transform.SetPositionAndRotation(Ride[0].rider, Quaternion.identity);
+        foreach (var (name, eye, look) in Close) { cam.transform.position = eye; cam.transform.LookAt(look); Snap(name); }
+        Debug.Log("SHOTS done");
+    }
+}
