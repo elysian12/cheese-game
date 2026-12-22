@@ -35,7 +35,7 @@ Shader "Cheese/Foliage"
                 Light l = GetMainLight(TransformWorldToShadowCoord(i.w));
                 float3 n = normalize(i.n), view = normalize(_WorldSpaceCameraPos - i.w);
                 float wrap = saturate(dot(n, l.direction) * .65 + .35);
-                float glow = pow(saturate(dot(-view, l.direction)), 3) * .8;      // sun through the leaves
+                float glow = pow(saturate(dot(-view, l.direction)), 3) * .35;      // sun through the leaves
                 float3 c = _BaseColor.rgb * (l.color * (wrap + glow) * lerp(.25, 1, l.shadowAttenuation) + SampleSH(n));
                 return half4(MixFog(c, i.fog), 1);
             }

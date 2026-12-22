@@ -27,6 +27,6 @@ Material:
     m_Floats:
     - _Wind: 0.05
     m_Colors:
-    - _BaseColor: {r: 0.3810918, g: 0.5563933, b: 0.24780047, a: 1}
+    - _BaseColor: {r: 0.41568628, g: 0.5568628, b: 0.36078432, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

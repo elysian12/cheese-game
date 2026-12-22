@@ -30,30 +30,28 @@ public static class Builder
         PlayerSettings.resizableWindow = true;
         AssetDatabase.Refresh();
         Pipeline();
-        foreach (string n in new[] { "T_Wood_N", "T_Cheese_N", "T_Rock_N", "T_Grass_N" })
-        {
-            var ti = (TextureImporter)AssetImporter.GetAtPath(Art + n + ".png");
-            if (ti.textureType == TextureImporterType.NormalMap) continue;
-            ti.textureType = TextureImporterType.NormalMap; ti.SaveAndReimport();
-        }
-        // Slot names from make_art.py and make_scenery.py (linear colours).
-        Mat("Wood", Color.white, .22f, "T_Wood"); Mat("Cheese", Color.white, .5f, "T_Cheese");
-        Mat("Rock", Color.white, .1f, "T_Rock"); Mat("Grass", Color.white, .05f, "T_Grass");
-        Mat("CheeseHole", new Color(.80f, .36f, .05f), .4f); Mat("Fur", new Color(.33f, .30f, .30f), .1f);
-        Mat("Belly", new Color(.80f, .72f, .64f), .1f); Mat("Pink", new Color(.85f, .38f, .38f), .4f);
-        Mat("Black", new Color(.01f, .01f, .012f), .85f); Mat("White", new Color(.9f, .9f, .9f), .7f);
-        Mat("Scarf", new Color(.65f, .04f, .04f), .2f); Mat("Iron", new Color(.05f, .05f, .06f), .55f);
-        Mat("Dirt", new Color(.30f, .17f, .09f), .05f); Mat("Trunk", new Color(.22f, .12f, .07f), .1f);
-        Mat("Plaster", new Color(.82f, .72f, .56f), .1f); Mat("Roof", new Color(.50f, .10f, .06f), .25f);
-        Mat("Glow", new Color(1f, .66f, .25f), .5f, null, new Color(1f, .42f, .10f) * 2.4f);
-        foreach (var (n, c) in new[] { ("Cloth", new Color(.88f, .80f, .66f)), ("Red", new Color(.70f, .07f, .05f)), ("Cream", new Color(.92f, .80f, .58f)), ("Teal", new Color(.06f, .38f, .42f)), ("Yellow", new Color(.95f, .62f, .08f)) })
-            Mat(n, c, .2f).SetFloat("_Cull", 0);
+        Textures();
+        // ---- Phase 01 palette (sRGB). Hero: full chroma. Path: warm mid tone. Scenery: softer. ----
+        // Roughness scale: Matte for anything grown, painted or carved; only cheese, metal and eyes catch the light.
+        const float Matte = .08f, Painted = .14f;
+        Mat("Cheese", "#FFFFFF", .34f, "T_Cheese"); Mat("CheeseHole", "#DE9F42", .2f);
+        Mat("Fur", "#ACA3A3", Matte); Mat("Belly", "#FFF0D8", Matte); Mat("Pink", "#F2A9B0", .25f);
+        Mat("Black", "#1A1A1E", .85f); Mat("White", "#FFFFFF", .6f); Mat("Scarf", "#DE4A3D", Painted);
+
+        Mat("Wood", "#FFFFFF", Painted, "T_Wood"); Mat("Iron", "#5E5A5C", .35f);
+
+        Mat("Grass", "#FFFFFF", Matte, "T_Grass"); Mat("Rock", "#FFFFFF", Matte, "T_Rock");
+        Mat("Dirt", "#9A7B5F", Matte); Mat("Trunk", "#8A6A50", Matte);
+        Mat("Plaster", "#F0E1C8", Matte); Mat("Roof", "#B87468", Painted); Mat("Rind", "#E6D3AE", Painted); Mat("RindHole", "#B8935C", Matte);
+        Mat("Glow", "#FFD58A", Painted, null, new Color(1f, .42f, .10f) * 2.4f);
+        foreach (var (n, c) in new[] { ("Cloth", "#EFE2CC"), ("Red", "#CB7A6E"), ("Cream", "#FBEBD2"), ("Teal", "#8FBFD6"), ("Yellow", "#EBCF8A") })
+            Mat(n, c, Painted).SetFloat("_Cull", 0);
         foreach (var (n, c, wind) in new[] {
-            ("Blade1", new Color(.30f, .46f, .09f), .12f), ("Blade2", new Color(.50f, .60f, .15f), .12f),
-            ("Leaf1", new Color(.12f, .27f, .05f), .05f), ("Leaf2", new Color(.24f, .42f, .08f), .05f), ("Leaf3", new Color(.50f, .58f, .13f), .05f),
-            ("Blossom1", new Color(.62f, .20f, .28f), .05f), ("Blossom2", new Color(.86f, .40f, .46f), .05f), ("Blossom3", new Color(.96f, .66f, .64f), .05f) })
+            ("Blade1", "#86AC62", .12f), ("Blade2", "#A2C47C", .12f),
+            ("Leaf1", "#6A8E5C", .05f), ("Leaf2", "#86AB6C", .05f), ("Leaf3", "#A6C487", .05f),
+            ("Blossom1", "#D592A5", .05f), ("Blossom2", "#E8ABBC", .05f), ("Blossom3", "#F5C8D2", .05f) })
         {
-            var leaf = Asset(n, "Cheese/Foliage"); leaf.SetColor("_BaseColor", c.gamma); leaf.SetFloat("_Wind", wind);
+            var leaf = Asset(n, "Cheese/Foliage"); leaf.SetColor("_BaseColor", Hex(c)); leaf.SetFloat("_Wind", wind);
         }
         Asset("Water", "Cheese/Waterfall"); Asset("Cloud", "Cheese/Cloud").SetColor("_Horizon", Horizon.gamma);
 
@@ -195,6 +193,7 @@ public static class Builder
         sea.AddComponent<MeshFilter>().sharedMesh = mesh;
         var sr = sea.AddComponent<MeshRenderer>();
         sr.sharedMaterial = Asset("CloudSea", "Cheese/Cloud Sea"); sr.sharedMaterial.SetColor("_Horizon", Horizon.gamma);
+        sr.sharedMaterial.SetColor("_Lit", Hex("#FFF0D8")); sr.sharedMaterial.SetColor("_Shade", Hex("#9FA9D6"));
         sr.shadowCastingMode = ShadowCastingMode.Off;
     }
 
@@ -205,6 +204,7 @@ public static class Builder
         sun.type = LightType.Directional; sun.intensity = 2.1f; sun.color = new Color(1, .84f, .64f);
         sun.shadows = LightShadows.Soft; sun.transform.rotation = Quaternion.Euler(32, 112, 0);
         var sky = Asset("Sky", "Cheese/Sky"); sky.SetColor("_Horizon", Horizon.gamma);
+        sky.SetColor("_Mid", Hex("#A9D3EA")); sky.SetColor("_Zenith", Hex("#78B4DC"));
         RenderSettings.skybox = sky; RenderSettings.sun = sun;
         RenderSettings.ambientMode = AmbientMode.Trilight;
         RenderSettings.ambientSkyColor = new Color(.70f, .78f, .95f); RenderSettings.ambientEquatorColor = new Color(.80f, .70f, .70f);
@@ -285,17 +285,36 @@ public static class Builder
         EditorUtility.SetDirty(m); return m;
     }
 
-    static Material Mat(string name, Color linear, float smooth, string tex = null, Color? glow = null)
+    static Color Hex(string s) => ColorUtility.TryParseHtmlString(s, out Color c) ? c : throw new Exception("bad colour " + s);
+
+    static Material Mat(string name, string srgb, float smooth, string tex = null, Color? glow = null)
     {
         var m = Asset(name, "Universal Render Pipeline/Lit");
-        m.SetColor("_BaseColor", linear.gamma); m.SetFloat("_Smoothness", smooth);
-        if (tex != null)
-        {
-            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Art + tex + ".png"));
-            m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Art + tex + "_N.png")); m.EnableKeyword("_NORMALMAP");
-        }
+        m.SetColor("_BaseColor", Hex(srgb)); m.SetFloat("_Smoothness", smooth);
+        m.SetTexture("_BaseMap", tex == null ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(Art + tex + ".png"));
+        var bump = tex == null ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(Art + tex + "_N.png");
+        m.SetTexture("_BumpMap", bump);
+        Key("_NORMALMAP", bump);
+        bool matte = smooth < .2f;                                               // no shine to compute: cheaper on phones
+        m.SetFloat("_SpecularHighlights", matte ? 0 : 1); m.SetFloat("_EnvironmentReflections", matte ? 0 : 1);
+        Key("_SPECULARHIGHLIGHTS_OFF", matte); Key("_ENVIRONMENTREFLECTIONS_OFF", matte);
         if (glow != null) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", glow.Value); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
         return m;
+        void Key(string k, bool on) { if (on) m.EnableKeyword(k); else m.DisableKeyword(k); }
+    }
+
+    /// Environment about 130-170 texels per metre, hero twice that; ASTC on Android.
+    static void Textures()
+    {
+        foreach (string path in Directory.GetFiles(Art, "T_*.png"))
+        {
+            var ti = (TextureImporter)AssetImporter.GetAtPath(path);
+            int size = path.Contains("T_Cheese") ? 1024 : 512;
+            ti.textureType = path.EndsWith("_N.png") ? TextureImporterType.NormalMap : TextureImporterType.Default;
+            ti.maxTextureSize = size; ti.anisoLevel = path.Contains("T_Wood") ? 4 : 1; ti.mipmapEnabled = true;
+            ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = size, format = TextureImporterFormat.ASTC_6x6 });
+            if (EditorUtility.IsDirty(ti)) ti.SaveAndReimport();
+        }
     }
 
     static void Near(float a, float b, string what) { if (Mathf.Abs(a - b) > .05f) throw new Exception($"{what}: size {a}, expected {b}"); }

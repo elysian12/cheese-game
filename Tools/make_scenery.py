@@ -11,7 +11,7 @@ for n, c in {"Grass": (.35, .48, .14), "Dirt": (.30, .17, .09), "Rock": (.45, .3
              "Blade1": (.36, .52, .12), "Blade2": (.52, .64, .20), "Leaf1": (.13, .28, .06), "Leaf2": (.24, .42, .09), "Leaf3": (.46, .58, .15),
              "Blossom1": (.62, .22, .30), "Blossom2": (.85, .42, .48), "Blossom3": (.95, .68, .68), "Plaster": (.82, .72, .56), "Roof": (.50, .10, .06),
              "Cloth": (.88, .80, .66), "Glow": (1, .66, .25), "Red": (.70, .07, .05), "Cream": (.92, .80, .58), "Teal": (.06, .38, .42),
-             "Yellow": (.95, .62, .08), "Water": (.45, .72, .85), "Cloud": (1, 1, 1)}.items():
+             "Yellow": (.95, .62, .08), "Rind": (.72, .55, .27), "RindHole": (.55, .33, .13), "Water": (.45, .72, .85), "Cloud": (1, 1, 1)}.items():
     M[n] = mat(n, c, .8, {"Grass": "T_Grass", "Rock": "T_Rock"}.get(n))
 
 def mesh_obj(name, V, F, mats, idx, uvs=None, normals=None, smooth=True):
@@ -39,8 +39,9 @@ def rock(loc, r, seed):
     for v in o.data.vertices:
         n = mn.noise(v.co*1.3+Vector((seed*7.1, 0, 0)))*.5+mn.noise(v.co*3+Vector((0, seed*3.3, 0)))*.15
         v.co = Vector((v.co.x, v.co.y*.85, v.co.z*.7))*(1+n)*r+Vector(loc)
-    o.data.materials.append(M["Rock"]); active(o)
-    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.cube_project(cube_size=2); bpy.ops.object.mode_set(mode="OBJECT")
+    o.data.materials.append(M["Rock"])
+    for l in o.data.loops:
+        d = o.data.vertices[l.vertex_index].co-Vector(loc); o.data.uv_layers.active.data[l.index].uv = (.5+d.x/r*.12, min(.95, max(.3, .66+d.z/r*.3)))
     return o
 
 # ---------- leaves and grass: loose triangles with borrowed normals, so they shade softly ----------
@@ -90,14 +91,14 @@ def island(name, R, depth, seed, hill, trees=(), clear=0, grass=2600, flowers=70
         F.append(f); I.append(m); SM.append(sm)
         for i in f:
             x, y, z = V[i]
-            U.append((x/4, y/4) if m == 0 else (math.atan2(y, x)/TAU*round(TAU*R/4), z/4+math.hypot(x, y)/8))
+            U.append((x/4, y/4) if m == 0 else (math.atan2(y, x)/TAU*round(TAU*R/8), .97-.92*min(1, max(0, (-z-1)/(depth*1.15)))))
     for j in range(seg): face([0, 1+j, 1+(j+1) % seg], 0, True)
     for k in range(1, nt+nb):
         a, b = ring(k), ring(k+1)
         for j in range(seg):
             jj = (j+1) % seg; face([a+j, b+j, b+jj, a+jj], 0 if k < nt else 1 if k == nt else 2, k <= nt)
     last = ring(nt+nb); face([last+j for j in range(seg)], 2, False)
-    ground = mesh_obj("Ground", V, F, ["Grass", "Dirt", "Rock"], I, U, smooth=SM)
+    ground = mesh_obj("Ground", V, F, ["Grass", "Dirt", "Rock"], I, U)   # smooth shading: soft carved stone, no facets
     leaves, blades, solids = Tris(["Leaf1", "Leaf2", "Leaf3", "Blossom1", "Blossom2", "Blossom3"]), Tris(["Blade1", "Blade2", "Cream", "Red", "Yellow"]), []
     def spot(lo, hi):
         a = random.uniform(0, TAU); r = rim(a)*math.sqrt(random.uniform(lo*lo, hi*hi)); return r*math.cos(a), r*math.sin(a)
@@ -142,12 +143,12 @@ def cheese_house(h):
     prof = [(R*.62, 0)]+[(R*.62-R*math.cos(t), R*math.sin(t)) for t in np.linspace(-a, a, seg)]
     V = [(x, y, z) for z in (-.3, H) for x, y in prof]; n = len(prof)
     F = [list(range(n))[::-1], list(range(n, 2*n))]+[[i, (i+1) % n, n+(i+1) % n, n+i] for i in range(n)]
-    w = mesh_obj("w", V, F, ["Cheese"], [0]*len(F), smooth=False)
+    w = mesh_obj("w", V, F, ["Rind"], [0]*len(F), smooth=False)
     active(w); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode="OBJECT")
     b = w.modifiers.new("b", "BEVEL"); b.width = .12; b.segments = 4; apply_mods(w)
     sy = lambda x: (R*.62-x)*math.tan(a)                   # half width of the wedge at x
-    holes = [ball((x, s*(sy(x)+.10), z), r, "CheeseHole", seg=20) for x, s, z, r in ((1.3, 1, 2.2, .30), (.1, 1, .7, .38), (-1.0, 1, 2.3, .25), (1.2, -1, .8, .3), (-.3, -1, 2.3, .34), (-1.2, -1, .6, .22))]
-    holes += [ball((x, y, H+.08), r, "CheeseHole", seg=20) for x, y, r in ((.9, .1, .3), (-.4, .8, .4), (-.8, -.7, .28))]
+    holes = [ball((x, s*(sy(x)+.10), z), r, "RindHole", seg=20) for x, s, z, r in ((1.3, 1, 2.2, .30), (.1, 1, .7, .38), (-1.0, 1, 2.3, .25), (1.2, -1, .8, .3), (-.3, -1, 2.3, .34), (-1.2, -1, .6, .22))]
+    holes += [ball((x, y, H+.08), r, "RindHole", seg=20) for x, y, r in ((.9, .1, .3), (-.4, .8, .4), (-.8, -.7, .28))]
     c = join(holes, "c"); m = w.modifiers.new("h", "BOOLEAN"); m.object = c; m.operation = "DIFFERENCE"; m.solver = "EXACT"; m.material_mode = "TRANSFER"; apply_mods(w); bpy.data.objects.remove(c)
     active(w); bpy.ops.object.shade_smooth_by_angle(angle=.6); uv(w)
     parts = [w]
@@ -203,7 +204,7 @@ def bunting(W):
     o = fl.obj("f"); export_group([join(parts, "Posts"), o], f"SM_Bunting_{W}")
 for W in sorted({p["W"] for p in P if p["tag"] == "Checkpoint"}): bunting(W)
 g = [box_mesh("g", [(-.22, .22, s*3.6-.22, s*3.6+.22, -.4, 4.4) for s in (-1, 1)]+[(-.2, .2, -4.3, 4.3, 4.4, 4.75), (-.13, .13, -3.4, 3.4, 3.05, 3.2)]
-              +[(-.06, .06, -3.3, 3.3, 3.25, 4.35, "Red")]+[(-.075, .075, -3.3+i*.275, -3.3+(i+1)*.275, 3.25+.14*(i % 2), 3.39+.14*(i % 2), "Cream") for i in range(24)], .015)]
+              +[(-.06, .06, -3.3, 3.3, 3.25, 4.35, "Scarf")]+[(-.075, .075, -3.3+i*.275, -3.3+(i+1)*.275, 3.25+.14*(i % 2), 3.39+.14*(i % 2), "Cream") for i in range(24)], .015)]
 for s in (-1, 1):
     k = cheese.copy(); k.data = cheese.data.copy(); S.collection.objects.link(k); k.data.transform(Matrix.Translation((0, s*3.6, 5.45)) @ Matrix.Rotation(math.pi/2, 4, "Z") @ Matrix.Scale(1.4, 4)); k.location = (0, 0, 0); g.append(k)
 c = bpy.data.curves.new("t", "FONT"); c.body = "FINISH"; c.size = .95; c.extrude = .02; c.align_x = "CENTER"; c.align_y = "CENTER"; c.space_character = 1.15

@@ -29,21 +29,30 @@ def normal(h, k):
     n = np.dstack([-dx, -dy, np.ones_like(h)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
     return n*.5+.5
 def mix(a, b, t): return np.array(a)*(1-t[..., None])+np.array(b)*t[..., None]
+# Hand-painted look: broad soft strokes, almost no per-pixel noise. Colours below are sRGB, from the Phase 01 palette.
+def rgb(h): return tuple(int(h[i:i+2], 16)/255 for i in (1, 3, 5))
+def soft(t, lo=0, hi=1): t = np.clip((t-lo)/(hi-lo), 0, 1); return t*t*(3-2*t)
 ROWS = 8                                                  # T_Wood is 8 plank strips, each with its own tone
 row = np.arange(N)*ROWS//N; within = (np.arange(N)*ROWS/N % 1)[:, None]
-warp = noise(4, 24)*.7+noise(9, 48)*.3
-grain = np.clip(noise(5, 220)*.45+noise(12, 400)*.25+(.5+.5*np.sin(2*np.pi*(within*5+warp*2.4)))*.35, 0, 1)
-tone = rng.uniform(.80, 1.10, ROWS)[row][:, None]; warm = rng.uniform(-.05, .05, ROWS)[row][:, None]
-edge = np.clip(np.minimum(within, 1-within)*14, 0, 1)
-wood = mix((.47, .30, .18), (.84, .62, .41), grain)*(tone*(.7+.3*edge))[..., None]
-wood[..., 0] += warm[..., 0:1]; wood[..., 2] -= warm[..., 0:1]*.6
-save("T_Wood", wood); save("T_Wood_N", normal(grain*.7+edge*.6, 3))
-rk = noise(5, 9)*.4+noise(14, 26)*.3+noise(60, 60)*.2+noise(200, 200)*.1
-save("T_Rock", mix((.27, .22, .23), (.66, .56, .50), rk)); save("T_Rock_N", normal(rk, 9))
-gr = noise(5, 5)*.4+noise(30, 30)*.3+noise(180, 180)*.3
-save("T_Grass", mix((.20, .33, .08), (.50, .62, .20), gr)); save("T_Grass_N", normal(gr, 4))
-ch = noise(6, 6)*.5+noise(20, 20)*.3+noise(90, 90)*.2
-save("T_Cheese", mix((.96, .64, .15), (1., .74, .23), ch)); save("T_Cheese_N", normal(ch, 5))
+strokes = noise(3, 40)*.6+noise(7, 72)*.4                 # long brush strokes along the plank
+wave = within*2.6+noise(3, 16)*1.5+rng.random(ROWS)[row][:, None]
+lines = soft(np.abs((wave % 1)-.5)*2, .80, 1)*soft(noise(5, 24), .35, .75)      # a few soft painted grain lines
+edge = soft(np.minimum(within, 1-within), 0, .16)
+tone = np.linspace(-1, 1, ROWS)[rng.permutation(ROWS)][row][:, None]
+wood = mix(rgb("#A58467"), rgb("#C2A58A"), soft(strokes, .2, .8))
+wood = wood*(1+.065*tone-.17*lines-.13*(1-edge)*(within < .5)+.07*(1-edge)*(within > .5))[..., None]
+wood[..., 2] += .02*tone                                  # some planks a touch cooler
+save("T_Wood", wood); save("T_Wood_N", normal(strokes*.35+edge*.9-lines*.35, 5))
+up = np.linspace(0, 1, N)[:, None]                        # T_Rock runs once from an island's foot (0) to its rim (1)
+patch = noise(6, 7)*.65+noise(13, 15)*.35
+strata = .5+.5*np.sin(2*np.pi*(up*7+noise(4, 3)*1.3))
+rk = np.clip(up*.62+patch*.30+strata*.12-.02, 0, 1)
+stone = mix(rgb("#5F5660"), rgb("#827365"), soft(rk, 0, .5)); stone = stone*(1-soft(rk, .5, 1))[..., None]+np.array(rgb("#A89781"))*soft(rk, .5, 1)[..., None]
+save("T_Rock", stone)
+gr = noise(4, 4)*.6+noise(11, 11)*.4
+save("T_Grass", mix(rgb("#86AE62"), rgb("#A9CC80"), soft(gr, .2, .8)))
+ch = noise(5, 5)*.65+noise(12, 12)*.35
+save("T_Cheese", mix(rgb("#F0A62C"), rgb("#F9C548"), soft(ch, .2, .8))); save("T_Cheese_N", normal(ch, 5))
 
 # ---------- materials (names are the slot names Unreal looks up) ----------
 def mat(name, col, rough=.6, tex=None):
@@ -164,21 +173,20 @@ def box_mesh(name, boxes, bevel=.012):
     bv = o.modifiers.new("b", "BEVEL"); bv.width = bevel; bv.segments = 2; apply_mods(o); return o
 def platform(p):
     L, W, T = p["L"]/100, p["W"]/100, level.THICK/100
-    n = round(L/.4); w = L/n; bs = []
+    n = round(L/.4); w = L/n; bs, bolts = [], []
     for i in range(n):                                    # deck planks across the path, all flush on top
         j = random.uniform(0, .06) if W > 3 else 0
         bs.append((-L/2+i*w+.008, -L/2+(i+1)*w-.008, -W/2+j, W/2-j, -.10, 0))
-        for y in (-W/2+j+.12, W/2-j-.12): bs.append((-L/2+(i+.5)*w-.022, -L/2+(i+.5)*w+.022, y-.022, y+.022, -.02, .006, "Iron"))
+        for y in (-W/2+j+.12, W/2-j-.12): bolts.append((-L/2+(i+.5)*w-.022, -L/2+(i+.5)*w+.022, y-.022, y+.022, -.02, .006, "Iron"))
     bs += [(-L/2+.1, L/2-.1, y-.09, y+.09, -T, -.10) for y in (-W/2+.25, W/2-.25)]
     bs += [(-L/2+.02, L/2-.02, y-.03, y+.03, -.30, -.025) for y in (-W/2, W/2)]              # side boards
     bs += [(x-.10, x+.10, -W/2+.1, W/2-.1, -T+.02, -.22) for x in np.linspace(-L/2+.6, L/2-.6, max(2, round(L/3)))]
-    return box_mesh(level.mesh_name(p), bs)
+    return join([box_mesh(level.mesh_name(p), bs, .028), box_mesh("bolts", bolts, .006)], level.mesh_name(p))   # soft rounded planks
 P = level.platforms(); meshes = {}
 for p in P:
     if level.mesh_name(p) not in meshes: meshes[level.mesh_name(p)] = platform(p)
-gate = box_mesh("SM_Gate", [(-.15, .15, -3.4, -3.1, 0, 4), (-.15, .15, 3.1, 3.4, 0, 4), (-.2, .2, -3.9, 3.9, 4, 4.4), (-.12, .12, -3.1, 3.1, 3.4, 3.6)])
 
-for o in [cheese, mouse, gate, *meshes.values()]: export(o)
+for o in [cheese, mouse, *meshes.values()]: export(o)
 print("TRIS", {o.name: sum(len(f.vertices)-2 for f in o.data.polygons) for o in (cheese, mouse)},
       "MOUSE", [round(x, 2) for x in mouse.dimensions], "CHEESE", [round(x, 2) for x in cheese.dimensions])
 
@@ -189,7 +197,6 @@ def place(o, p, dz=0):
     x, y, z = p["pos"]; c.location = (x/100, -y/100, z/100+dz)  # Unreal Y is mirrored
     c.rotation_euler = (0, -math.radians(p["pitch"]), -math.radians(p["yaw"])); return c
 for p in P: place(meshes[level.mesh_name(p)], p)
-place(gate, P[-1]); gate.hide_render = True
 cheese.location = (0, 0, .5); mouse.location = (0, 0, .985)
 w = bpy.data.worlds.new("w"); S.world = w; w.use_nodes = True
 bg = next(n for n in w.node_tree.nodes if n.type == "BACKGROUND"); bg.inputs[0].default_value = (.32, .58, .95, 1); bg.inputs[1].default_value = .9
