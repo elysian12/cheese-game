@@ -1,7 +1,7 @@
 """blender -b --python Tools/make_scenery.py : runs make_art.py, then models the scenery into Art/."""
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from kit import *
-from kit import KIT, GROUPS, ART, S, M, P, mouse, cheese, mn, TAU
+from kit import KIT, GROUPS, ART, S, M, P, mn, TAU
 import level
 for o in list(S.collection.objects):
     if o.type == "MESH": o.hide_render = True
@@ -297,9 +297,7 @@ for i in range(3):
     s = c.modifiers.new("s", "SMOOTH"); s.iterations = 6; apply_mods(c); export_group([c], c.name)
 
 # ---------- lighter copies of everything else ----------
-GROUPS["SM_Mouse"], GROUPS["SM_Cheese"] = [mouse], [cheese]
-for o in (mouse, cheese): o.matrix_world = Matrix()        # make_art posed them for its preview pictures
-for name, (r1, r2) in {"SM_Mouse": (.4, .12), "SM_Cheese": (.45, .15), "SM_Balloon": (.35, .1), "SM_Sails": (.35, .12), "SM_Lantern": (.6, .25),
+for name, (r1, r2) in {"SM_Balloon": (.35, .1), "SM_Sails": (.35, .12), "SM_Lantern": (.6, .25),
                        **{n: (.35, .12) for n in GROUPS if "Bunting" in n}, **{f"SM_Cloud{i}": (.2, .08) for i in range(3)}}.items():
     flags = [o for o in GROUPS[name] if o.name[0] == "f"]                      # single triangles already
     for lod, k in ((1, r1), (2, r2)):

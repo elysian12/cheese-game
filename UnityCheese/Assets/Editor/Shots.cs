@@ -21,6 +21,13 @@ public static class Shots
         ("10_village", new Vector3(10.5f, 2.6f, 11.5f), new Vector3(19, -.6f, 21)), ("11_vegetation", new Vector3(66, -1.2f, 61), new Vector3(71.5f, -3.1f, 65.5f)), ("12_overview", new Vector3(-26, 27, -24), new Vector3(48, -4, 46)),
     };
 
+    static readonly (string name, Vector3 eye, Vector3 look)[] Portrait =      // the hero at the start, through a longer lens
+    {
+        ("h1_front", new Vector3(0, 1.75f, -.6f), new Vector3(0, .92f, -4)), ("h2_rear", new Vector3(0, 1.75f, -7.4f), new Vector3(0, .92f, -4)), ("h3_side", new Vector3(-3.4f, 1.55f, -4), new Vector3(0, .92f, -4)),
+        ("h4_quarter", new Vector3(-2.2f, 1.75f, -1.4f), new Vector3(0, .92f, -4)), ("h5_rearquarter", new Vector3(-2, 1.85f, -6.7f), new Vector3(0, .92f, -4)), ("h6_wheel", new Vector3(-1.5f, .95f, -2.9f), new Vector3(0, .52f, -4)),
+        ("h7_face", new Vector3(-.75f, 1.5f, -2.35f), new Vector3(0, 1.38f, -4)),
+    };
+
     public static void Take()
     {
         string[] args = Environment.GetCommandLineArgs();
@@ -55,6 +62,9 @@ public static class Shots
         }
         rider.transform.SetPositionAndRotation(Ride[0].rider, Quaternion.identity);
         foreach (var (name, eye, look) in Close) { cam.transform.position = eye; cam.transform.LookAt(look); Snap(name); }
+        float fov = cam.fieldOfView; cam.fieldOfView = 36;
+        foreach (var (name, eye, look) in Portrait) { cam.transform.position = eye; cam.transform.LookAt(look); Snap(name); }
+        cam.fieldOfView = fov;
         }
         Debug.Log("SHOTS done");
     }

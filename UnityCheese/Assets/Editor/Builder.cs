@@ -34,9 +34,8 @@ public static class Builder
         // ---- Phase 01 palette (sRGB). Hero: full chroma. Path: warm mid tone. Scenery: softer. ----
         // Roughness scale: Matte for anything grown, painted or carved; only cheese, metal and eyes catch the light.
         const float Matte = .08f, Painted = .14f;
-        Hero(Mat("Cheese", "#FFF2E2", .34f, "T_Cheese"), .55f); Hero(Mat("CheeseHole", "#DE9F42", .2f), .55f);
-        Hero(Mat("Fur", "#ACA3A3", Matte)); Hero(Mat("Belly", "#FFF0D8", Matte)); Hero(Mat("Pink", "#F2A9B0", .25f));
-        Hero(Mat("Black", "#1A1A1E", .85f)); Hero(Mat("White", "#FFFFFF", .6f)); Hero(Mat("Scarf", "#DE4A3D", Painted));
+        Hero(Mat("Wheel", "#FFF2E2", .34f, "T_Wheel"), .55f); Hero(Mat("Mouse", "#FFFFFF", .85f, "T_Mouse"));     // painted; the texture's alpha scales the gloss: full on the eyes, a tenth on fur
+        Hero(Mat("Cheese", "#F5B63B", .34f), .55f); Hero(Mat("CheeseHole", "#DE9F42", .2f), .55f); Hero(Mat("Scarf", "#DE4A3D", Painted));          // crumbs and the finish arch
 
         Mat("Wood", "#FFFFFF", Painted, "T_Wood"); Mat("Iron", "#5E5A5C", .35f);
 
@@ -101,7 +100,7 @@ public static class Builder
         Bounds m = Model("SM_Mouse", rider.mouse, rider.mouse.position);
         Vector3 back = rider.mouse.position - m.min, front = m.max - rider.mouse.position;
         if (!(back.z > front.z && front.y > .5f)) throw new Exception($"mouse is not facing +Z: {m}"); // tail is the longest side
-        Baker.Swap(rider.wheel, "SM_Cheese", true, 0); Baker.Swap(rider.mouse, "SM_Mouse", true);
+        Baker.Shade(rider.wheel); Baker.Shade(rider.mouse, rider.wheel);
 
         rider.crumbs = Particles("Crumbs", rider.transform, new Vector3(0, -.42f, -.25f), "Cheese", .035f, .09f, .7f, 1.6f, 1);
         rider.puff = Particles("Puff", rider.transform, new Vector3(0, -.45f, 0), "Cream", .05f, .12f, .5f, 2.4f, .6f);
@@ -252,7 +251,7 @@ public static class Builder
             c.localRotation = Quaternion.Euler(0, R(0, 360), 0); c.localScale = Vector3.one * R(1.4f, 2.2f) * (far / 90);
             Model("SM_Cloud" + i % 3, c, c.position);
             foreach (var r in c.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
-            Baker.Swap(c, "SM_Cloud" + i % 3, false);
+            Baker.Swap(c, "SM_Cloud" + i % 3);
             c.gameObject.AddComponent<Decor>().sway = new Vector3(5, .5f, 5);
             c.GetComponent<Decor>().period = 60;
         }
@@ -381,7 +380,7 @@ public static class Builder
         var turn = Child("Model", parent, Vector3.zero);
         turn.localRotation = Quaternion.Euler(0, 90, 0);
         var go = (GameObject)PrefabUtility.InstantiatePrefab(src, turn);
-        var rs = go.GetComponentsInChildren<MeshRenderer>();
+        var rs = go.GetComponentsInChildren<Renderer>();
         foreach (var r in rs)
             r.sharedMaterials = r.sharedMaterials.Select(m => AssetDatabase.LoadAssetAtPath<Material>($"Assets/Materials/{m.name}.mat")
                 ?? throw new Exception($"{name}: unknown material slot {m.name}")).ToArray();
@@ -429,7 +428,7 @@ public static class Builder
         foreach (string path in Directory.GetFiles(Art, "T_*.png"))
         {
             var ti = (TextureImporter)AssetImporter.GetAtPath(path);
-            int size = path.Contains("T_Rock") ? 2048 : path.Contains("T_Cheese") ? 1024 : 512;
+            int size = path.Contains("T_Rock") ? 2048 : path.Contains("T_Wheel") || path.Contains("T_Mouse") ? 1024 : 512;
             ti.textureType = path.EndsWith("_N.png") ? TextureImporterType.NormalMap : TextureImporterType.Default;
             ti.maxTextureSize = size; ti.anisoLevel = path.Contains("T_Wood") ? 4 : 1; ti.mipmapEnabled = true;
             ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = size, format = TextureImporterFormat.ASTC_6x6 });

@@ -101,7 +101,6 @@ public static class Baker
             var nm = p.at.inverse.transpose; bool leaf = KindOf(p.mat) == Kind.Foliage, two = !shadow && !leaf && p.mat.GetFloat("_Cull") == 0;
             Color32 c = p.mat.GetColor("_BaseColor"); bool gaps = p.name.Contains("Platform") && p.mat.name == "Wood" && !shadow;
             c.a = p.mat.name switch { "Rock" => 64, "Grass" => 128, "Wood" => 192, _ => 0 };
-            if (p.mat.name == "Cheese") c = new Color32(0xF5, 0xB6, 0x3B, 0);    // the average of T_Cheese: only the small wheel on the finish arch
             for (int side = 0; side < (two ? 2 : 1); side++)                     // two-sided cloth: a flipped copy, so one material can cull
             {
                 var map = new Dictionary<int, int>();
@@ -177,36 +176,32 @@ public static class Baker
         return Draw(holder, "Deck", m, "Wood", cast);
     }
 
-    /// Hero and clouds keep their own materials: LOD0 is what Builder.Model placed, LOD1 the lighter FBX.
-    public static void Swap(Transform t, string model, bool shadows, int low = 1)
+    /// Clouds keep their own material: LOD0 is what Builder.Model placed, LOD1 the lighter FBX.
+    public static void Swap(Transform t, string model)
     {
         var full = t.GetComponentsInChildren<MeshRenderer>().Cast<Renderer>().ToArray();
         var turn = new GameObject("LOD1").transform; turn.SetParent(t, false); turn.localRotation = Quaternion.Euler(0, 90, 0);
-        var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Art/{model}{(low > 0 ? "_LOD" + low : "")}.fbx"), turn);
-        var rs = go.GetComponentsInChildren<MeshRenderer>().ToList();
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Art/{model}_LOD1.fbx"), turn);
+        var rs = go.GetComponentsInChildren<MeshRenderer>();
         foreach (var r in rs) { r.sharedMaterials = r.sharedMaterials.Select(m => M(m.name)).ToArray(); r.shadowCastingMode = ShadowCastingMode.Off; }
-        if (shadows) foreach (var (set, lod) in new[] { (full.Cast<MeshRenderer>(), 0), (rs, low) })
+        var g = t.gameObject.AddComponent<LODGroup>(); g.SetLODs(new[] { new LOD(.01f, full), new LOD(.0001f, rs) }); g.RecalculateBounds();
+    }
+
+    /// The hero: always near, so one mesh for every quality level. Bakes how open the sky is into its vertex colours.
+    /// The mouse is shaded by the cheese it sits on; the cheese, which turns under it, only by itself.
+    public static void Shade(Transform t, Transform seat = null)
+    {
+        static Mesh Of(Renderer r) => r is SkinnedMeshRenderer s ? s.sharedMesh : r.GetComponent<MeshFilter>().sharedMesh;
+        static Matrix4x4 At(Renderer r) => r is SkinnedMeshRenderer s ? s.bones[0].localToWorldMatrix * s.sharedMesh.bindposes[0] : r.transform.localToWorldMatrix;
+        var block = new[] { t, seat }.Where(x => x).SelectMany(x => x.GetComponentsInChildren<Renderer>()).Select(r => new Part(Of(r), 0, r.sharedMaterial, At(r), r.name)).ToList();
+        foreach (var r in t.GetComponentsInChildren<Renderer>())
         {
-            // The mouse is shaded by the cheese it sits on; the cheese, which turns under it, only by itself.
-            var block = Parts(model, lod); if (model == "SM_Mouse") block.AddRange(Parts("SM_Cheese", 0, Matrix4x4.Translate(Vector3.down * .485f)));
-            foreach (var r in set)
-            {
-                var f = r.GetComponent<MeshFilter>(); string id = $"{model}_LOD{lod}_{f.sharedMesh.name}"; var at = t.worldToLocalMatrix * r.transform.localToWorldMatrix; var nm = at.inverse.transpose;
-                if (!made.TryGetValue(id, out var m))
-                {
-                    m = Object.Instantiate(f.sharedMesh);
-                    var open = Open(m.vertices.Select(at.MultiplyPoint3x4).ToList(), m.normals.Select(n => nm.MultiplyVector(n).normalized).ToList(), m.triangles, block, model == "SM_Cheese" ? .22f : .3f);
-                    if (model == "SM_Mouse") open = open.Select(o => Mathf.Lerp(.55f, 1, o)).ToArray();        // creases, never a dark face
-                    else open = open.Select(o => o * o).ToArray();                                               // deep holes
-                    m.colors32 = open.Select(o => (Color32)new Color(o, o, o, 1)).ToArray();
-                    AssetDatabase.CreateAsset(m, $"{Dir}{id}.asset"); made[id] = m;
-                }
-                f.sharedMesh = m;
-            }
+            var m = Object.Instantiate(Of(r)); var at = At(r); var nm = at.inverse.transpose;
+            var open = Open(m.vertices.Select(at.MultiplyPoint3x4).ToList(), m.normals.Select(n => nm.MultiplyVector(n).normalized).ToList(), m.triangles, block, seat ? .3f : .22f);
+            m.colors32 = open.Select(o => seat ? Mathf.Lerp(.55f, 1, o) : o * o).Select(o => (Color32)new Color(o, o, o, 1)).ToArray();     // mouse: creases, never a dark face; cheese: deep holes
+            AssetDatabase.CreateAsset(m, $"{Dir}{Of(r).name}.asset");
+            if (r is SkinnedMeshRenderer s) s.sharedMesh = m; else r.GetComponent<MeshFilter>().sharedMesh = m;
         }
-        var light = rs.Cast<Renderer>().ToList();
-        if (shadows) light.Add(Draw(t, "Shadow", Combine(model + "_Shadow", Parts(model, 1), true), "Foliage", ShadowCastingMode.ShadowsOnly));
-        var g = t.gameObject.AddComponent<LODGroup>(); g.SetLODs(new[] { new LOD(.01f, full), new LOD(.0001f, light.ToArray()) }); g.RecalculateBounds();
     }
 
     public static MeshRenderer Water(Transform t, string model) => Draw(t, "Water", Combine(model + "_Water", Parts(model, 0).Where(p => p.mat.name == "Water")), "Water", ShadowCastingMode.Off);

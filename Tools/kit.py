@@ -2,7 +2,7 @@
 Every piece is a function of D (0 full, 1 phone, 2 far) and builds that level cleanly instead of crushing the full one.
 Pieces stand on z = 0 and face +X. Colours are palette slots, so they all share the one Scenery material (cloth and leaves: Foliage)."""
 from make_art import *
-from make_art import ART, S, M, P, mouse, cheese
+from make_art import ART, S, M, P
 from mathutils import noise as mn
 TAU = math.tau
 for n, c in {"Grass": (.35, .48, .14), "Dirt": (.30, .17, .09), "Rock": (.45, .38, .36), "Trunk": (.22, .12, .07),

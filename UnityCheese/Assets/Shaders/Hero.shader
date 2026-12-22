@@ -1,5 +1,5 @@
 // Mouse and cheese. URP Lit plus three cheap terms so the hero always reads against the sun: soft fill from the camera side,
-// light that wraps past the shadow edge, and a warm rim. Vertex colour is baked ambient occlusion.
+// light that wraps past the shadow edge, and a warm rim. Vertex colour is baked ambient occlusion; the map's alpha scales the gloss.
 Shader "Cheese/Hero"
 {
     Properties
@@ -58,8 +58,8 @@ Shader "Cheese/Hero"
                 d.shadowCoord = TransformWorldToShadowCoord(i.w); d.bakedGI = SampleSH(d.normalWS);
                 d.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.pos); d.shadowMask = 1;
                 SurfaceData s = (SurfaceData)0;
-                s.albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb * _BaseColor.rgb * i.ao;   // holes stay deep in full sun too
-                s.smoothness = _Smoothness; s.occlusion = i.ao; s.alpha = 1;
+                half4 paint = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv); s.albedo = paint.rgb * _BaseColor.rgb * i.ao;   // holes stay deep in full sun too
+                s.smoothness = _Smoothness * paint.a; s.occlusion = i.ao; s.alpha = 1;
                 half nl = dot(d.normalWS, _MainLightPosition.xyz), nv = saturate(dot(d.normalWS, d.viewDirectionWS));
                 half edge = 1 - nv; edge *= edge * edge;
                 s.emission = i.ao * (s.albedo * (_Fill.rgb * (.4 + .6 * nv) * (1 - .7 * saturate(nl)) + _MainLightColor.rgb * _Wrap * saturate(1 - abs(nl)))

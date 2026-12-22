@@ -54,8 +54,6 @@ stone = mix(rgb("#5F5660"), rgb("#827365"), soft(rk, 0, .5)); stone = stone*(1-s
 save("T_Rock", stone)
 gr = noise(4, 4)*.6+noise(11, 11)*.4
 save("T_Grass", mix(rgb("#86AE62"), rgb("#A9CC80"), soft(gr, .2, .8)))
-ch = noise(5, 5)*.65+noise(12, 12)*.35
-save("T_Cheese", mix(rgb("#F0A62C"), rgb("#F9C548"), soft(ch, .2, .8))); save("T_Cheese_N", normal(ch, 5))
 
 # ---------- materials (names are the slot names Unreal looks up) ----------
 def mat(name, col, rough=.6, tex=None):
@@ -68,10 +66,8 @@ def mat(name, col, rough=.6, tex=None):
         nt.links.new(t.outputs[0], b.inputs["Base Color"])
     return m
 M = {n: mat(n, *a) for n, a in {
-    "Wood": ((.5, .3, .15), .75, "T_Wood"), "Cheese": ((1, .7, .2), .45, "T_Cheese"),
-    "CheeseHole": ((.80, .36, .05), .6), "Fur": ((.33, .30, .30), .9), "Belly": ((.80, .72, .64), .9),
-    "Pink": ((.85, .38, .38), .6), "Black": ((.01, .01, .012), .15), "White": ((.9, .9, .9), .3),
-    "Scarf": ((.65, .04, .04), .8), "Iron": ((.05, .05, .06), .5)}.items()}
+    "Wood": ((.5, .3, .15), .75, "T_Wood"), "Cheese": ((1, .7, .2), .45),
+    "CheeseHole": ((.80, .36, .05), .6), "Scarf": ((.65, .04, .04), .8), "Iron": ((.05, .05, .06), .5)}.items()}
 
 # ---------- helpers ----------
 def active(o):
@@ -106,49 +102,9 @@ def export(o):
     bpy.ops.export_scene.fbx(filepath=str(ART/f"{o.name}.fbx"), use_selection=True, object_types={"MESH"},
                              mesh_smooth_type="FACE", bake_anim=False)
 
-# ---------- cheese wheel: axle along Y, origin at the centre, radius .5 m ----------
-bpy.ops.mesh.primitive_cylinder_add(vertices=96, radius=.5, depth=.42, rotation=(math.pi/2, 0, 0))
-cheese = bpy.context.object; bpy.ops.object.transform_apply(rotation=True); cheese.data.materials.append(M["Cheese"])
-b = cheese.modifiers.new("b", "BEVEL"); b.width = .05; b.segments = 5; b.limit_method = "ANGLE"; apply_mods(cheese)
-cut, placed = [], []
-for side in (-1, 1):
-    n = 0
-    while n < 9:
-        r = random.uniform(.035, .085); a = random.uniform(0, math.tau); d = random.uniform(.05, .37)
-        p = Vector((math.cos(a)*d, side*.225, math.sin(a)*d))
-        if all((p-q).length > r+s+.02 for q, s in placed):
-            placed.append((p, r)); cut.append(ball(p, r, "CheeseHole", seg=24)); n += 1
-for i in range(9):
-    a = i*math.tau/9+random.uniform(-.15, .15)
-    cut.append(ball((math.cos(a)*.515, random.uniform(-.09, .09), math.sin(a)*.515), random.uniform(.04, .07), "CheeseHole", seg=24))
-cutter = join(cut, "cutter")
-bo = cheese.modifiers.new("h", "BOOLEAN"); bo.object = cutter; bo.operation = "DIFFERENCE"; bo.solver = "EXACT"; bo.material_mode = "TRANSFER"
-apply_mods(cheese); bpy.data.objects.remove(cutter)
-cheese = join([cheese], "SM_Cheese"); bpy.ops.object.shade_smooth_by_angle(angle=.6); uv(cheese)
-
-# ---------- mouse: faces +X, origin at its seat ----------
-fur = [ball((-.02, 0, .17), (.15, .145, .19), "Fur"), ball((.05, 0, .42), (.145, .135, .125), "Fur"),
-       ball((.17, 0, .39), (.09, .065, .06), "Fur")]
-for y in (-1, 1):
-    fur += [ball((.05, y*.12, .07), (.10, .06, .075), "Fur"), ball((-.02, y*.125, .55), (.03, .10, .10), "Fur")]
-    fur += [tube([(.05, y*.12, .27), (.13, y*.15, .20), (.18, y*.09, .19)], .038, .026, "Fur")]
-fur = join(fur, "fur")
-r = fur.modifiers.new("r", "REMESH"); r.mode = "VOXEL"; r.voxel_size = .009; r.use_smooth_shade = True
-s = fur.modifiers.new("s", "SMOOTH"); s.iterations = 8; s.factor = .5
-d = fur.modifiers.new("d", "DECIMATE"); d.ratio = .35; apply_mods(fur)
-parts = [fur, ball((.045, 0, .17), (.105, .10, .145), "Belly"), ball((.262, 0, .40), .024, "Pink"),
-         tube([(-.14, 0, .06), (-.28, .02, .03), (-.38, .10, .10), (-.42, .06, .24), (-.50, -.03, .30)], .022, .007, "Pink")]
-for y in (-1, 1):
-    parts += [ball((.012, y*.128, .553), (.012, .075, .077), "Pink"),
-              ball((.155, y*.068, .455), (.022, .025, .032), "Black"), ball((.174, y*.062, .468), .008, "White", seg=12),
-              ball((.13, y*.115, .015), (.075, .035, .022), "Pink"), ball((.185, y*.085, .19), .027, "Pink")]
-    parts += [tube([(.20, y*.045, .39+k*.012), (.21, y*.13, .395+k*.03), (.19, y*.20, .39+k*.05)], .0022, .001, "Black") for k in (-1, 0, 1)]
-bpy.ops.mesh.primitive_torus_add(location=(.01, 0, .318), major_radius=.112, minor_radius=.032, rotation=(0, .12, 0))
-t = bpy.context.object; t.data.materials.append(M["Scarf"]); bpy.ops.object.shade_smooth()
-bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-parts += [t, tube([(-.10, .03, .32), (-.20, .06, .33), (-.29, .04, .29), (-.37, .07, .31)], .032, .022, "Scarf")]
-mouse = join(parts, "SM_Mouse")
-mouse.data.transform(Matrix.Diagonal((1.15, 1.15, 1.15, 1))); uv(mouse)
+# ---------- the hero has its own file ----------
+from hero import cheese, rig
+for _ in range(129): random.random()                      # the first wheel's dice rolls: skipping them would reshuffle every approved plank
 
 # ---------- plank platforms: length X, origin at centre of the top face ----------
 def slab(verts, x0, x1, y0, y1, z0, z1, faces, uvs):
@@ -194,9 +150,7 @@ for p in P:
     for lod in (1, 2): random.setstate(dice); o = platform(p, lod); meshes[o.name] = o      # same dice: the same planks
     random.setstate(after)
 
-for o in [cheese, mouse, *meshes.values()]: export(o)
-print("TRIS", {o.name: sum(len(f.vertices)-2 for f in o.data.polygons) for o in (cheese, mouse)},
-      "MOUSE", [round(x, 2) for x in mouse.dimensions], "CHEESE", [round(x, 2) for x in cheese.dimensions])
+for o in meshes.values(): export(o)
 
 # ---------- preview scene ----------
 for o in meshes.values(): o.hide_render = True; o.hide_set(True)
@@ -205,7 +159,7 @@ def place(o, p, dz=0):
     x, y, z = p["pos"]; c.location = (x/100, -y/100, z/100+dz)  # Unreal Y is mirrored
     c.rotation_euler = (0, -math.radians(p["pitch"]), -math.radians(p["yaw"])); return c
 for p in P: place(meshes[level.mesh_name(p)], p)
-cheese.location = (0, 0, .5); mouse.location = (0, 0, .985)
+cheese.location = (0, 0, .5); rig.location = (0, 0, .985)
 w = bpy.data.worlds.new("w"); S.world = w; w.use_nodes = True
 bg = next(n for n in w.node_tree.nodes if n.type == "BACKGROUND"); bg.inputs[0].default_value = (.32, .58, .95, 1); bg.inputs[1].default_value = .9
 sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); sun.data.energy = 3.5; sun.data.angle = .02
