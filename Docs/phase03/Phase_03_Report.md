@@ -1,6 +1,6 @@
 # Phase 03: Environment Design and World Building
 
-**Sky Meadows (working title)** · starts from tag `phase02-baseline` (commit `a3f4f4a`) · 23 December 2026 · waiting for director approval, Phase 04 not started
+**Sky Meadows (working title)** · starts from tag `phase02-baseline` (commit `a3f4f4a`) · 23 December 2026 · approved by the director, Phase 04 not started
 
 ## Result
 
