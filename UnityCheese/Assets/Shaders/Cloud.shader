@@ -25,7 +25,8 @@ Shader "Cheese/Cloud"
                 float a = smoothstep(.12, 1.0, saturate(dot(n, -to)) + (puff - .5) * .7);   // wispy silhouettes
                 float l = saturate(dot(n, _MainLightPosition.xyz) * .5 + .5 + (puff - .5) * .35 + n.y * .15);
                 float s = saturate(dot(to, _MainLightPosition.xyz));
-                float3 c = lerp(_Shade.rgb, _Lit.rgb, l) + float3(1, .6, .3) * pow(s, 5) * .4;
+                float3 c = lerp(_Shade.rgb, _Lit.rgb, l) + float3(1, .6, .3) * pow(s, 5) * .4
+                         + float3(1, .74, .52) * pow(1 - saturate(dot(n, -to)), 2) * l * .25;      // bright rims, brighter towards the sun
                 return half4(lerp(c, _Horizon.rgb, 1 - exp(-pow(dist * .004, 2))), a * .95);
             }
             ENDHLSL

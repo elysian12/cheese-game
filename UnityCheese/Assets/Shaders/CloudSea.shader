@@ -56,7 +56,7 @@ Shader "Cheese/Cloud Sea"
                 float3 n = normalize(float3(h - Billow(i.w.xz + float2(e, 0), 6), e / _Height, h - Billow(i.w.xz + float2(0, e), 6)));
                 #endif
                 float l = saturate(dot(n, _MainLightPosition.xyz) * .75 + .30) * smoothstep(.35, 1.0, h);
-                float3 c = lerp(_Shade.rgb, _Lit.rgb, saturate(l * 1.25));
+                float3 c = lerp(_Shade.rgb, _Lit.rgb, saturate(l * 1.08));
                 float3 to = i.w - _WorldSpaceCameraPos; float dist = length(to);
                 float s = saturate(dot(to / dist, _MainLightPosition.xyz));
                 c += float3(1, .55, .25) * pow(s, 5) * .35 * h;

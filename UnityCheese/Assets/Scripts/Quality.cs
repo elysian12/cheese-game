@@ -8,6 +8,7 @@ using UnityEngine.Rendering.Universal;
 [RequireComponent(typeof(Volume)), DefaultExecutionOrder(-100)]
 public class Quality : MonoBehaviour
 {
+    public Transform wheel;                                // the cheese, for its contact shade on the wood
     public VolumeProfile[] looks;                          // one per quality level, same order
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -25,6 +26,8 @@ public class Quality : MonoBehaviour
         if (level >= 0) QualitySettings.SetQualityLevel(level, true);
         else Debug.LogError($"no quality level called {name}");
     }
+
+    public void LateUpdate() { Vector3 p = wheel.position; Shader.SetGlobalVector("_CheeseBall", new Vector4(p.x, p.y - .24f, p.z, .16f)); }
 
     public void Awake()
     {

@@ -4,6 +4,7 @@ Shader "Cheese/Sky"
     {
         _Zenith ("Zenith", Color) = (.10,.26,.58,1)
         _Mid ("Mid", Color) = (.38,.60,.82,1)
+        _Blush ("Blush", Color) = (.93,.62,.66,1)
         _Horizon ("Horizon", Color) = (1,.74,.52,1)
         [HDR] _Sun ("Sun", Color) = (1,.72,.40,1)
     }
@@ -17,15 +18,16 @@ Shader "Cheese/Sky"
             #pragma vertex vert
             #pragma fragment frag
             #include "Noise.hlsl"
-            float4 _Zenith, _Mid, _Horizon, _Sun;
+            float4 _Zenith, _Mid, _Blush, _Horizon, _Sun;
             struct V { float4 pos : SV_POSITION; float3 dir : TEXCOORD0; };
             V vert(float3 p : POSITION) { V o; o.pos = TransformObjectToHClip(p); o.dir = p; return o; }
             half4 frag(V i) : SV_Target
             {
                 float3 d = normalize(i.dir);
                 float y = saturate(d.y), s = saturate(dot(d, _MainLightPosition.xyz));
-                float3 c = lerp(_Horizon.rgb, _Mid.rgb, smoothstep(0, .24, y));
-                c = lerp(c, _Zenith.rgb, smoothstep(.12, .75, y));
+                float3 c = lerp(_Horizon.rgb, _Blush.rgb, smoothstep(0, .12, y) * .7);
+                c = lerp(c, _Mid.rgb, smoothstep(.03, .24, y));
+                c = lerp(c, _Zenith.rgb, smoothstep(.12, .65, y));
                 float2 uv = d.xz / (y + .12);                                    // high thin cloud
                 float w = Fbm(uv * float2(1.1, 2.6) + _Time.y * .004, 5);
                 float cirrus = smoothstep(.48, .80, w) * smoothstep(.03, .22, y) * .75;

@@ -15,6 +15,7 @@ Shader "Cheese/Scenery"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
         CBUFFER_START(UnityPerMaterial)
         CBUFFER_END
+        float4 _CheeseBall;                                                      // the wheel as a ball: xyz centre, w radius squared (set by Quality)
         ENDHLSL
         Pass
         {
@@ -53,7 +54,9 @@ Shader "Cheese/Scenery"
                 d.shadowCoord = TransformWorldToShadowCoord(i.w); d.bakedGI = SampleSH(d.normalWS);
                 d.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.pos); d.shadowMask = 1;
                 SurfaceData s = (SurfaceData)0;
-                s.albedo = c.rgb * paint; s.smoothness = .1; s.occlusion = 1; s.alpha = 1;
+                float3 ball = _CheeseBall.xyz - i.w; float far = dot(ball, ball) + 1e-4;
+                s.occlusion = 1 - .72 * saturate(dot(d.normalWS, ball) * rsqrt(far) * _CheeseBall.w / far);  // sky hidden by the cheese: soft contact shade
+                s.albedo = c.rgb * paint * lerp(.4, 1, s.occlusion); s.smoothness = .1; s.alpha = 1;
                 return half4(MixFog(UniversalFragmentPBR(d, s).rgb, i.fog), 1);
             }
             ENDHLSL

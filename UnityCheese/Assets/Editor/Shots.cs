@@ -28,20 +28,23 @@ public static class Shots
         EditorSceneManager.OpenScene("Assets/Sky.unity");
         var rider = UnityEngine.Object.FindAnyObjectByType<CheeseRider>();
         var cam = rider.cam;
+        var quality = UnityEngine.Object.FindAnyObjectByType<Quality>();
         foreach (var g in UnityEngine.Object.FindObjectsByType<LODGroup>()) g.fadeMode = LODFadeMode.None;   // a still cannot wait for a dissolve
         var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
         cam.targetTexture = rt;
         void Snap(string name)
         {
-            cam.Render(); cam.Render();
+            quality.LateUpdate(); cam.Render(); cam.Render();
             RenderTexture.active = rt;
             var t = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
             t.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); t.Apply();
             File.WriteAllBytes($"{dir}/{name}.png", t.EncodeToPNG());
         }
-        foreach (string level in QualitySettings.names)
+        int only = Array.IndexOf(args, "-only"), tone = Array.IndexOf(args, "-tonemap");      // optional: one quality level, another tonemapper
+        foreach (string level in only < 0 ? QualitySettings.names : new[] { args[only + 1] })
         {
-        Quality.Set(level); UnityEngine.Object.FindAnyObjectByType<Quality>().Awake();
+        Quality.Set(level); quality.Awake();
+        if (tone > 0 && quality.GetComponent<UnityEngine.Rendering.Volume>().sharedProfile.TryGet(out Tonemapping map)) map.mode.value = Enum.Parse<TonemappingMode>(args[tone + 1]);
         Directory.CreateDirectory(dir = $"{root}/{level}");
         foreach (var (name, pos, yaw) in Ride)
         {

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Unity.Collections;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -44,7 +45,53 @@ public static class Baker
         return parts;
     }
 
-    static Mesh Combine(string name, IEnumerable<Part> parts, bool shadow = false)
+    /// How open the sky is above each vertex, 0 to 1: short rays over the hemisphere, nearer hits count more. Baked, so free at run time.
+    static float[] Open(IList<Vector3> v, IList<Vector3> n, IList<int> tri, IEnumerable<Part> blockers, float range)
+    {
+        // Two samples, the brighter wins: at the vertex, and a little inside its faces, because both ends of a tall wall can be hidden while the wall is not.
+        var sum = new Vector3[v.Count]; var uses = new int[v.Count];
+        for (int i = 0; i < tri.Count; i += 3) { var mid = (v[tri[i]] + v[tri[i + 1]] + v[tri[i + 2]]) / 3; for (int k = 0; k < 3; k++) { sum[tri[i + k]] += mid; uses[tri[i + k]]++; } }
+        int half = v.Count;
+        v = v.Concat(v.Select((x, i) => uses[i] == 0 ? x : Vector3.Lerp(x, sum[i] / uses[i], .6f))).ToList(); n = n.Concat(n).ToList();
+        const int Rays = 40, Layer = 31;
+        var bv = new List<Vector3>(); var bt = new List<int>();
+        foreach (var p in blockers)
+        {
+            var src = p.mesh.vertices; int at = bv.Count;
+            foreach (var x in src) bv.Add(p.at.MultiplyPoint3x4(x));
+            foreach (int i in p.mesh.GetTriangles(p.sub)) bt.Add(at + i);
+        }
+        var solid = new Mesh { indexFormat = IndexFormat.UInt32 }; solid.SetVertices(bv); solid.SetTriangles(bt, 0);
+        var go = new GameObject("Blocker") { layer = Layer }; go.AddComponent<MeshCollider>().sharedMesh = solid; Physics.SyncTransforms();
+        var open = new float[v.Count]; var how = new QueryParameters(1 << Layer, false, QueryTriggerInteraction.Ignore, true);
+        const int Batch = 20000;
+        for (int from = 0; from < v.Count; from += Batch)
+        {
+            int count = Mathf.Min(Batch, v.Count - from);
+            var rays = new NativeArray<RaycastCommand>(count * Rays, Allocator.TempJob); var hits = new NativeArray<RaycastHit>(count * Rays, Allocator.TempJob);
+            for (int i = 0; i < count; i++)
+            {
+                var turn = Quaternion.FromToRotation(Vector3.forward, n[from + i]); var o = v[from + i] + n[from + i] * (range * .015f);
+                for (int r = 0; r < Rays; r++)
+                {
+                    float up = Mathf.Sqrt(1 - (r + .5f) / Rays), a = r * 2.39996f, flat = Mathf.Sqrt(1 - up * up);      // cosine-weighted spiral
+                    rays[i * Rays + r] = new RaycastCommand(o, turn * new Vector3(Mathf.Cos(a) * flat, Mathf.Sin(a) * flat, up), how, range);
+                }
+            }
+            RaycastCommand.ScheduleBatch(rays, hits, 512).Complete();
+            for (int i = 0; i < count; i++)
+            {
+                float dark = 0;
+                for (int r = 0; r < Rays; r++) { var h = hits[i * Rays + r]; if (h.colliderEntityId != default) dark += 1 - h.distance / range; }
+                open[from + i] = 1 - dark / Rays;
+            }
+            rays.Dispose(); hits.Dispose();
+        }
+        Object.DestroyImmediate(go); Object.DestroyImmediate(solid);
+        return open.Take(half).Select((o, i) => Mathf.Max(o, open[half + i])).ToArray();
+    }
+
+    static Mesh Combine(string name, IEnumerable<Part> parts, bool shadow = false, IEnumerable<Part> blockers = null)
     {
         if (made.TryGetValue(name, out var done)) return done;
         var V = new List<Vector3>(); var N = new List<Vector3>(); var U = new List<Vector2>(); var C = new List<Color32>(); var T = new List<int>();
@@ -73,6 +120,11 @@ public static class Baker
             }
         }
         if (T.Count == 0) return made[name] = null;
+        if (blockers != null)
+        {
+            var open = Open(V, N, T, blockers, 1.8f);
+            for (int i = 0; i < open.Length; i++) { Color c = C[i]; float o = Mathf.Lerp(1, open[i], name.EndsWith("_Leaves") ? .28f : .75f); C[i] = new Color(c.r * o, c.g * Mathf.Lerp(o, 1, .06f), c.b * Mathf.Lerp(o, 1, .16f), c.a); }   // a touch cooler, like the shadows
+        }
         var m = new Mesh { name = name, indexFormat = V.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
         m.SetVertices(V); m.SetNormals(N); m.SetColors(C); if (parts.Any(p => KindOf(p.mat) != Kind.Foliage) && !shadow) m.SetUVs(0, U);
         m.SetTriangles(T, 0); m.RecalculateBounds(); MeshUtility.Optimize(m); m.UploadMeshData(true);
@@ -96,12 +148,13 @@ public static class Baker
         for (int lod = 0; lod < 3; lod++)
         {
             int use = distant && lod == 1 ? 2 : lod; var all = parts(use); var rs = new List<Renderer>(); string id = $"{name}_LOD{use}";
+            var block = all.Where(p => !p.name.StartsWith("Grass") && KindOf(p.mat) != Kind.Water).ToList();
             var holder = new GameObject("LOD" + lod).transform; holder.SetParent(t, false);
             var cast = shadows && lod == 0 ? ShadowCastingMode.On : ShadowCastingMode.Off;
             bool deck = name.Contains("Platform") && lod == 0;                   // only the full deck keeps its own bump-mapped material
             bool Solid(Part p) => KindOf(p.mat) == Kind.Scenery || KindOf(p.mat) == Kind.Deck && !(deck && p.name.Contains("Platform"));
-            rs.Add(Draw(holder, "Solid", Combine(id + "_Solid", all.Where(Solid)), "Scenery", cast));
-            rs.Add(Draw(holder, "Leaves", Combine(id + "_Leaves", all.Where(p => KindOf(p.mat) == Kind.Foliage)), "Foliage", cast));
+            rs.Add(Draw(holder, "Solid", Combine(id + "_Solid", all.Where(Solid), false, block), "Scenery", cast));
+            rs.Add(Draw(holder, "Leaves", Combine(id + "_Leaves", all.Where(p => KindOf(p.mat) == Kind.Foliage), false, block), "Foliage", cast));
             if (deck) rs.Add(Deck(holder, all.Where(p => KindOf(p.mat) == Kind.Deck && p.name.Contains("Platform")).ToList(), cast));
             if (shadows && lod > 0)                                              // no grass and no undersides worth seeing: the coarsest mesh is enough
                 rs.Add(Draw(holder, "Shadow", Combine(name + "_Shadow", parts(2).Where(p => !p.name.StartsWith("Grass") && KindOf(p.mat) != Kind.Water), true), "Foliage", ShadowCastingMode.ShadowsOnly));
@@ -132,6 +185,25 @@ public static class Baker
         var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Art/{model}{(low > 0 ? "_LOD" + low : "")}.fbx"), turn);
         var rs = go.GetComponentsInChildren<MeshRenderer>().ToList();
         foreach (var r in rs) { r.sharedMaterials = r.sharedMaterials.Select(m => M(m.name)).ToArray(); r.shadowCastingMode = ShadowCastingMode.Off; }
+        if (shadows) foreach (var (set, lod) in new[] { (full.Cast<MeshRenderer>(), 0), (rs, low) })
+        {
+            // The mouse is shaded by the cheese it sits on; the cheese, which turns under it, only by itself.
+            var block = Parts(model, lod); if (model == "SM_Mouse") block.AddRange(Parts("SM_Cheese", 0, Matrix4x4.Translate(Vector3.down * .485f)));
+            foreach (var r in set)
+            {
+                var f = r.GetComponent<MeshFilter>(); string id = $"{model}_LOD{lod}_{f.sharedMesh.name}"; var at = t.worldToLocalMatrix * r.transform.localToWorldMatrix; var nm = at.inverse.transpose;
+                if (!made.TryGetValue(id, out var m))
+                {
+                    m = Object.Instantiate(f.sharedMesh);
+                    var open = Open(m.vertices.Select(at.MultiplyPoint3x4).ToList(), m.normals.Select(n => nm.MultiplyVector(n).normalized).ToList(), m.triangles, block, model == "SM_Cheese" ? .22f : .3f);
+                    if (model == "SM_Mouse") open = open.Select(o => Mathf.Lerp(.55f, 1, o)).ToArray();        // creases, never a dark face
+                    else open = open.Select(o => o * o).ToArray();                                               // deep holes
+                    m.colors32 = open.Select(o => (Color32)new Color(o, o, o, 1)).ToArray();
+                    AssetDatabase.CreateAsset(m, $"{Dir}{id}.asset"); made[id] = m;
+                }
+                f.sharedMesh = m;
+            }
+        }
         var light = rs.Cast<Renderer>().ToList();
         if (shadows) light.Add(Draw(t, "Shadow", Combine(model + "_Shadow", Parts(model, 1), true), "Foliage", ShadowCastingMode.ShadowsOnly));
         var g = t.gameObject.AddComponent<LODGroup>(); g.SetLODs(new[] { new LOD(.01f, full), new LOD(.0001f, light.ToArray()) }); g.RecalculateBounds();

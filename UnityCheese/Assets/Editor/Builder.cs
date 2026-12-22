@@ -34,9 +34,9 @@ public static class Builder
         // ---- Phase 01 palette (sRGB). Hero: full chroma. Path: warm mid tone. Scenery: softer. ----
         // Roughness scale: Matte for anything grown, painted or carved; only cheese, metal and eyes catch the light.
         const float Matte = .08f, Painted = .14f;
-        Mat("Cheese", "#FFFFFF", .34f, "T_Cheese"); Mat("CheeseHole", "#DE9F42", .2f);
-        Mat("Fur", "#ACA3A3", Matte); Mat("Belly", "#FFF0D8", Matte); Mat("Pink", "#F2A9B0", .25f);
-        Mat("Black", "#1A1A1E", .85f); Mat("White", "#FFFFFF", .6f); Mat("Scarf", "#DE4A3D", Painted);
+        Hero(Mat("Cheese", "#FFF2E2", .34f, "T_Cheese"), .55f); Hero(Mat("CheeseHole", "#DE9F42", .2f), .55f);
+        Hero(Mat("Fur", "#ACA3A3", Matte)); Hero(Mat("Belly", "#FFF0D8", Matte)); Hero(Mat("Pink", "#F2A9B0", .25f));
+        Hero(Mat("Black", "#1A1A1E", .85f)); Hero(Mat("White", "#FFFFFF", .6f)); Hero(Mat("Scarf", "#DE4A3D", Painted));
 
         Mat("Wood", "#FFFFFF", Painted, "T_Wood"); Mat("Iron", "#5E5A5C", .35f);
 
@@ -256,7 +256,7 @@ public static class Builder
 
         var sea = Child("CloudSea", root, new Vector3(45, -17, 40));             // the sea of clouds: full grid, and a light one that is finest near the course
         var seaMat = Asset("CloudSea", "Cheese/Cloud Sea"); seaMat.SetColor("_Horizon", Horizon.gamma);
-        seaMat.SetColor("_Lit", Hex("#FFF0D8")); seaMat.SetColor("_Shade", Hex("#9FA9D6"));
+        seaMat.SetColor("_Lit", Hex("#FFF3E4")); seaMat.SetColor("_Shade", Hex("#8E9BD2"));
         Renderer Sea(string name, int n, float ease)
         {
             const float size = 1100;
@@ -303,16 +303,17 @@ public static class Builder
     static void Atmosphere(Camera cam)
     {
         var sun = new GameObject("Sun").AddComponent<Light>();
-        sun.type = LightType.Directional; sun.intensity = 2.1f; sun.color = new Color(1, .84f, .64f);
+        sun.type = LightType.Directional; sun.intensity = 2.3f; sun.color = new Color(1, .82f, .60f);
         sun.shadows = LightShadows.Soft; sun.transform.rotation = Quaternion.Euler(32, 112, 0);
         var sky = Asset("Sky", "Cheese/Sky"); sky.SetColor("_Horizon", Horizon.gamma);
-        sky.SetColor("_Mid", Hex("#A9D3EA")); sky.SetColor("_Zenith", Hex("#78B4DC"));
+        sky.SetColor("_Blush", Hex("#F2CDBE"));
+        sky.SetColor("_Mid", Hex("#9CCBE8")); sky.SetColor("_Zenith", Hex("#5E9FD6"));
         RenderSettings.skybox = sky; RenderSettings.sun = sun;
         RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(.70f, .78f, .95f); RenderSettings.ambientEquatorColor = new Color(.80f, .70f, .70f);
-        RenderSettings.ambientGroundColor = new Color(.62f, .52f, .54f);
+        RenderSettings.ambientSkyColor = new Color(.60f, .70f, .95f); RenderSettings.ambientEquatorColor = new Color(.68f, .66f, .74f);
+        RenderSettings.ambientGroundColor = new Color(.56f, .48f, .50f);
         RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogDensity = .0036f; RenderSettings.fogColor = Horizon.gamma;
+        RenderSettings.fogDensity = .0032f; RenderSettings.fogColor = Hex("#C4C3DC");     // cool haze against the warm sky keeps far islands readable
 
         cam.farClipPlane = 900; cam.allowHDR = true;
         var data = cam.GetUniversalAdditionalCameraData();
@@ -322,8 +323,9 @@ public static class Builder
         AssetDatabase.CreateAsset(profile, "Assets/Settings/Look.asset");
         T Add<T>() where T : VolumeComponent { var c = profile.Add<T>(true); AssetDatabase.AddObjectToAsset(c, profile); return c; }
         Add<Tonemapping>().mode.value = TonemappingMode.ACES;
-        var bloom = Add<Bloom>(); bloom.threshold.value = 1.05f; bloom.intensity.value = .55f; bloom.scatter.value = .68f; bloom.tint.value = new Color(1, .90f, .78f);
-        var grade = Add<ColorAdjustments>(); grade.postExposure.value = .35f; grade.contrast.value = 6; grade.saturation.value = 10; grade.colorFilter.value = Color.white; grade.hueShift.value = 0;
+        var bloom = Add<Bloom>(); bloom.threshold.value = 1.1f; bloom.intensity.value = .4f; bloom.scatter.value = .68f; bloom.tint.value = new Color(1, .90f, .78f);
+        var grade = Add<ColorAdjustments>(); grade.postExposure.value = .30f; grade.contrast.value = 6; grade.saturation.value = 18; grade.colorFilter.value = Color.white; grade.hueShift.value = 0;
+        var tint = Add<SplitToning>(); tint.shadows.value = Hex("#7C808C"); tint.highlights.value = Hex("#887F75"); tint.balance.value = 0;   // part of the colour table: free
         var vig = Add<Vignette>(); vig.intensity.value = .22f; vig.smoothness.value = .5f; vig.color.value = new Color(.15f, .06f, .10f); vig.rounded.value = false; vig.center.value = Vector2.one / 2;
         EditorUtility.SetDirty(profile);
         var vol = new GameObject("Look").AddComponent<Volume>();
@@ -335,7 +337,7 @@ public static class Builder
             var look = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path); look.TryGet(out Bloom b);
             b.downscale.overrideState = b.maxIterations.overrideState = true; b.downscale.value = size; b.maxIterations.value = steps; EditorUtility.SetDirty(b); return look;
         }
-        vol.gameObject.AddComponent<Quality>().looks = new[] { Phone("Low", BloomDownscaleMode.Quarter, 3), Phone("Medium", BloomDownscaleMode.Quarter, 4), Phone("High", BloomDownscaleMode.Half, 5), profile };
+        var quality = vol.gameObject.AddComponent<Quality>(); quality.wheel = Object.FindAnyObjectByType<CheeseRider>().wheel; quality.looks = new[] { Phone("Low", BloomDownscaleMode.Quarter, 3), Phone("Medium", BloomDownscaleMode.Quarter, 4), Phone("High", BloomDownscaleMode.Half, 5), profile };
 
         // blossom petals drifting past the camera
         var p = Particles("Petals", cam.transform, new Vector3(0, 3, 14), "Blossom3", .05f, .10f, 9, .5f, .02f);
@@ -396,6 +398,12 @@ public static class Builder
     }
 
     static Color Hex(string s) => ColorUtility.TryParseHtmlString(s, out Color c) ? c : throw new Exception("bad colour " + s);
+
+    static void Hero(Material m, float light = 1)                               // light: less for the cheese, or its gold bleaches to lemon
+    {
+        m.shader = Shader.Find("Cheese/Hero"); m.SetFloat("_Wrap", .26f * light * light);
+        m.SetColor("_Fill", new Color(.57f, .58f, .64f) * light); m.SetColor("_Rim", new Color(1.35f, 1.2f, .97f) * light);     // sRGB; cool fill, warm rim
+    }
 
     static Material Mat(string name, string srgb, float smooth, string tex = null)
     {
