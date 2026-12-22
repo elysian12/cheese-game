@@ -1,6 +1,6 @@
 # Phase 01.3: Mobile Rendering Foundation
 
-22 December 2026. Unity 6000.6.7f1, URP 17.6. **Status: waiting for director approval.**
+22 December 2026. Unity 6000.6.7f1, URP 17.6. **Status: approved by the director.**
 
 **Result:** the median frame meets the draw-call target on all three phone profiles, and the triangle target on Low and Medium. All 31 gameplay checks pass unchanged on every profile. The test APK runs on an Android emulator. **Performance on a real Android phone is unverified**, because no phone was connected.
 
