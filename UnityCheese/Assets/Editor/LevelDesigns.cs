@@ -114,8 +114,8 @@ public static class LevelDesigns
         Level(4, "Cloud Crossing", "Cross the narrow bridges", 56, 2, new[]
         {
             C("start", 16, 8), D("four1", 12, 4), D("four2", 12, 4, turn: 15), C("isle1", 9, 9), D("three1", 16, 3), D("rest1", 8, 6),
-            D("four3", 12, 4, turn: -30), D("four4", 12, 4, turn: -30), C("isle2", 12, 7), D("two1", 16, 2.4f, 1.5f), C("fork", 9, 9, 1.5f),
-            D("way1", 12, 5, 2, turn: -90), D("elbow1", 9, 9, 2), D("way2", 12, 5, 2, turn: 90), D("elbow2", 9, 9, 2), D("way3", 12, 5, 2, turn: 90), C("isle3", 9, 9, 2),
+            D("four3", 12, 4, turn: -30), D("four4", 12, 4, turn: -30), C("isle2", 12, 7), D("two1", 16, 2.4f, 1.5f), C("fork", 11, 11, 1.5f),
+            D("way1", 12, 5, 2, turn: -90), D("elbow1", 11, 11, 2), D("way2", 12, 5, 2, turn: 90), D("elbow2", 11, 11, 2), D("way3", 12, 5, 2, turn: 90), C("isle3", 11, 11, 2),
             D("lead", 8, 5, turn: -90), D("three2", 16, 3), D("rest2", 8, 6), D("two2", 16, 2.4f), C("isle4", 10, 6), D("two3", 14, 2.4f, pitch: 5), End(2),
             Short("beam", "fork", "isle3", 12, 1.6f)
         },
@@ -170,10 +170,10 @@ public static class LevelDesigns
         // Slow and careful: ever thinner beams high over the clouds, a checkpoint after each.
         Level(9, "Wobbly Heights", "Hold your balance on the thin beams", 62, 2, new[]
         {
-            C("start", 16, 8), D("beam1", 16, 3), D("pad1", 8, 6), D("beam2", 14, 2.4f, 1.5f), C("rest1", 8, 6), D("beam3", 16, 2.4f, pitch: 5), C("rest2", 9, 9),
-            D("lead1", 8, 6, turn: 90), D("thin1", 16, 2), D("pad2", 8, 6), D("zig1", 8, 3, turn: -25), D("zig2", 8, 3, turn: 25), D("zig3", 8, 3, turn: 25), D("zig4", 8, 3, turn: -25), C("rest3", 10, 6),
-            D("thin2", 16, 2, 1.5f), C("rest4", 9, 9, 1.5f), D("lead2", 8, 6, turn: 90), D("wire1", 12, 1.6f), C("rest5", 8, 6), D("wire2", 16, 2, 1.8f), C("rest6", 9, 9, 1.8f),
-            D("tie1", 8, 5, 2.4f, turn: -90), D("tie2", 14, 2.4f, 2.4f), D("tie3", 8, 3, 2.4f), C("rest7", 10, 6, 2), D("last1", 16, 2), D("last2", 14, 2.4f), End(1.5f)
+            C("start", 16, 8), D("beam1", 16, 3), D("pad1", 8, 6), D("beam2", 14, 2.4f, 1.5f), C("rest1", 8, 6), D("beam3", 16, 3, pitch: 5), C("rest2", 11, 11),
+            D("lead1", 8, 6, turn: 90), D("thin1", 16, 2.4f), D("pad2", 8, 6), D("zig1", 8, 3, turn: -18), D("zig2", 8, 3, turn: 18), D("zig3", 8, 3, turn: 18), D("zig4", 8, 3, turn: -18), C("rest3", 10, 6),
+            D("thin2", 16, 2.4f, 1.5f), C("rest4", 11, 11, 1.5f), D("lead2", 8, 6, turn: 90), D("wire1", 16, 2), C("rest5", 12, 7), D("wire2", 16, 2.4f, 1.8f), C("rest6", 11, 11, 1.8f),
+            D("tie1", 8, 5, 2.4f, turn: -90), D("tie2", 16, 3, 2.4f), D("tie3", 8, 3, 2.4f), C("rest7", 10, 6, 2), D("last1", 16, 2.4f), C("rest8", 8, 6), D("last2", 14, 2.4f), End(1.5f)
         },
             Under("start", "start", 20), Under("rest", "rest1", 200), Under("turn1", "rest2", 130), Under("bigjump", "rest3", 60), Under("turn2", "rest4", 300), Under("turn1", "rest6", 130), Under("rest", "rest7", 200), Under("finish", "finish", 10),
             I("Grove", "beam1", 0, 17, -3), I("Works", "pad1", 0, -21, -2.5f), I("Treehouse", "rest2", 23, -4, -2, 180, 1.2f), I("Orchard", "pad2", 0, 18, -3), I("Hall", "zig3", 0, -25, -3, 135, 1.2f), I("GreatWheel", "rest4", 25, 0), I("Welcome", "wire1", 6, 18, -2.5f), I("Mill", "tie2", 0, 23), I("Village", "last1", 0, -21, -2.5f), I("Market", "finish", 26, 0)),
@@ -182,10 +182,10 @@ public static class LevelDesigns
         Level(10, "Golden Gateway", "Show everything you have learned", 88, 0, new[]
         {
             C("start", 16, 8), D("sway1", 12, 5, turn: 35), D("sway2", 12, 5, turn: -35), D("hop2", 8, 5, 3, .5f), C("green", 12, 7, 2.8f), D("gate1", 16, 8, sails: 36), C("corner1", 9, 9, 2),
-            D("lead1", 8, 6, turn: 90), D("bridge1", 16, 2.4f), C("pad1", 8, 6), Moves(D("glide", 8, 6, 2.5f), 2.2f, 0, 0, 6), Moves(D("lift", 8, 6, 2.5f, .4f), 0, 1, 0, 5.5f), D("run1", 16, 8, 2.5f, .4f, takeoff: true), C("pink", 12, 9, 6.8f, -.5f),
-            D("lead2", 8, 6, turn: -90), D("climb", 12, 4, pitch: 9), D("step1", 6, 4, 2.8f, .5f), D("step2", 4, 4, 3, .5f), C("fork", 9, 9, 3, .4f),
-            D("way1", 12, 5, 2, turn: 90), D("elbow1", 9, 9, 2), D("way2", 12, 5, 3, turn: -90), D("elbow2", 9, 9, 3), D("way3", 12, 5, 2, turn: -90), C("crown", 9, 9, 2),
-            D("lead3", 8, 5, turn: 90), D("bow1", 8, 3), D("bow2", 8, 3, turn: 25), D("bow3", 8, 3, turn: -25), C("pad2", 10, 6), D("wire", 12, 1.6f), C("corner2", 9, 9), D("gate2", 16, 8, 2, turn: 90, sails: -40), D("gate3", 16, 8, 2, sails: 44), C("gold", 12, 9, 2),
+            D("lead1", 8, 6, turn: 90), D("bridge1", 16, 2.4f), C("pad1", 8, 6), Moves(D("glide", 8, 6, 2.5f), 2.2f, 0, 0, 6), Moves(D("lift", 8, 6, 2.5f, .4f), 0, 1, 0, 5.5f), D("run1", 16, 8, 2.5f, .4f, takeoff: true), C("pink", 16, 8, 6.8f, -.5f),
+            D("lead2", 8, 6, turn: -90), D("climb", 12, 4, pitch: 9), D("step1", 6, 4, 2.8f, .5f), D("step2", 4, 4, 3, .5f), C("fork", 11, 11, 3, .4f),
+            D("way1", 12, 5, 2, turn: 90), D("elbow1", 11, 11, 2), D("way2", 12, 5, 3, turn: -90), D("elbow2", 11, 11, 3), D("way3", 12, 5, 2, turn: -90), C("crown", 11, 11, 2),
+            D("lead3", 8, 6, turn: 90), D("bow1", 8, 3), D("bow2", 8, 3, turn: 25), D("bow3", 8, 3, turn: -25), C("pad2", 10, 6), D("wire", 16, 2), C("corner2", 9, 9), D("gate2", 16, 8, 2, turn: 90, sails: -40), D("gate3", 16, 8, 2, sails: 44), C("gold", 12, 9, 2),
             D("plunge", 12, 7, pitch: -8, takeoff: true), C("last", 12, 9, 7, -.8f), D("run2", 16, 8, takeoff: true), End(7.6f, -.4f),
             Short("dare", "fork", "crown", 12, 1.6f)
         },

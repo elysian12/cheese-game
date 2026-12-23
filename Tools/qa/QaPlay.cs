@@ -151,14 +151,18 @@ public partial class QaProbe
     class Player
     {
         readonly System.Random rnd; readonly CheeseRider r; readonly AutoPlay bot; readonly float react, jitter, aim; readonly Queue<(float e, float l, float w)> seen = new(); float drift, late; int planned = -1; float key, next;
+        public Hand hand;                                                          // thumbs instead of keys
         public Player(CheeseRider r, AutoPlay bot, int seed, float react, float jitter, float aim) { rnd = new System.Random(seed); this.r = r; this.bot = bot; this.react = react; this.jitter = jitter; this.aim = aim; }
         float Gauss() => Mathf.Sqrt(-2 * Mathf.Log(1 - (float)rnd.NextDouble())) * Mathf.Cos(2 * Mathf.PI * (float)rnd.NextDouble());
-        public void Drive(float dt)
+        public void Drive(float dt) { Keys(dt); if (hand != null) r.input = hand.Act(r.input, wish, dt); }
+        public float wish; static readonly float Calm = Num("QA_CALM", .6f), Fix = Num("QA_FIX", 0), See = Num("QA_SEE", .5f), Look = Num("QA_LOOK", .3f);      // how sharply people turn a stick or a phone
+        void Keys(float dt)
         {
             if (r.floor) bot.at = bot.Where(r.floor);
-            seen.Enqueue((bot.Error(3 + r.speed * react), r.balance.Lean, r.balance.Rate)); var (e, l, w) = seen.Count > react / dt ? seen.Dequeue() : seen.Peek();
+            seen.Enqueue((bot.Error(3 + r.speed * (hand != null && hand.analog ? react + Look : react)), r.balance.Lean, r.balance.Rate)); var (e, l, w) = seen.Count > react / dt ? seen.Dequeue() : seen.Peek();
             drift += (-drift * 1.5f + Gauss() * aim * Mathf.Sqrt(3 / dt)) * dt; next -= dt;
             float want = Mathf.Clamp((e + drift) * 1.1f, -.4f, .4f), off = want - (l + w * react * .7f);     // people judge where the lean is going
+            float aimed = Mathf.Clamp((e + drift - (l + w * react * .7f) * r.settings.turnPerLean * (react + See)) * Calm, -.4f, .4f); wish = aimed * 1.75f + (aimed - l - w * react * .7f) * Fix;                                        // a stick or a tilted phone: hold about what the lean needs, plus a correction
             if (next <= 0) { float k = off > .13f ? 1 : off < -.13f ? -1 : 0; if (k != key) { key = k; next = .07f; } }     // a key press lasts at least 70 ms
             r.input = new RideInput { steer = key, brake = Mathf.Abs(e) > .75f && r.speed > 4 };
             if (bot.course[bot.at].gate)                                        // sails: judged react seconds late and a little wrongly, so some players roll into them
@@ -176,17 +180,17 @@ public partial class QaProbe
     IEnumerator Riders()
     {
         int rides = (int)Num("QA_RIDES", 30); const float dt = 1 / 60f; bool named = false;
-        foreach (var (who, react, jitter, aim) in new[] { ("practised", .16f, .025f, .05f), ("average", .22f, .045f, .09f), ("newcomer", .3f, .07f, .14f) })
+        foreach (var (who, react, jitter, aim) in new[] { ("practised", .16f, .025f, .05f), ("average", .22f, .045f, .09f), ("newcomer", .3f, .07f, .14f) }.Where(x => (Environment.GetEnvironmentVariable("QA_WHO") ?? x.Item1).Contains(x.Item1)))
         {
             int done = 0; var falls = new List<int>(); var clocks = new List<float>(); int decks = FindObjectsByType<Platform>().Length; float[] at = new float[decks], tilt = new float[3]; var tries = new float[decks]; string[] names = null; int stuck = 0;
             for (int i = 0; i < rides; i++)
             {
                 SceneManager.LoadScene(Level); yield return null; yield return null; var r = R; Tweak(r); r.enabled = false; r.cam.GetComponent<RideCamera>().enabled = false; if (!named) { Line($"# preset {r.settings.name}, {rides} rides each"); named = true; }
-                var bot = r.gameObject.AddComponent<AutoPlay>(); bot.enabled = false; bot.Setup(); names = bot.course.Select(p => p.name).ToArray(); var p = new Player(r, bot, 1000 + i, react, jitter, aim); int f = 0, same = 0, worst = 0, lastAt = -1, deck = -1; float t = 0;
+                var bot = r.gameObject.AddComponent<AutoPlay>(); bot.enabled = false; bot.Setup(); names = bot.course.Select(p => p.name).ToArray(); Player Someone(int seed) => new(r, bot, seed, react, jitter, aim) { hand = Hands == "" ? null : new Hand(Phone(r), seed, aim) }; var p = Someone(1000 + i); int f = 0, same = 0, worst = 0, lastAt = -1, deck = -1; float t = 0;
                 for (; !r.finished && t < (Level == "Sky" ? 180 : 300); t += dt)
                 {
-                    p.Drive(dt); r.Advance(dt); if (r.grounded) tilt[(int)r.balance.State] += dt; if (bot.at != deck) { deck = bot.at; tries[deck]++; }
-                    if (r.falls > f) { f = r.falls; at[bot.at]++; same = bot.at == lastAt ? same + 1 : 1; lastAt = bot.at; worst = Mathf.Max(worst, same); p = new Player(r, bot, 1000 + i + f * 7919, react, jitter, aim); deck = -1; }
+                    p.Drive(dt); r.Advance(dt); if (i == 0 && t < 4 && Environment.GetEnvironmentVariable("QA_TRACE") != null) Line($"#t {t:F2} x {r.transform.position.x:F2} yaw {Mathf.DeltaAngle(0, r.transform.eulerAngles.y):F1} err {bot.Error():F2} lean {r.balance.Lean:F2} wish {p.wish:F2} steer {r.input.steer:F2} v {r.speed:F1} falls {r.falls}"); if (r.grounded) tilt[(int)r.balance.State] += dt; if (bot.at != deck) { deck = bot.at; tries[deck]++; }
+                    if (r.falls > f) { f = r.falls; at[bot.at]++; same = bot.at == lastAt ? same + 1 : 1; lastAt = bot.at; worst = Mathf.Max(worst, same); r.GetComponent<TouchInput>().Release(); p = Someone(1000 + i + f * 7919); deck = -1; }
                 }
                 if (!r.finished) Line($"#  unfinished {who} {i}: last deck {names[bot.at]}, at {V(r.transform.position)} yaw {r.transform.eulerAngles.y:F0}, speed {r.speed:F1}, grounded {r.grounded}, on {(r.floor ? r.floor.name : "-")}, lean {r.balance.Lean:F2}, falls {r.falls}, brake {r.input.brake}, error {bot.Error():F2}, edge {bot.ToEdge():F1}");
                 if (r.finished) { done++; clocks.Add(r.runTime); } falls.Add(r.falls); if (worst >= 4) stuck++;

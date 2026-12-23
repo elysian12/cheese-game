@@ -151,7 +151,7 @@ public static class Builder
         rider.transform.position = new Vector3(0, .6f, -course[0].length / 2 + 2);
         var cc = rider.GetComponent<CharacterController>();
         cc.radius = .48f; cc.skinWidth = .02f; cc.height = .96f; cc.stepOffset = .15f; cc.minMoveDistance = 0;
-        rider.gameObject.AddComponent<KeyboardInput>();
+        rider.gameObject.AddComponent<KeyboardInput>(); rider.gameObject.AddComponent<TouchInput>();
         rider.presets = new[] { "Casual", "Balanced", "Challenge", "Phase05" }.Select(Preset).ToArray(); rider.settings = rider.presets[level ? 0 : 1];      // Casual for new players; the old reference course keeps Balanced
         rider.leanPivot = Child("LeanPivot", rider.transform, Vector3.down * .5f);
         rider.wheel = Child("Wheel", rider.leanPivot, Vector3.up * .5f);
@@ -237,7 +237,7 @@ public static class Builder
     }
 
     /// Batch entry point: level, then the Mac app.
-    /// Unity -batchmode -quit -buildTarget Android -executeMethod Builder.BuildApk : the benchmark APK (debug-signed, not for the store).
+    /// Unity -batchmode -quit -buildTarget Android -executeMethod Builder.BuildApk : the test APK, to play and to measure (Benchmark.cs). Debug-signed, not for the store.
     public static void BuildApk()
     {
         var android = UnityEditor.Build.NamedBuildTarget.Android;
@@ -246,11 +246,11 @@ public static class Builder
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
         PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLES3 });
-        PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+        PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation; PlayerSettings.allowedAutorotateToPortrait = PlayerSettings.allowedAutorotateToPortraitUpsideDown = false; PlayerSettings.allowedAutorotateToLandscapeLeft = PlayerSettings.allowedAutorotateToLandscapeRight = true;
         PlayerSettings.enableFrameTimingStats = true;                            // GPU times in the report
         BuildLevels();
         EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC;
-        var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = EditorBuildSettings.scenes.Select(x => x.path).ToArray(), locationPathName = "Build/CheeseRider-benchmark.apk", target = BuildTarget.Android, extraScriptingDefines = new[] { "CHEESE_BENCHMARK" } });
+        var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = EditorBuildSettings.scenes.Select(x => x.path).ToArray(), locationPathName = "Build/CheeseRider.apk", target = BuildTarget.Android, extraScriptingDefines = new[] { "CHEESE_TESTS" } });
         if (r.summary.result != BuildResult.Succeeded) throw new Exception($"apk build {r.summary.result}, {r.summary.totalErrors} errors");
         Debug.Log("CHEESE apk built");
     }

@@ -20,7 +20,17 @@ The wheel rolls by itself. Leaning steers it, but lean too far and you topple. A
 | N | Next level, after the finish |
 | Tab | Developer panel: pick a level, open all levels, set volumes |
 
-Finishing a level opens the next one. Best times, progress and volumes are saved on your computer.
+On a phone there are three control schemes, chosen on the pause screen:
+
+| Scheme | Steer | Faster and slower | Jump |
+|---|---|---|---|
+| Touch buttons (standard) | ‹ and › under the left thumb | GO and BRAKE | JUMP |
+| Joystick | Push the stick sideways | Push it up or down | JUMP |
+| Tilt | Tilt the phone | GO and BRAKE | JUMP |
+
+The pause screen also has sensitivity, dead zone, button strength, left-handed layout, vibration, 30 or 60 fps, volumes and levels.
+
+Finishing a level opens the next one. Best times, progress and volumes are saved on the device.
 
 | Level | New skill |
 |---|---|
@@ -57,13 +67,24 @@ To build the Mac app from a terminal, close the project in Unity and run:
 
 Change the first path if Unity is installed somewhere else. The app is saved as `UnityCheese/Build/CheeseRider.app`.
 
-For Android, use `-buildTarget Android -executeMethod Builder.BuildApk`. This makes a benchmark build that rides the course by itself and records performance. **There are no touch controls yet**, so it can't be played on a phone.
+For Android, use `-buildTarget Android -executeMethod Builder.BuildApk`. This saves `UnityCheese/Build/CheeseRider.apk`, a test build signed with a debug key (ARM64). Install it with:
+
+```bash
+adb install -r UnityCheese/Build/CheeseRider.apk
+```
+
+Opened normally it is the plain game. To let it ride by itself and measure frame rates (results appear in logcat as `BENCHMARK`):
+
+```bash
+adb shell "am start -n com.cheeserider.game/com.unity3d.player.UnityPlayerGameActivity -e cheese 'bench levels=5 fps=60 quality=Low,Medium,High'"
+```
 
 ### Launch options
 
 - `-quality Low|Medium|High|Desktop` picks a quality level.
 - `-preset casual`, `balanced`, `challenge` or `phase05` picks how the wheel rides (default: casual).
 - `-level 1` to `10` starts at that level, open or not.
+- `-touch buttons`, `stick` or `tilt` shows the phone controls on a computer; the mouse is the finger.
 - `-mute` turns all sound off.
 - `-camera previous` uses the older, more distant camera.
 - `-autotest` lets a bot ride the level using only the player's controls.
@@ -100,4 +121,4 @@ Sounds are tuned in `UnityCheese/Assets/Resources/SoundBank.asset`. The music is
 
 ## Status
 
-All ten levels are playable on a Mac. Still to do: touch controls, menus and a credits screen, character animation, and testing on a real Android phone.
+All ten levels are playable on a Mac and on Android with touch controls. So far Android has only been tested in an emulator. Still to do: testing on a real phone, menus and a credits screen, and character animation.

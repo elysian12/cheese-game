@@ -2,6 +2,16 @@
 
 Every sound file in `UnityCheese/Assets/Audio` that comes from someone else, and what its licence asks for. Licences were read on each original page on **23 December 2026**; licence texts and the notes that came with the packs are in [`Licenses/`](Licenses/).
 
+## Outstanding
+
+| Item | Needed before | Status |
+|---|---|---|
+| Show the music credits below to players | Any public release, including a public test | **Open.** There is no credits screen yet |
+| Credit line for Kenney | Not required, recommended | Open |
+| 51 UI sound effects: the pack's readme names no licence, its page says CC0 | Release | Accepted on the page's statement; a saved copy of the page is recommended |
+
+Phase 07 (touch controls) added no audio. Last reviewed 23 December 2026.
+
 ## Must be credited in the game
 
 The three music tracks are CC BY 4.0. Commercial use is allowed as long as this text is shown to players (a credits screen is still to be built; until then the game must not be released without it). The first three lines of each credit are the wording incompetech.com gives. The last line is there because CC BY 4.0 asks for changes to be stated.

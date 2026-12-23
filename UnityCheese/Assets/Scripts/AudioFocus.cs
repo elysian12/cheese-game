@@ -29,6 +29,7 @@ public class AudioFocus : MonoBehaviour
         int to = System.Threading.Interlocked.Exchange(ref change, 0); if (to == 0) return;
         Debug.Log("AUDIO focus " + to);
         var sound = GetComponent<Sound>(); sound.Taken(to is Loss or LossShort); if (to is LossDuck or Gain) sound.Soft(to == LossDuck);
+        if (to == LossShort) LevelFlow.Pause();          // a ringing phone shows only a banner: the ride would go on behind it
     }
 }
 #endif

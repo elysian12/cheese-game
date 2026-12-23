@@ -1,6 +1,6 @@
 using UnityEngine;
 
-/// What the player wants. Whatever fills it in (keys, bot, later touch) knows nothing about the physics, and the physics nothing about it.
+/// What the player wants. Whatever fills it in (keys, bot, touch) knows nothing about the physics, and the physics nothing about it.
 public struct RideInput
 {
     public float steer;      // -1 left to 1 right, anything in between is fine
@@ -8,7 +8,7 @@ public struct RideInput
     public bool jump;        // true only in the frame of the press
 }
 
-/// Keys to RideInput. Touch controls replace or join this component.
+/// Keys to RideInput. TouchInput adds the fingers afterwards.
 [DefaultExecutionOrder(-100)]
 public class KeyboardInput : MonoBehaviour
 {

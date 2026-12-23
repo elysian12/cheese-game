@@ -135,7 +135,7 @@ public class Sound : MonoBehaviour
         else
         {
             var s = rider.settings; float speed = rider.speed / s.cruiseSpeed, tilt = Mathf.Abs(rider.balance.Lean); bool live = !rider.Toppled && !rider.finished && !rider.hold;
-            rollLevel = rider.grounded && !rider.Toppled ? Mathf.Clamp01(speed * .75f) : 0;
+            rollLevel = rider.grounded && !rider.Toppled && !rider.hold ? Mathf.Clamp01(speed * .75f) : 0;
             wobbleLevel = live && rider.grounded ? Mathf.InverseLerp(s.stableLean * 1.15f, s.toppleLean, tilt) : 0;
             airLevel = Mathf.Clamp01(.35f + .3f * Mathf.InverseLerp(1, 1.7f, speed) + (rider.grounded ? 0 : .35f));
             float beam = rider.floor && rider.floor.width < 3 ? 1.16f : 1;

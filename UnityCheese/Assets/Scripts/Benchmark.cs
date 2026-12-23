@@ -1,4 +1,4 @@
-#if CHEESE_BENCHMARK
+#if CHEESE_TESTS
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -7,23 +7,55 @@ using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-/// Test APK only (Builder.BuildApk defines CHEESE_BENCHMARK): the bot rides the course once per phone quality level.
-/// Results show on screen, in logcat ("BENCHMARK") and in benchmark.txt in the app's data folder.
+/// Test APK only (Builder.BuildApk defines CHEESE_TESTS). Tapped open, the app is the plain game. Started with an extra it measures:
+///   adb shell am start -n com.cheeserider.game/com.unity3d.player.UnityPlayerGameActivity -e cheese "bench levels=5 fps=60 quality=Low,Medium,High"
+/// lets the bot ride and reports on screen, in logcat ("BENCHMARK") and in benchmark.txt in the app's data folder.
+///   -e cheese "log level=4 scheme=Buttons" is the plain game at that level, telling logcat ("PLAY") what the fingers do and what the wheel does. With bot=1 the bot rides, and progress is saved as for a player.
 public class Benchmark : MonoBehaviour
 {
     string report = "";
     bool done;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-    static void Boot() { LevelFlow.automated = true; DontDestroyOnLoad(new GameObject("Benchmark").AddComponent<Benchmark>().gameObject); }
+    static void Boot()
+    {
+#if UNITY_ANDROID && !UNITY_EDITOR
+        using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"); using var activity = player.GetStatic<AndroidJavaObject>("currentActivity"); using var intent = activity.Call<AndroidJavaObject>("getIntent");
+        words = (intent.Call<string>("getStringExtra", "cheese") ?? "").Split(' ');
+#endif
+        if (words[0] is not ("bench" or "log")) return;
+        LevelFlow.automated = words[0] == "bench";
+        if (words[0] == "log") { if (Word("level", "") != "") Progress.Last = $"Level_{int.Parse(Word("level", "1")):00}"; if (System.Enum.TryParse(Word("scheme", "Buttons"), out Scheme s)) Controls.scheme = s; }
+        DontDestroyOnLoad(new GameObject("Benchmark").AddComponent<Benchmark>().gameObject);
+    }
+    static string[] words = { "" };
+    static string Word(string name, string other) => words.FirstOrDefault(w => w.StartsWith(name + "="))?[(name.Length + 1)..] ?? other;
+
+    CheeseRider seen; string last = "";
+    void LateUpdate()
+    {
+        if (words[0] != "log" || !TouchInput.It) return; var t = TouchInput.It; var r = t.GetComponent<CheeseRider>();
+        if (r != seen)
+        {
+            seen = r; var a = t.at; string P(Vector2 v) => $"{v.x:0},{Screen.height - v.y:0}";
+            Debug.Log($"PLAY scene {SceneManager.GetActiveScene().name} screen {Screen.width}x{Screen.height} dpi {Screen.dpi:0} safe {Screen.safeArea} scheme {t.Active} left {P(a.steerL)} right {P(a.steerR)} stick {P(a.stick)} jump {P(a.jump)} go {P(a.go)} brake {P(a.brake)} pause {P(a.pause)} button {a.small * 2 / Mathf.Max(1, Screen.dpi) * 25.4f:0.0} mm");
+            if (Word("bot", "") != "") r.gameObject.AddComponent<AutoPlay>().benchmark = true;
+            r.Happened += (e, x) => Debug.Log($"PLAY {Time.unscaledTime:0.00} event {e} steer {r.input.steer:0.00} lean {r.balance.Lean:0.00} speed {r.speed:0.0}");
+        }
+        string now = $"touches {Input.touchCount} steer {r.input.steer:0.0} go {r.input.sprint} brake {r.input.brake} jump {r.input.jump} hold {r.hold} paused {LevelFlow.Paused} speed {(r.speed > 8 ? "fast" : r.speed < 4 ? "slow" : "cruise")}{(t.Active == Scheme.Tilt ? $" roll {t.Roll:0}" : "")}";
+        if (now != last) Debug.Log($"PLAY {Time.unscaledTime:0.00} {last = now}");
+    }
 
     IEnumerator Start()
     {
+        if (words[0] != "bench") yield break;
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
+        int fps = Application.targetFrameRate = int.Parse(Word("fps", "60"));    // after Quality has set the player's own choice
         Say($"{SystemInfo.deviceModel}, {SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsDeviceType}, {Screen.width}x{Screen.height}, target {Application.targetFrameRate} fps");
-        foreach (string level in new[] { "Low", "Medium", "High" })
+        foreach (string number in Word("levels", "5").Split(','))                 // 5: the course every earlier measurement was made on
+        foreach (string level in Word("quality", "Low,Medium,High").Split(','))
         {
-            Quality.Set(level); SceneManager.LoadScene("Level_05");           // the course every earlier measurement was made on
+            Quality.Set(level); Application.targetFrameRate = fps; SceneManager.LoadScene($"Level_{int.Parse(number):00}");
             yield return null; yield return null;
             var rider = FindAnyObjectByType<CheeseRider>();
             var bot = rider.gameObject.AddComponent<AutoPlay>(); bot.benchmark = true;
@@ -39,7 +71,7 @@ public class Benchmark : MonoBehaviour
                 if (FrameTimingManager.GetLatestTimings(1, ft) > 0 && ft[0].gpuFrameTime > 0) gpu.Add(ft[0].gpuFrameTime);
             }
             Destroy(bot);
-            Say($"{level}: {(rider.finished ? "finished" : "TIMEOUT")}, falls {rider.falls}, {1000 / frame.Average():0.0} fps average, frame ms median {P(frame, .5f):0.0} p95 {P(frame, .95f):0.0} p99 {P(frame, .99f):0.0}, "
+            Say($"level {number} {level}: {(rider.finished ? "finished" : "TIMEOUT")}, falls {rider.falls}, {1000 / frame.Average():0.0} fps average, frame ms median {P(frame, .5f):0.0} p95 {P(frame, .95f):0.0} p99 {P(frame, .99f):0.0}, "
                 + $"GPU ms {(gpu.Count > 0 ? P(gpu, .5f).ToString("0.0") : "not reported")}, draws {P(d, .5f):0}, triangles {P(t, .5f):0}");
         }
         done = true; Say("done");

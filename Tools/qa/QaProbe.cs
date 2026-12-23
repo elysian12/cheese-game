@@ -8,7 +8,7 @@ using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-/// QA harness. Never put this in the game: copy it into Assets/Scripts of a throwaway clone (QaAudit.cs into Assets/Editor). QA_MODE = trace | tests | perf | keys | capture | view | film | stills | play | riders | rates (QaPlay.cs) | levels | flow (QaLevels.cs), QA_OUT = output folder, QA_SCENE = scene name (Sky, the approved old course, if not given).
+/// QA harness. Never put this in the game: copy it into Assets/Scripts of a throwaway clone (QaAudit.cs into Assets/Editor). QA_MODE = trace | tests | perf | keys | capture | view | film | stills | play | riders | rates (QaPlay.cs) | levels | flow (QaLevels.cs) | touch | thumbs (QaTouch.cs), QA_OUT = output folder, QA_SCENE = scene name (Sky, the approved old course, if not given).
 [DefaultExecutionOrder(1000)]
 public partial class QaProbe : MonoBehaviour
 {
@@ -24,7 +24,7 @@ public partial class QaProbe : MonoBehaviour
     {
         if (Mode == "") return;
         Application.runInBackground = true; LevelFlow.automated = Mode != "flow"; if (Mode == "flow") Guard();
-        if (Mode is "trace" or "tests" or "capture" or "view" or "film" or "stills") Time.captureFramerate = 60;      // fixed step: both versions get identical frames
+        if (Mode is "trace" or "tests" or "capture" or "view" or "film" or "stills" or "thumbs") Time.captureFramerate = 60;      // fixed step: both versions get identical frames
         if (Mode == "perf" && Environment.GetEnvironmentVariable("QA_VSYNC") == null) { QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; }
         DontDestroyOnLoad(new GameObject("QaProbe").AddComponent<QaProbe>().gameObject);
     }
@@ -43,6 +43,8 @@ public partial class QaProbe : MonoBehaviour
         if (Mode == "view") { yield return View(); SameAtEveryFrameRate(); Wall(); }
         if (Mode is "film" or "stills") yield return Film();
         if (Mode == "play") yield return Play();
+        if (Mode == "touch") yield return Fingers();
+        if (Mode == "thumbs") yield return Filmed();
         if (Mode == "riders") yield return Riders();
         if (Mode == "rates") yield return Rates();
         if (Mode is "batcher" or "framedebug") yield break;

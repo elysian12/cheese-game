@@ -106,7 +106,7 @@ MonoBehaviour:
     leap: 0
   - name: beam3
     length: 16
-    width: 2.4
+    width: 3
     gap: 0
     rise: 0
     side: 0
@@ -122,8 +122,8 @@ MonoBehaviour:
     to: 
     leap: 0
   - name: rest2
-    length: 9
-    width: 9
+    length: 11
+    width: 11
     gap: 0
     rise: 0
     side: 0
@@ -157,7 +157,7 @@ MonoBehaviour:
     leap: 0
   - name: thin1
     length: 16
-    width: 2
+    width: 2.4
     gap: 0
     rise: 0
     side: 0
@@ -195,7 +195,7 @@ MonoBehaviour:
     gap: 0
     rise: 0
     side: 0
-    turn: -25
+    turn: -18
     pitch: 0
     role: 0
     takeoff: 0
@@ -212,7 +212,7 @@ MonoBehaviour:
     gap: 0
     rise: 0
     side: 0
-    turn: 25
+    turn: 18
     pitch: 0
     role: 0
     takeoff: 0
@@ -229,7 +229,7 @@ MonoBehaviour:
     gap: 0
     rise: 0
     side: 0
-    turn: 25
+    turn: 18
     pitch: 0
     role: 0
     takeoff: 0
@@ -246,7 +246,7 @@ MonoBehaviour:
     gap: 0
     rise: 0
     side: 0
-    turn: -25
+    turn: -18
     pitch: 0
     role: 0
     takeoff: 0
@@ -276,7 +276,7 @@ MonoBehaviour:
     leap: 0
   - name: thin2
     length: 16
-    width: 2
+    width: 2.4
     gap: 1.5
     rise: 0
     side: 0
@@ -292,8 +292,8 @@ MonoBehaviour:
     to: 
     leap: 0
   - name: rest4
-    length: 9
-    width: 9
+    length: 11
+    width: 11
     gap: 1.5
     rise: 0
     side: 0
@@ -326,8 +326,8 @@ MonoBehaviour:
     to: 
     leap: 0
   - name: wire1
-    length: 12
-    width: 1.6
+    length: 16
+    width: 2
     gap: 0
     rise: 0
     side: 0
@@ -343,8 +343,8 @@ MonoBehaviour:
     to: 
     leap: 0
   - name: rest5
-    length: 8
-    width: 6
+    length: 12
+    width: 7
     gap: 0
     rise: 0
     side: 0
@@ -361,7 +361,7 @@ MonoBehaviour:
     leap: 0
   - name: wire2
     length: 16
-    width: 2
+    width: 2.4
     gap: 1.8
     rise: 0
     side: 0
@@ -377,8 +377,8 @@ MonoBehaviour:
     to: 
     leap: 0
   - name: rest6
-    length: 9
-    width: 9
+    length: 11
+    width: 11
     gap: 1.8
     rise: 0
     side: 0
@@ -411,8 +411,8 @@ MonoBehaviour:
     to: 
     leap: 0
   - name: tie2
-    length: 14
-    width: 2.4
+    length: 16
+    width: 3
     gap: 2.4
     rise: 0
     side: 0
@@ -463,13 +463,30 @@ MonoBehaviour:
     leap: 0
   - name: last1
     length: 16
-    width: 2
+    width: 2.4
     gap: 0
     rise: 0
     side: 0
     turn: 0
     pitch: 0
     role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: rest8
+    length: 8
+    width: 6
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 1
     takeoff: 0
     slide: {x: 0, y: 0, z: 0}
     period: 6
@@ -641,50 +658,50 @@ MonoBehaviour:
     scale: 1
   - mesh: SM_IsleGrove
     deck: start
-    forward: 93.97587
-    right: 265.66138
+    forward: 96.43942
+    right: 280.22934
     up: 5.5078726
     yaw: 292.94846
     scale: 2.574628
   - mesh: SM_IsleGrove
     deck: start
-    forward: -68.31355
-    right: 133.22736
+    forward: -68.31356
+    right: 140.56424
     up: 5.8054447
     yaw: 214.39218
     scale: 2.0754666
   - mesh: SM_IsleGrove
     deck: start
-    forward: -30.038364
-    right: -41.886917
+    forward: -30.038368
+    right: -34.889557
     up: 4.6745076
     yaw: 37.132088
     scale: 2.3388946
   - mesh: SM_IsleGrove
     deck: start
-    forward: 149.57874
-    right: 48.906322
+    forward: 149.8713
+    right: 56.13007
     up: 6.119544
     yaw: 107.92677
     scale: 2.3451643
   - mesh: SM_Balloon
     deck: start
-    forward: 74.87955
+    forward: 86.849106
     right: -17.607174
-    up: 11.924192
+    up: 12.621438
     yaw: 153.89943
     scale: 0.9658683
   - mesh: SM_Balloon
     deck: start
-    forward: 97.32823
-    right: 41.543236
-    up: 14.34495
-    yaw: 249.91254
-    scale: 0.90797865
+    forward: 56.640892
+    right: 54.51367
+    up: 14.362436
+    yaw: 359.5575
+    scale: 1.0931791
   - mesh: SM_Balloon
     deck: start
-    forward: 37.86617
-    right: 130.51599
-    up: 9.432027
-    yaw: 209.67195
-    scale: 1.0313079
+    forward: 29.17383
+    right: 147.56157
+    up: 10.26324
+    yaw: 225.99944
+    scale: 0.9294497

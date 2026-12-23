@@ -17,7 +17,7 @@ public class Quality : MonoBehaviour
         string[] args = Environment.GetCommandLineArgs();
         int at = Array.IndexOf(args, "-quality");
         if (at >= 0 && at + 1 < args.Length) Set(args[at + 1]);
-        if (Application.isMobilePlatform) Application.targetFrameRate = 60;
+        if (Application.isMobilePlatform) Application.targetFrameRate = Controls.fps;
     }
 
     public static void Set(string name)
