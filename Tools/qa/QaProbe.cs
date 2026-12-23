@@ -8,7 +8,7 @@ using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-/// QA harness. Never put this in the game: copy it into Assets/Scripts of a throwaway clone (QaAudit.cs into Assets/Editor). QA_MODE = trace | tests | perf | keys | capture, QA_OUT = output folder.
+/// QA harness. Never put this in the game: copy it into Assets/Scripts of a throwaway clone (QaAudit.cs into Assets/Editor). QA_MODE = trace | tests | perf | keys | capture | view | film | stills, QA_OUT = output folder.
 [DefaultExecutionOrder(1000)]
 public class QaProbe : MonoBehaviour
 {
@@ -23,7 +23,7 @@ public class QaProbe : MonoBehaviour
     {
         if (Mode == "") return;
         Application.runInBackground = true;
-        if (Mode is "trace" or "tests" or "capture") Time.captureFramerate = 60;      // fixed step: both versions get identical frames
+        if (Mode is "trace" or "tests" or "capture" or "view" or "film" or "stills") Time.captureFramerate = 60;      // fixed step: both versions get identical frames
         if (Mode == "perf" && Environment.GetEnvironmentVariable("QA_VSYNC") == null) { QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; }
         DontDestroyOnLoad(new GameObject("QaProbe").AddComponent<QaProbe>().gameObject);
     }
@@ -36,6 +36,8 @@ public class QaProbe : MonoBehaviour
         if (Mode == "perf") yield return Perf();
         if (Mode == "keys") yield return Keys();
         if (Mode == "capture") yield return Capture();
+        if (Mode == "view") { yield return View(); SameAtEveryFrameRate(); Wall(); }
+        if (Mode is "film" or "stills") yield return Film();
         if (Mode is "batcher" or "framedebug") yield break;
         File.WriteAllText($"{Out}/{Mode}.txt", log.ToString());
         Debug.Log($"QA {Mode} done, {bad} failed");
@@ -116,8 +118,8 @@ public class QaProbe : MonoBehaviour
         Check("Finish ends the run", r.finished && r.speed == 0 && r.runTime == ft, $"clock stopped at {r.runTime:F3} s, speed {r.speed}");
         yield return Fresh(); r = R; Check("Scene reload resets state", !r.finished && r.falls == 0 && r.runTime < 1, $"falls {r.falls}, clock {r.runTime:F2} s");
         for (int i = 0; i < 120; i++) yield return null;
-        Vector3 rel = Quaternion.Inverse(r.transform.rotation) * (r.cam.transform.position - r.transform.position);
-        Check("Camera follow", r.cam.fieldOfView == 60 && Mathf.Abs(r.cam.transform.eulerAngles.x - 16) < .01f, $"offset {V(rel)}, pitch {r.cam.transform.eulerAngles.x:F2}, fov {r.cam.fieldOfView}");
+        Vector3 on = r.cam.WorldToViewportPoint(r.transform.position + Vector3.up * .38f); var view = r.cam.GetComponent<RideCamera>();
+        Check("Camera follow", Mathf.Abs(on.x - .5f) < .02f && Mathf.Abs(on.y - view.settings.riderScreenY) < .03f && Mathf.Abs(Mathf.DeltaAngle(0, r.cam.transform.eulerAngles.z)) < .01f && Mathf.Abs(r.cam.fieldOfView - view.settings.fov) < .5f, $"character at {on.x:F3}, {on.y:F3} of the screen, roll {r.cam.transform.eulerAngles.z:F2}, pitch {r.cam.transform.eulerAngles.x:F2}, fov {r.cam.fieldOfView:F2}");
 
         double sum = 0; int cols = 0, rays = 0;                                      // height map of every collider in the level, platforms and islands
         for (float x = -60; x <= 150; x += .75f) for (float z = -60; z <= 150; z += .75f) if (Physics.Raycast(new Vector3(x, 60, z), Vector3.down, out var g, 120)) { rays++; sum += g.point.y * (1 + (x * 13 + z * 7) % 5); if (g.collider is MeshCollider) cols++; }
@@ -190,5 +192,82 @@ public class QaProbe : MonoBehaviour
         for (int i = 0; i < 5; i++) yield return new WaitForEndOfFrame();
         Save(Out + "/02_character_closeup_1920x1080.png", false);
         Time.captureFramerate = 0; SceneManager.LoadScene(0);
+    }
+
+    // ---- framing numbers of the bot ride. Needs QaView.Build: exact colliders of everything drawn, on layer 30, touching nothing ----
+    const int Drawn = 1 << 30;
+    IEnumerator View()
+    {
+        Physics.IgnoreLayerCollision(0, 30); Physics.IgnoreLayerCollision(2, 30);
+        var r = R; r.GetComponent<AutoPlay>().benchmark = true;                     // do not quit at the finish
+        foreach (var kv in (Environment.GetEnvironmentVariable("QA_SET") ?? "").Split(',').Where(x => x != "").Select(x => x.Split('='))) typeof(CameraSettings).GetField(kv[0]).SetValue(r.cam.GetComponent<RideCamera>().settings, float.Parse(kv[1]));   // try settings without a rebuild
+        var decks = FindObjectsByType<Platform>().OrderBy(p => p.index).ToArray(); var box = new GameObject("RiderBox") { layer = 29 }.AddComponent<BoxCollider>();
+        box.transform.SetParent(r.leanPivot, false); box.center = new Vector3(0, .88f, 0); box.size = new Vector3(.55f, 1.7f, .8f); Physics.IgnoreLayerCollision(0, 29);
+        Line("f;x;y;z;deck;state;height;midx;midy;feet;head;seen;next;after;clear;yaw;pitch;roll;fov;camx;camy;camz;speed;grounded;falls");
+        var near = new Collider[8];
+        for (int f = 0, tail = 0, at = 0; f < 6000 && tail < 420; f++)
+        {
+            yield return new WaitForEndOfFrame();
+            Physics.SyncTransforms(); var c = r.cam; Vector3 eye = c.transform.position; if (r.floor) at = r.floor.index;
+            Vector3 lo = c.WorldToViewportPoint(r.leanPivot.position), hi = c.WorldToViewportPoint(r.leanPivot.TransformPoint(0, 1.76f, 0)), mid = c.WorldToViewportPoint(r.transform.position + Vector3.up * .38f);
+            int seen = 0; foreach (var q in new[] { new Vector3(0, .1f, 0), new Vector3(-.2f, .6f, 0), new Vector3(.2f, .6f, 0), new Vector3(0, 1.2f, 0), new Vector3(0, 1.6f, 0) }) if (!Physics.Linecast(eye, r.leanPivot.TransformPoint(q), Drawn)) seen++;
+            // how much of a deck's landing area can be seen: a 5 x 3 grid over its first 3 metres
+            float Seen(int i) { if (i >= decks.Length) return -1; var d = decks[i]; int n = 0; for (int u = -2; u <= 2; u++) for (int v = 0; v < 3; v++) { Vector3 w = d.transform.TransformPoint(u * .22f * d.width, .06f, -d.length / 2 + .15f + v * 1.4f), s = c.WorldToViewportPoint(w); if (s.z > 0 && s.x > 0 && s.x < 1 && s.y > 0 && s.y < 1 && !Physics.Linecast(eye, w, Drawn | 1 << 29)) n++; } return n / 15f; }
+            float gap = 3; for (float rad = .1f; rad < 3; rad += .1f) if (Physics.OverlapSphereNonAlloc(eye, rad, near, Drawn) > 0) { gap = rad; break; }
+            var e = c.transform.eulerAngles; var v2 = c.GetComponent<RideCamera>();
+            Line($"{f};{V(r.transform.position).Replace(',', ';')};{decks[at].name};{(v2.previousCamera ? "Previous" : v2.mode.ToString())};{Vector2.Distance(new(lo.x * c.aspect, lo.y), new(hi.x * c.aspect, hi.y)):F4};{mid.x:F4};{mid.y:F4};{lo.y:F4};{hi.y:F4};{seen / 5f:F2};{Seen(at + 1):F3};{Seen(at + 2):F3};{gap:F1};{e.y:F4};{e.x:F4};{Mathf.DeltaAngle(0, e.z):F4};{c.fieldOfView:F3};{V(eye).Replace(',', ';')};{r.speed:F3};{(r.grounded ? 1 : 0)};{r.falls}");
+            if (r.finished) tail++;
+        }
+    }
+
+    /// The same made-up swerve with speed changes, stepped at 24 to 120 frames a second: the camera must end up in the same places.
+    void SameAtEveryFrameRate()
+    {
+        var r = R; r.enabled = false; var view = r.cam.GetComponent<RideCamera>(); if (view.previousCamera) return; view.enabled = false; r.finished = false; r.grounded = true; r.floor = null; r.falls = 0;
+        List<(Vector3 p, float yaw)> Run(int fps)
+        {
+            var at = new List<(Vector3, float)>(); Vector3 p = new(0, 500, 0); float yaw = 0; const int fine = 600;
+            r.transform.SetPositionAndRotation(p, Quaternion.identity); r.speed = 6; view.Cut();
+            for (int i = 1; i <= fine * 8; i++)
+            {
+                float t = i / (float)fine; r.speed = 6 + 4 * Mathf.Clamp01((t - 2) * 3) - 7 * Mathf.Clamp01((t - 5) * 3);
+                yaw += 85 * Mathf.Sin(t * 2.4f) / fine; p += Quaternion.Euler(0, yaw, 0) * Vector3.forward * r.speed / fine;
+                if (i % (fine / fps) == 0) { r.transform.SetPositionAndRotation(p, Quaternion.Euler(0, yaw, 0)); view.Step(1f / fps); }
+                if (i % (fine / 2) == 0) at.Add((view.transform.position, view.transform.eulerAngles.y));
+            }
+            return at;
+        }
+        var best = Run(120);
+        foreach (int fps in new[] { 60, 30 }) { var o = Run(fps); Line($"# {fps} fps against 120 fps: camera at most {o.Zip(best, (a, b) => Vector3.Distance(a.p, b.p)).Max() * 100:F1} cm and {o.Zip(best, (a, b) => Mathf.Abs(Mathf.DeltaAngle(a.yaw, b.yaw))).Max():F2} degrees apart"); }
+        long before = GC.GetAllocatedBytesForCurrentThread(); for (int i = 0; i < 1000; i++) view.Step(1 / 60f); Line($"# memory allocated by 1000 camera steps: {GC.GetAllocatedBytesForCurrentThread() - before} bytes");
+    }
+
+    /// A wall appears 2 m behind the rider for a second, then goes: the camera must stay on the rider's side of it and ease back.
+    void Wall()
+    {
+        var r = R; var view = r.cam.GetComponent<RideCamera>(); if (view.previousCamera) return;
+        r.speed = 0; r.transform.SetPositionAndRotation(new Vector3(0, 500, 0), Quaternion.identity); view.Cut(); float open = -view.transform.position.z;
+        var wall = new GameObject("Wall").AddComponent<BoxCollider>(); wall.size = new Vector3(20, 20, .5f); wall.transform.position = new Vector3(0, 500, -2.25f); Physics.SyncTransforms();
+        float worst = 0, first = 0, step = 0, back = 0; Vector3 was = view.transform.position; int home = -1;
+        for (int i = 0; i < 60; i++) { view.Step(1 / 60f); worst = Mathf.Max(worst, -view.transform.position.z); if (i == 0) first = Vector3.Distance(was, view.transform.position); }
+        float held = -view.transform.position.z; DestroyImmediate(wall.gameObject); Physics.SyncTransforms();
+        for (int i = 0; i < 240; i++) { was = view.transform.position; view.Step(1 / 60f); step = Vector3.Distance(was, view.transform.position); back = Mathf.Max(back, step); if (home < 0 && -view.transform.position.z > open - .05f) home = i; }
+        Line($"# wall test: camera {open:F2} m behind; wall face at 2.00 m: camera never beyond {worst:F2} m, held {held:F2} m, first frame moved {first:F2} m; wall gone: back within 5 cm after {home / 60f:F2} s, fastest {back * 60:F1} m/s");
+    }
+
+    // ---- pictures of the real game view. film: every frame of a ride with one staged fall. stills: the frames named in QA_FRAMES ----
+    IEnumerator Film()
+    {
+        Directory.CreateDirectory(Out + "/frames"); var want = (Environment.GetEnvironmentVariable("QA_FRAMES") ?? "").Split(',').Where(x => x != "").Select(int.Parse).ToHashSet();
+        bool film = Mode == "film"; string slip = Environment.GetEnvironmentVariable("QA_SLIP") ?? "beam1"; int last = film ? 6000 : want.Max(), stage = 0;
+        for (int f = 0, tail = 0; f <= last && tail < 270; f++)
+        {
+            var r = R; var bot = r.GetComponent<AutoPlay>(); bot.benchmark = true;
+            if (film && stage == 0 && r.floor && r.floor.name == slip && r.floor.transform.InverseTransformPoint(r.transform.position).z > -1) { stage = 1; bot.enabled = false; r.jump = r.sprint = false; r.steer = 1; Line($"slip {f}"); }
+            if (stage == 1 && r.falls > 0) { stage = 2; bot.enabled = true; Line($"respawn {f}"); }
+            yield return new WaitForEndOfFrame();
+            if (film || want.Contains(f)) { var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes($"{Out}/frames/{f:0000}.{(film ? "jpg" : "png")}", film ? t.EncodeToJPG(94) : t.EncodeToPNG()); Destroy(t); }
+            if (r.finished && tail++ == 0) Line($"finish {f}");
+        }
     }
 }

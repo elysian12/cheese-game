@@ -21,7 +21,7 @@ public class CheeseRider : MonoBehaviour
     CharacterController body;
     Vector3 spawnPos;
     Quaternion spawnRot;
-    float vy, wheelAngle, camYaw, sinceGrounded = 1, sinceJump = 1, toppleTime = -1;
+    float vy, wheelAngle, sinceGrounded = 1, sinceJump = 1, toppleTime = -1;
     float airTime;
     bool offCourse;
     GUIStyle text;
@@ -31,7 +31,6 @@ public class CheeseRider : MonoBehaviour
         body = GetComponent<CharacterController>();
         spawnPos = transform.position;
         spawnRot = transform.rotation;
-        camYaw = transform.eulerAngles.y;
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autotest") >= 0) gameObject.AddComponent<AutoPlay>();
     }
 
@@ -136,15 +135,6 @@ public class CheeseRider : MonoBehaviour
         float bob = Mathf.Abs(Mathf.Sin(wheelAngle * 2)) * .025f * Mathf.Min(speed / Tuning.CruiseSpeed, 1.5f);
         mouse.localPosition = Vector3.up * (Tuning.WheelRadius * 2 - .015f + bob);
         mouse.localRotation = Quaternion.Euler(0, 0, balance.Lean * .6f * Mathf.Rad2Deg); // stays upright-ish
-    }
-
-    void LateUpdate()
-    {
-        camYaw = Mathf.LerpAngle(camYaw, transform.eulerAngles.y, 1 - Mathf.Exp(-5 * Time.deltaTime));
-        Vector3 look = transform.position + Vector3.up * .9f;
-        Vector3 want = look + Quaternion.Euler(18, camYaw, 0) * Vector3.back * 5.2f;
-        cam.transform.position = Vector3.Lerp(cam.transform.position, want, 1 - Mathf.Exp(-12 * Time.deltaTime));
-        cam.transform.rotation = Quaternion.Euler(16, camYaw, 0);
     }
 
     void OnGUI()

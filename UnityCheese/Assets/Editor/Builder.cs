@@ -81,6 +81,7 @@ public static class Builder
             var toDeck = go.transform.worldToLocalMatrix;                         // lanterns, bunting and finish arch join their deck's draw
             var on = level.scenery.Where(d => !Isle(d.mesh) && d.mesh != "SM_Balloon" && Mathf.Abs(d.z - p.z / 100) < .01f && box.bounds.SqrDistance(new Vector3(d.y, d.z, d.x)) < .25f).ToArray();
             dressed += on.Length;
+            foreach (var d in on.Where(d => d.mesh == "SM_Finish")) CameraBlockers(d, go.transform);
             Baker.Lods(go.transform, p.mesh + "_" + p.name, lod => Baker.Parts(p.mesh, lod).Concat(on.SelectMany(d => Baker.Parts(d.mesh, lod,
                 toDeck * Matrix4x4.TRS(new Vector3(d.y, d.z, d.x), Quaternion.Euler(0, d.yaw, 0), Vector3.one * d.scale)))).ToList(), .12f);                 // decks switch far away, never where the player lands
         }
@@ -107,8 +108,10 @@ public static class Builder
 
         rider.cam = new GameObject("Camera") { tag = "MainCamera" }.AddComponent<Camera>();
         rider.cam.fieldOfView = 60; rider.cam.farClipPlane = 600;
-        rider.cam.transform.SetPositionAndRotation(rider.transform.position + new Vector3(0, 2.5f, -5), Quaternion.Euler(16, 0, 0));
         rider.cam.gameObject.AddComponent<AudioListener>();
+        const string framing = "Assets/Settings/RideCamera.asset";               // made once, then yours to tune: a rebuild never overwrites it
+        if (!AssetDatabase.LoadAssetAtPath<CameraSettings>(framing)) AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<CameraSettings>(), framing);
+        var view = rider.cam.gameObject.AddComponent<RideCamera>(); view.rider = rider; view.settings = AssetDatabase.LoadAssetAtPath<CameraSettings>(framing); view.Cut();
 
         Scenery(level.scenery);
         Atmosphere(rider.cam);
@@ -117,6 +120,20 @@ public static class Builder
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         AssetDatabase.SaveAssets();
         Debug.Log("CHEESE level built");
+    }
+
+    /// Boxes round the arch's legs and top that only the camera notices: triggers on the Ignore Raycast layer, so the ride and its physics never do.
+    static void CameraBlockers(D d, Transform deck)
+    {
+        var at = Matrix4x4.TRS(new Vector3(d.y, d.z, d.x), Quaternion.Euler(0, d.yaw, 0), Vector3.one * d.scale);
+        var points = Baker.Parts(d.mesh, 0, at).SelectMany(p => p.mesh.vertices.Select(v => deck.InverseTransformPoint(p.at.MultiplyPoint3x4(v)))).ToArray();
+        float leg = points.Max(p => p.y) * .3f, top = leg * 1.8f;
+        foreach (var part in new[] { points.Where(p => p.y < leg && p.x < 0), points.Where(p => p.y < leg && p.x > 0), points.Where(p => p.y >= top) })
+        {
+            var b = new Bounds(part.First(), Vector3.zero); foreach (var p in part) b.Encapsulate(p);
+            var box = Child("CameraBlocker", deck, Vector3.zero).gameObject.AddComponent<BoxCollider>(); box.gameObject.layer = 2; box.isTrigger = true; box.center = b.center; box.size = b.size;
+            Debug.Log($"CHEESE camera blocker {b}");
+        }
     }
 
     /// Batch entry point: level, then the Mac app.

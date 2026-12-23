@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bce3a08bd2a2548549b3ee395139d208, type: 3}
+  m_Name: RideCamera
+  m_EditorClassIdentifier: Assembly-CSharp::CameraSettings
+  distance: 3.95
+  height: 2.7
+  fov: 57
+  riderScreenY: 0.33
+  minHorizontalFov: 74
+  maxHorizontalFov: 100
+  followTime: 0.22
+  heightTime: 0.22
+  yawTime: 0.4
+  pitchTime: 0.4
+  zoomTime: 0.55
+  sideDeadZone: 0.06
+  heightDeadZone: 0.03
+  yawDeadZone: 0.8
+  turnLead: 0.08
+  turnSmoothing: 0.2
+  maxTurnLead: 20
+  glance: 0.55
+  maxGlance: 16
+  glanceTime: 0.4
+  slopeTilt: 0.35
+  fastFov: 4
+  fastDistance: 0.25
+  turnDistance: 0.1
+  jumpFollow: 0.7
+  jumpDistance: 0.35
+  jumpTilt: 2
+  landingDip: 0.05
+  fallDepth: 1.2
+  fallMaxPitch: 58
+  fallTime: 0.3
+  respawnPullBack: 1.1
+  finishOrbit: 142
+  finishOrbitSpeed: 34
+  finishDistance: 4.1
+  finishHeight: 1.35
+  finishScreenY: 0.27
+  obstacles:
+    serializedVersion: 2
+    m_Bits: 5
+  bodyRadius: 0.4
+  pullInTime: 0.06
+  recoverTime: 0.7

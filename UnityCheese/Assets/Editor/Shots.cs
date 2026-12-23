@@ -57,7 +57,7 @@ public static class Shots
         foreach (var (name, pos, yaw) in Ride)
         {
             rider.transform.SetPositionAndRotation(pos, Quaternion.Euler(0, yaw, 0));
-            cam.transform.SetPositionAndRotation(pos + Vector3.up * .9f + Quaternion.Euler(18, yaw, 0) * Vector3.back * 5.2f, Quaternion.Euler(16, yaw, 0));
+            cam.GetComponent<RideCamera>().Cut();
             Snap(name);
         }
         rider.transform.SetPositionAndRotation(Ride[0].rider, Quaternion.identity);
