@@ -1,6 +1,6 @@
 # Phase 06: Physics, Gameplay and Difficulty Balancing
 
-Starts from tag `phase05-approved` · 23 December 2026 · waiting for director approval, Phase 07 not started
+Starts from tag `phase05-approved` · 23 December 2026 · approved by the director, Phase 07 not started
 
 ## Result
 
@@ -162,7 +162,7 @@ Mac M4, 1920×1080 full screen, same app with old and new physics alternating.
 | High | 124 → 122 | 2.72 → 2.74 ms | 781 → 795 MB |
 | Desktop | 277 → 296 | 7.70 → 7.75 ms | 1,013 → 1,108 MB |
 
-**Android:** app size 88.1 MB, unchanged. In the emulator all three phone profiles finished with no falls at 58 to 60 fps. Medium had a few 50 ms frames. The emulator uses the Mac's graphics chip, so this is not a phone speed.
+**Android:** app size 88.1 MB, unchanged. In the emulator all three phone profiles finished with no falls at 58 to 60 fps. Medium had a few 50 ms frames; the gameplay video was being encoded on the Mac at the same time, which may be the cause. The emulator uses the Mac's graphics chip, so this is not a phone speed.
 
 ## Known issues
 
