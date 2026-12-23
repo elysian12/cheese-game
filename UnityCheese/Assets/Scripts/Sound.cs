@@ -64,6 +64,10 @@ public class Sound : MonoBehaviour
         if (AudioListener.pause) return;                                                             // would all come out at once on return
         SoundBank.Entry e = null; foreach (var x in bank.cues) if (x.cue == cue) { e = x; break; }
         if (e == null || e.clips.Length == 0 || Time.unscaledTime < nextAt[(int)cue]) return;
+        if (Tune(cue)) for (int i = 0; i < pool.Length; i++) if (pool[i].isPlaying && playing[i] != cue && Tune(playing[i]))      // two little melodies at once are a muddle: the more important one is heard
+        {
+            if (pool[i].priority < e.priority) { if (pool[i].time < .6f) return; } else pool[i].volume *= .3f;
+        }
         int same = 0, free = -1, weakest = -1;
         for (int i = 0; i < pool.Length; i++)
         {
@@ -82,6 +86,7 @@ public class Sound : MonoBehaviour
         if (e.layer) s.PlayOneShot(e.layer, .8f);
     }
 
+    static bool Tune(Cue c) => c is Cue.Critical or Cue.Recover or Cue.Respawn or Cue.Checkpoint or Cue.Complete or Cue.Unlock;
     float Spread() => (float)dice.NextDouble() * 2 - 1;
 
     // ---------- the ride ----------

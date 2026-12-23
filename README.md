@@ -28,7 +28,7 @@ On a phone there are three control schemes, chosen on the pause screen:
 | Joystick | Push the stick sideways | Push it up or down | JUMP |
 | Tilt | Tilt the phone | GO and BRAKE | JUMP |
 
-The pause screen also has sensitivity, dead zone, button strength, left-handed layout, vibration, 30 or 60 fps, volumes and levels.
+The pause screen also has sensitivity, dead zone, button strength, left-handed layout, vibration, 30 or 60 fps, reduced motion, reduced effects, volumes and levels.
 
 Finishing a level opens the next one. Best times, progress and volumes are saved on the device.
 

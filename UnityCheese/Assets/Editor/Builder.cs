@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -43,7 +44,7 @@ public static class Builder
         // Roughness scale: Matte for anything grown, painted or carved; only cheese, metal and eyes catch the light.
         const float Matte = .08f, Painted = .14f;
         Hero(Mat("Wheel", "#FFF2E2", .34f, "T_Wheel"), .55f); Hero(Mat("Mouse", "#FFFFFF", .85f, "T_Mouse"));     // painted; the texture's alpha scales the gloss: full on the eyes, a tenth on fur
-        Hero(Mat("Cheese", "#F5B63B", .34f), .55f); Hero(Mat("CheeseHole", "#DE9F42", .2f), .55f); Hero(Mat("Scarf", "#DE4A3D", Painted));          // crumbs and the finish arch
+        Hero(Mat("Cheese", "#F5B63B", .34f), .55f); Hero(Mat("CheeseHole", "#DE9F42", .2f), .55f); Hero(Mat("Scarf", "#DE4A3D", Painted)); Hero(Mat("Lid", "#857B7A", Matte));          // crumbs, the finish arch, eyelids
 
         Mat("Wood", "#FFFFFF", Painted, "T_Wood"); Mat("Iron", "#5E5A5C", .35f);
 
@@ -155,16 +156,16 @@ public static class Builder
         rider.presets = new[] { "Casual", "Balanced", "Challenge", "Phase05" }.Select(Preset).ToArray(); rider.settings = rider.presets[level ? 0 : 1];      // Casual for new players; the old reference course keeps Balanced
         rider.leanPivot = Child("LeanPivot", rider.transform, Vector3.down * .5f);
         rider.wheel = Child("Wheel", rider.leanPivot, Vector3.up * .5f);
-        rider.mouse = Child("Mouse", rider.leanPivot, Vector3.up * .985f);
+        var mouse = Child("Mouse", rider.leanPivot, Vector3.up * .985f);
         Bounds w = Model("SM_Cheese", rider.wheel, rider.wheel.position);
         Near(w.size.y, 1, "cheese height"); Near(w.size.x, .42f, "cheese width");
-        Bounds m = Model("SM_Mouse", rider.mouse, rider.mouse.position);
-        Vector3 back = rider.mouse.position - m.min, front = m.max - rider.mouse.position;
+        Bounds m = Model("SM_Mouse", mouse, mouse.position);
+        Vector3 back = mouse.position - m.min, front = m.max - mouse.position;
         if (!(back.z > front.z && front.y > .5f)) throw new Exception($"mouse is not facing +Z: {m}"); // tail is the longest side
-        Baker.Shade(rider.wheel); Baker.Shade(rider.mouse, rider.wheel);
+        Baker.Shade(rider.wheel); Baker.Shade(mouse, rider.wheel);
 
-        rider.crumbs = Particles("Crumbs", rider.transform, new Vector3(0, -.42f, -.25f), "Cheese", .035f, .09f, .7f, 1.6f, 1);
-        rider.puff = Particles("Puff", rider.transform, new Vector3(0, -.45f, 0), "Cream", .05f, .12f, .5f, 2.4f, .6f);
+        var act = rider.gameObject.AddComponent<MouseAnimator>(); act.mouse = mouse; Lids(act);
+        Fx(rider.gameObject.AddComponent<Effects>(), mouse);
 
         rider.cam = new GameObject("Camera") { tag = "MainCamera" }.AddComponent<Camera>();
         rider.cam.fieldOfView = 60; rider.cam.farClipPlane = 600;
@@ -482,6 +483,57 @@ public static class Builder
         var vel = p.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World;
         vel.x = new ParticleSystem.MinMaxCurve(-1.4f, -.5f); vel.y = new ParticleSystem.MinMaxCurve(-.5f, -.1f); vel.z = new ParticleSystem.MinMaxCurve(-.6f, .2f);
         var main = p.main; main.prewarm = true; main.loop = true;
+    }
+
+    /// Eyelids for blinking: half a ball over each eye, turned out of sight behind the modelled lid until an eye closes. Places as in Tools/hero.py.
+    static void Lids(MouseAnimator act)
+    {
+        const string path = "Assets/Settings/Lid.asset"; const int around = 14, rows = 6; var v = new List<Vector3> { Vector3.forward }; var tri = new List<int>();
+        for (int i = 1; i <= rows; i++) for (int j = 0; j < around; j++) { float a = i * Mathf.PI / 2 / rows, turn = j * 2 * Mathf.PI / around; v.Add(new(Mathf.Sin(a) * Mathf.Cos(turn), Mathf.Sin(a) * Mathf.Sin(turn), Mathf.Cos(a))); }
+        for (int j = 0; j < around; j++)
+        {
+            int k = (j + 1) % around; tri.AddRange(new[] { 0, 1 + j, 1 + k });
+            for (int i = 0; i < rows - 1; i++) { int p = 1 + i * around, q = p + around; tri.AddRange(new[] { p + j, q + k, p + k, p + j, q + j, q + k }); }
+        }
+        int skinned = v.Count;                                                   // then the lashes: a dark arch lying on the lid, so that closed eyes smile
+        for (int i = 0; i <= 10; i++) { float u = i / 5f - 1, thick = .085f * (1 - .6f * u * u), mid = -.12f + .36f * (1 - u * u); foreach (float y in new[] { mid - thick, mid + thick }) { float x = .66f * u; v.Add(new Vector3(x, y, Mathf.Sqrt(1 - x * x - y * y)) * 1.04f); } }
+        for (int i = 0; i < 10; i++) { int p = skinned + i * 2; tri.AddRange(new[] { p, p + 3, p + 1, p, p + 2, p + 3 }); }
+        var m = AssetDatabase.LoadAssetAtPath<Mesh>(path); if (!m) { m = new Mesh(); AssetDatabase.CreateAsset(m, path); }
+        m.Clear(); m.SetVertices(v); m.SetNormals(v); m.SetColors(v.Select((_, i) => i < skinned ? Color.white : new Color(.13f, .08f, .07f)).ToList()); m.SetUVs(0, v.Select(_ => Vector2.zero).ToList()); m.SetTriangles(tri, 0); m.RecalculateBounds(); EditorUtility.SetDirty(m);
+        var parts = act.mouse.GetComponentsInChildren<Transform>(); var skull = parts.First(p => p.name == "Head"); act.lids = new Renderer[2];
+        for (int i = 0; i < 2; i++)
+        {
+            float side = i == 0 ? -1 : 1; var socket = new GameObject(i == 0 ? "Lid.L" : "Lid.R").transform; socket.SetPositionAndRotation(act.mouse.TransformPoint(side * .083f, .506f, .116f), act.mouse.rotation * Quaternion.Euler(-3.4f, side * 19.5f, 0));
+            socket.localScale = new Vector3(.0585f, .0715f, .0505f); socket.SetParent(skull, true);
+            var lid = Child("Shell", socket, Vector3.zero).gameObject; lid.AddComponent<MeshFilter>().sharedMesh = m; var r = lid.AddComponent<MeshRenderer>(); r.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Lid.mat"); r.shadowCastingMode = ShadowCastingMode.Off; r.enabled = false; act.lids[i] = r;
+        }
+        var skin = act.mouse.GetComponentInChildren<SkinnedMeshRenderer>(); var b = skin.localBounds; b.Expand(b.size.magnitude * .5f); skin.localBounds = b;      // arms up must not count as out of view
+    }
+
+    /// All effects of the ride. The last number is the most pieces there can ever be: 289 together, at most 241 of them see-through.
+    static void Fx(Effects fx, Transform mouse)
+    {
+        var sprites = Asset("Fx", "Cheese/Fx"); sprites.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "T_Fx.png") ?? throw new Exception("run Tools/make_fx.py"));
+        AnimationCurve grow = new(new Keyframe(0, .35f), new Keyframe(.25f, 1), new Keyframe(1, 1.25f)), spread = new(new Keyframe(0, .15f, 0, 3), new Keyframe(1, 1, .3f, 0)), pop = new(new Keyframe(0, .2f), new Keyframe(.18f, 1.25f), new Keyframe(.35f, .95f), new Keyframe(.8f, 1), new Keyframe(1, 0)), away = AnimationCurve.EaseInOut(0, 1, 1, 0), stay = new(new Keyframe(0, 1), new Keyframe(.8f, 1), new Keyframe(1, 0));
+        fx.head = mouse.GetComponentsInChildren<Transform>().First(p => p.name == "Head");
+        fx.crumbs = Particles("Crumbs", fx.transform, new Vector3(0, -.42f, -.25f), "Cheese", .03f, .08f, .65f, 1.6f, 1); var main = fx.crumbs.main; main.maxParticles = 48;
+        fx.dust = Sprites("Dust", 0, 4, 48, -.05f, grow, true); fx.sparks = Sprites("Sparks", 4, 2, 64, .35f, away, false); fx.drops = Sprites("Drops", 12, 1, 16, 1.1f, away, false);
+        fx.lines = Sprites("Lines", 15, 1, 12, 0, stay, true); var r = fx.lines.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Stretch; r.lengthScale = 14; r.velocityScale = 0;
+        fx.alert = Sprites("Alert", 13, 1, 1, 0, pop, false); main = fx.alert.main; main.simulationSpace = ParticleSystemSimulationSpace.Local;
+        fx.rings = Sprites("Rings", 14, 1, 4, 0, spread, true); Flat(fx.rings);
+        fx.confetti = Sprites("Confetti", 8, 4, 96, .32f, stay, false); Flat(fx.confetti);
+        var air = fx.confetti.limitVelocityOverLifetime; air.enabled = true; air.limit = .9f; air.dampen = .07f; var spin = fx.confetti.rotationOverLifetime; spin.enabled = true; spin.separateAxes = true; var any = new ParticleSystem.MinMaxCurve(-5, 5); spin.x = any; spin.y = any; spin.z = any;
+        var drag = fx.sparks.limitVelocityOverLifetime; drag.enabled = true; drag.limit = .6f; drag.dampen = .06f;
+
+        ParticleSystem Sprites(string name, int first, int kinds, int most, float gravity, AnimationCurve size, bool fade)
+        {
+            var p = Child(name, fx.transform, Vector3.zero).gameObject.AddComponent<ParticleSystem>(); var m = p.main; m.simulationSpace = ParticleSystemSimulationSpace.World; m.maxParticles = most; m.gravityModifier = gravity; m.startRotation3D = true;
+            var em = p.emission; em.rateOverTime = 0; var shape = p.shape; shape.enabled = false; var s = p.sizeOverLifetime; s.enabled = true; s.size = new ParticleSystem.MinMaxCurve(1, size);
+            var sheet = p.textureSheetAnimation; sheet.enabled = true; sheet.numTilesX = sheet.numTilesY = 4; sheet.frameOverTime = 0; sheet.startFrame = kinds == 1 ? new ParticleSystem.MinMaxCurve(first / 16f) : new ParticleSystem.MinMaxCurve(first / 16f, (first + kinds - .01f) / 16f);
+            if (fade) { var c = p.colorOverLifetime; c.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(.8f, .4f), new GradientAlphaKey(0, 1) }); c.color = g; }
+            var r = p.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = sprites; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; return p;
+        }
+        static void Flat(ParticleSystem p) { var r = p.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Mesh; r.mesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx"); r.alignment = ParticleSystemRenderSpace.World; }
     }
 
     static ParticleSystem Particles(string name, Transform parent, Vector3 pos, string material, float small, float big, float life, float speed, float gravity)

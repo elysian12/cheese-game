@@ -7,9 +7,8 @@ public enum RideEvent { Jump, Land, Critical, Recover, Topple, Fall, Respawn, Ch
 [RequireComponent(typeof(CharacterController))]
 public class CheeseRider : MonoBehaviour
 {
-    public Transform leanPivot, wheel, mouse;
+    public Transform leanPivot, wheel;
     public Camera cam;
-    public ParticleSystem crumbs, puff;
     [Tooltip("How it rides now")] public RideSettings settings;
     [Tooltip("Can be picked with -preset <name> on the command line")] public RideSettings[] presets;
 
@@ -24,7 +23,7 @@ public class CheeseRider : MonoBehaviour
     [NonSerialized] public float clock;        // drives everything that moves; goes on through falls
     [NonSerialized] public bool keys = true;   // show which keys to press
     [NonSerialized] public string finishText = "You made it!  Press R to ride again";
-    /// What just happened and how strongly (a landing: metres a second downwards). Sound and level flow listen; the ride itself does not care.
+    /// What just happened and how strongly (a landing: metres a second downwards). Sound, animation, effects and level flow listen; the ride itself does not care.
     public event Action<RideEvent, float> Happened;
 
     CharacterController body;
@@ -41,6 +40,7 @@ public class CheeseRider : MonoBehaviour
     GUIStyle text;
 
     public bool Toppled => toppleTime >= 0;
+    public float WheelAngle => wheelAngle;
 
     void Awake()
     {
@@ -98,7 +98,7 @@ public class CheeseRider : MonoBehaviour
             return;
         }
         if (!lost && !grounded && transform.position.y < groundY - 2.5f) { lost = true; Happened?.Invoke(RideEvent.Fall, 0); }
-        if (offCourse) { puff.Emit(24); Respawn(); return; }   // landed on an island instead of the course
+        if (offCourse) { Respawn(); return; }   // landed on an island instead of the course
         if (transform.position.y < (s.fallDepth > 0 ? groundY - s.fallDepth : spawnPos.y - 12)) { Respawn(); return; }
 
         sinceGrounded = grounded ? 0 : sinceGrounded + dt;
@@ -146,7 +146,7 @@ public class CheeseRider : MonoBehaviour
     void Bump(int way)
     {
         sinceBump = 0; shove = way * 4; speed = Mathf.Min(speed, settings.brakeSpeed); balance.Rate += way * 2.2f;
-        puff.Emit(14); Happened?.Invoke(RideEvent.Bump, way);
+        Happened?.Invoke(RideEvent.Bump, way);
     }
 
     void Move(float dt)
@@ -164,7 +164,7 @@ public class CheeseRider : MonoBehaviour
         grounded = (body.Move((transform.forward * speed + Vector3.up * drop) * dt + extra) & CollisionFlags.Below) != 0 && vy <= 0;
         if (!was && grounded && airTime > .06f) Happened?.Invoke(RideEvent.Land, fell);
         if (was && !grounded) vy = 0;          // rolled off an edge
-        if (!was && grounded && airTime > .25f) { puff.Emit(14); balance.Rate += balance.Lean * s.landingKick; }
+        if (!was && grounded && airTime > .25f) balance.Rate += balance.Lean * s.landingKick;
         if (grounded) { groundY = transform.position.y; if (floor) lastFloor = floor; }
         bool blocked = shortBy > 0 && Vector3.Dot(transform.position - from, transform.forward) < speed * dt * .5f;
         if (blocked && (grounded || !scrambled))                                  // caught the edge just short of the top: hop over it instead of hanging there
@@ -203,16 +203,11 @@ public class CheeseRider : MonoBehaviour
         Happened?.Invoke(RideEvent.Respawn, 0);
     }
 
+    /// The wheel only: MouseAnimator moves the mouse, Effects makes the crumbs.
     void Pose()
     {
         leanPivot.localRotation = Quaternion.Euler(0, 0, -balance.Lean * Mathf.Rad2Deg);
         wheel.localRotation = Quaternion.Euler(wheelAngle * Mathf.Rad2Deg, 0, 0);
-        float bob = Mathf.Abs(Mathf.Sin(wheelAngle * 2)) * .025f * Mathf.Min(speed / settings.cruiseSpeed, 1.5f);
-        float fear = Toppled || finished ? 0 : Mathf.InverseLerp(settings.stableLean, settings.criticalLean, Mathf.Abs(balance.Lean)); // the mouse rocks harder as balance goes
-        mouse.localPosition = Vector3.up * (Tuning.WheelRadius * 2 - .015f + bob);
-        mouse.localRotation = Quaternion.Euler(0, 0, (balance.Lean * .6f + Mathf.Sin(runTime * 24) * .13f * fear) * Mathf.Rad2Deg); // stays upright-ish
-        var trail = crumbs.emission;
-        trail.rateOverTime = grounded ? speed * 1.6f : 0;
     }
 
     void OnGUI()
@@ -227,7 +222,7 @@ public class CheeseRider : MonoBehaviour
             GUI.Label(new Rect(cx - d.x / 2, y, d.x, d.y), msg, text);
         }
         Line($"{runTime:0.0} s    Falls: {falls}", 16 * s, 20);
-        if (finished) { Line(finishText, Screen.height * .4f, 34); return; }
+        if (finished) { Line(finishText, Screen.height * .13f, 34); return; }
         if (runTime < 8 && keys) Line("A / D lean and steer    W faster    S slower    Space jump    R restart", Screen.height * .18f, 20);
 
         // Balance bar: marker reaching either end means you topple.

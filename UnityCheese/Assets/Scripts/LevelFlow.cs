@@ -137,7 +137,7 @@ public class LevelFlow : MonoBehaviour
         }
         if (!panel) return;
         GUI.matrix = Matrix4x4.Scale(Vector3.one * s);
-        GUILayout.BeginArea(new Rect(16, 60, 330, 620), GUI.skin.box);
+        GUILayout.BeginArea(new Rect(16, 60, 330, 640), GUI.skin.box);
         GUILayout.Label("Developer panel (Tab closes it)");
         for (int i = 0; i < catalog.levels.Length; i++)
         {
@@ -149,6 +149,7 @@ public class LevelFlow : MonoBehaviour
         if (GUILayout.Button("Forget all progress")) { Progress.Reset(catalog); Sound.Play(Cue.Click); }
         foreach (var g in Sound.Groups) { GUILayout.BeginHorizontal(); GUILayout.Label(g, GUILayout.Width(80)); float v = Sound.Volume(g), to = GUILayout.HorizontalSlider(v, 0, 1); if (to != v) Sound.SetVolume(g, to); GUILayout.EndHorizontal(); }
         bool mute = GUILayout.Toggle(Sound.Muted, " Mute"); if (mute != Sound.Muted) Sound.Muted = mute;
+        bool calm = GUILayout.Toggle(Controls.calm, " Reduced motion"), plain = GUILayout.Toggle(Controls.plain, " Reduced effects"); if (calm != Controls.calm || plain != Controls.plain) { Controls.calm = calm; Controls.plain = plain; Controls.Save(); }
         GUILayout.EndArea(); GUI.matrix = Matrix4x4.identity;
     }
 }

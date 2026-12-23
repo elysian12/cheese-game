@@ -54,6 +54,10 @@ public class PhonePanel
         if (GUILayout.Button(Controls.haptics ? "Vibration on" : "Vibration off", button, GUILayout.Width(w / 3 - 4))) { Controls.haptics = !Controls.haptics; Changed(); }
         if (GUILayout.Button(Controls.fps == 30 ? "30 fps, saves battery" : "60 fps", button, GUILayout.Width(w / 3 - 4))) { Controls.fps = Controls.fps == 30 ? 60 : 30; Application.targetFrameRate = Controls.fps; Changed(); }
         GUILayout.EndHorizontal();
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button(Controls.calm ? "Reduced motion" : "Full motion", button, GUILayout.Width(w / 2 - 4))) { Controls.calm = !Controls.calm; Changed(); }
+        if (GUILayout.Button(Controls.plain ? "Reduced effects" : "Full effects", button, GUILayout.Width(w / 2 - 4))) { Controls.plain = !Controls.plain; Changed(); }
+        GUILayout.EndHorizontal();
         if (GUILayout.Button("Back to the standard settings", button)) { Controls.Reset(); Application.targetFrameRate = Controls.fps; Changed(); }
     }
     static void Changed() { Controls.Save(); Sound.Play(Cue.Click); }

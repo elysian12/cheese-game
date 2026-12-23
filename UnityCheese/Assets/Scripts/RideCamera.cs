@@ -31,6 +31,7 @@ public class RideCamera : MonoBehaviour
     Vector3 focus, drive;                                                        // smoothed position and velocity, on the ground plane
     Spring height, yaw, pitch, glance, turnRate, speed, distance, rise, fov, clear;                    // fov: degrees added by speed
     float heading, groundY, airTime, orbit, orbited, side, sinceCut;
+    Vector3 kick, kickSpeed;                                                     // a nudge on top of everything: right, up, forward
     int falls, deck;
     Platform[] course = Array.Empty<Platform>();
     readonly RaycastHit[] hits = new RaycastHit[8];
@@ -46,7 +47,17 @@ public class RideCamera : MonoBehaviour
             cam = GetComponent<Camera>(); yaw = new Spring(rider.transform.eulerAngles.y);
             transform.SetPositionAndRotation(rider.transform.position + new Vector3(0, 2.5f, -5), Quaternion.Euler(16, 0, 0));
         }
-        else Cut();
+        else { Cut(); rider.Happened += Nudge; }
+    }
+
+    /// A few centimetres, felt more than seen. None with less motion.
+    void Nudge(RideEvent what, float x)
+    {
+        if (!Controls.calm) kickSpeed += what switch
+        {
+            RideEvent.Land when x > 4 => Vector3.down * Mathf.Lerp(.5f, 1.5f, Mathf.InverseLerp(4, 12, x)), RideEvent.Bump => new Vector3(x * 1.6f, -.5f, 0),
+            RideEvent.Topple => new Vector3(Mathf.Sign(rider.balance.Lean) * .9f, -.9f, 0), RideEvent.Checkpoint => Vector3.forward * 1.1f, RideEvent.Finish => Vector3.forward * 1.6f, _ => Vector3.zero
+        };
     }
 
     void LateUpdate()
@@ -59,7 +70,7 @@ public class RideCamera : MonoBehaviour
     {
         var s = settings; Vector3 p = rider.transform.position;
         cam = GetComponent<Camera>();
-        focus = p; drive = Vector3.zero; heading = rider.transform.eulerAngles.y; groundY = p.y; airTime = orbit = orbited = sinceCut = 0; falls = rider.falls;
+        focus = p; drive = Vector3.zero; heading = rider.transform.eulerAngles.y; groundY = p.y; airTime = orbit = orbited = sinceCut = 0; kick = kickSpeed = Vector3.zero; falls = rider.falls;
         height = new Spring(p.y); yaw = new Spring(heading); distance = new Spring(s.distance + pullBack); rise = new Spring(s.height); fov = default;
         glance = turnRate = speed = default; clear = new Spring(1);
         pitch = new Spring(RestPitch());
@@ -72,10 +83,12 @@ public class RideCamera : MonoBehaviour
         var s = settings; Vector3 p = rider.transform.position;
         if (rider.falls != falls) { Cut(s.respawnPullBack); mode = Mode.Respawning; return; }     // a cut is easier on the stomach than a fast flight back
         sinceCut += dt;
+        const float Swing = 4 * 2 * Mathf.PI; int bits = Mathf.CeilToInt(dt * 240 - .01f);
+        for (int i = 0; i < bits; i++) { kickSpeed -= (kick * Swing + kickSpeed * .8f) * (Swing * dt / bits); kick += kickSpeed * (dt / bits); }
 
         // what is the rider doing?
         bool air = !rider.grounded && !rider.finished && sinceCut > .2f;
-        if (!air) { if (airTime > .25f) height.v -= s.landingDip * 5.4f / s.heightTime; airTime = 0; groundY = p.y; }   // 5.4 = 2e: the spring dips by exactly landingDip
+        if (!air) { if (airTime > .25f && !Controls.calm) height.v -= s.landingDip * 5.4f / s.heightTime; airTime = 0; groundY = p.y; }   // 5.4 = 2e: the spring dips by exactly landingDip
         else airTime += dt;
         bool falling = air && p.y < groundY - s.fallDepth;
         float now = rider.transform.eulerAngles.y;
@@ -111,7 +124,7 @@ public class RideCamera : MonoBehaviour
 
         distance.Step(rider.finished ? s.finishDistance : s.distance + fast * s.fastDistance + turn * s.turnDistance + (air ? s.jumpDistance : 0), rider.finished ? 1.2f : s.zoomTime, dt);
         rise.Step(rider.finished ? s.finishHeight : s.height, 1.2f, dt);
-        fov.Step(fast * s.fastFov, s.zoomTime, dt);
+        fov.Step(Controls.calm ? 0 : fast * s.fastFov, s.zoomTime, dt);
 
         if (falling)                                                             // stay up there and watch the mouse go
         {
@@ -157,7 +170,7 @@ public class RideCamera : MonoBehaviour
     void Place()
     {
         cam.fieldOfView = Lens();
-        transform.SetPositionAndRotation(Eye(clear.x), Quaternion.Euler(pitch.x, yaw.x + glance.x, 0));
+        Quaternion look = Quaternion.Euler(pitch.x, yaw.x + glance.x, 0); transform.SetPositionAndRotation(Eye(clear.x) + look * kick, look);
     }
 
     /// The target, less a dead zone around where we already are.

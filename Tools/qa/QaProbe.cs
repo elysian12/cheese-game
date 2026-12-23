@@ -47,6 +47,7 @@ public partial class QaProbe : MonoBehaviour
         if (Mode == "thumbs") yield return Filmed();
         if (Mode == "riders") yield return Riders();
         if (Mode == "rates") yield return Rates();
+        if (Mode == "juice") yield return Juice();
         if (Mode is "batcher" or "framedebug") yield break;
         File.WriteAllText($"{Out}/{Mode}.txt", log.ToString());
         Debug.Log($"QA {Mode} done, {bad} failed");
@@ -169,9 +170,11 @@ public partial class QaProbe : MonoBehaviour
         foreach (var n in new[] { "Draw Calls Count", "Batches Count", "SetPass Calls Count", "Triangles Count", "Vertices Count", "Shadow Casters Count", "Used Textures Count", "Used Textures Bytes", "Render Textures Count", "Render Textures Bytes" }) rec.Add(Rec(ProfilerCategory.Render, n));
         foreach (var n in new[] { "Total Used Memory", "Total Reserved Memory", "Gfx Used Memory", "GC Used Memory", "System Used Memory", "App Resident Memory", "Texture Memory", "Texture Count", "Mesh Memory", "Mesh Count", "Material Count" }) rec.Add(Rec(ProfilerCategory.Memory, n));
         float t0 = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup < t0 + 2) yield return null;
+        bool party = Environment.GetEnvironmentVariable("QA_FROM") is { };               // QA_FROM = deck near the end: only the five seconds after the finish are measured
+        if (party) { var bot = R.GetComponent<AutoPlay>(); var d = Find(bot, Environment.GetEnvironmentVariable("QA_FROM")); Put(R, d.transform.position - d.transform.forward * (d.length / 2 - 1.5f) + Vector3.up * .53f, d.transform.eulerAngles.y); R.speed = R.settings.cruiseSpeed; bot.at = bot.Where(d); bot.benchmark = true; while (!R.finished) yield return null; t0 = Time.realtimeSinceStartup - Num("QA_SECS", 90) + 5; }
         var ms = new List<double>(); var val = rec.ToDictionary(x => x.n, _ => new List<double>());
         var tim = new[] { "CPU frame", "CPU main thread", "CPU render thread", "GPU frame" }.ToDictionary(x => x, _ => new List<double>()); var ft = new FrameTiming[1];
-        while (!R.finished && Time.realtimeSinceStartup < t0 + Num("QA_SECS", 90))
+        while ((party || !R.finished) && Time.realtimeSinceStartup < t0 + Num("QA_SECS", 90))
         {
             yield return null; ms.Add(Time.unscaledDeltaTime * 1000);
             FrameTimingManager.CaptureFrameTimings();
