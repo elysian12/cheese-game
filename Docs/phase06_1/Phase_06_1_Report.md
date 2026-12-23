@@ -1,6 +1,6 @@
 # Phase 06.1: Difficulty, Ten Levels and Audio
 
-Starts from tag `phase06-approved` · 23 December 2026 · awaiting director approval, Phase 07 not started
+Starts from tag `phase06-approved` · 23 December 2026 · approved by the director, Phase 07 not started
 
 ## Result
 
