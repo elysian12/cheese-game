@@ -1,0 +1,57 @@
+package com.cheeserider.game;
+
+import android.app.ActivityManager;
+import android.app.ApplicationExitInfo;
+import android.content.SharedPreferences;
+import android.os.Build;
+import android.util.Log;
+import com.unity3d.player.UnityPlayerGameActivity;
+import java.util.List;
+
+/// Starts the game with Vulkan, and with OpenGL ES on phones whose Vulkan driver has crashed it.
+/// Unity itself only falls back when there is no usable Vulkan at all. A driver that crashes would do so at every start.
+public class SafeStart extends UnityPlayerGameActivity
+{
+    private static final int ENOUGH = 2;                 // a crash while starting counts double, one later on counts once
+    private static boolean asked, openGl;                // once per process: the activity can be made again
+
+    private SharedPreferences notes() { return getSharedPreferences("graphics", MODE_PRIVATE); }
+
+    @Override protected String updateUnityCommandLineArguments(String line)
+    {
+        if (line != null && line.contains("-force-")) return line;                       // chosen by a tester
+        boolean insist = line != null && line.contains("-insist-vulkan");                 // for tests: Vulkan also where it would not be tried, but still guarded
+        if (!insist && (Build.HARDWARE.equals("ranchu") || Build.HARDWARE.equals("goldfish"))) return (line == null ? "" : line + " ") + "-force-gles30";      // Android's emulator: its Vulkan takes the whole emulator down on a Mac
+        if (!asked) { asked = true; openGl = failed(); Log.i("SafeStart", openGl ? "OpenGL ES: Vulkan crashed before" : "Vulkan first"); }
+        return openGl ? (line == null ? "" : line + " ") + "-force-gles30" : insist ? line + " -force-vulkan" : line;
+    }
+
+    private boolean failed()
+    {
+        SharedPreferences p = notes(); String here = Build.FINGERPRINT;
+        try { here += getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime; } catch (Exception e) { }
+        if (!here.equals(p.getString("for", ""))) p.edit().clear().putString("for", here).putLong("seen", System.currentTimeMillis()).commit();      // new game or new system: another chance
+        int bad = p.getInt("bad", 0); boolean starting = p.getBoolean("starting", false); long seen = p.getLong("seen", 0);
+        if (bad < ENOUGH)
+        {
+            boolean told = false;
+            if (Build.VERSION.SDK_INT >= 30)                                             // Android knows how the game ended
+            {
+                List<ApplicationExitInfo> ends = ((ActivityManager)getSystemService(ACTIVITY_SERVICE)).getHistoricalProcessExitReasons(null, 0, 5);
+                for (ApplicationExitInfo e : ends) if (e.getTimestamp() > seen && getPackageName().equals(e.getProcessName()))
+                {
+                    int why = e.getReason(); told = true;
+                    if (why == ApplicationExitInfo.REASON_CRASH_NATIVE || starting && (why == ApplicationExitInfo.REASON_ANR || why == ApplicationExitInfo.REASON_INITIALIZATION_FAILURE)) bad += starting ? ENOUGH : 1;
+                }
+            }
+            if (starting && !told) bad++;                                                // ended without a word while starting: older Android, or the whole phone went down
+        }
+        p.edit().putInt("bad", bad).putLong("seen", System.currentTimeMillis()).putBoolean("starting", bad < ENOUGH).commit();       // commit: must be on disk before the driver runs
+        return bad >= ENOUGH;
+    }
+
+    /// The game has been drawing for a while (Pace.cs), or the player has left it alive.
+    public void steady() { if (notes().getBoolean("starting", false)) notes().edit().putBoolean("starting", false).commit(); }
+
+    @Override protected void onStop() { steady(); super.onStop(); }
+}

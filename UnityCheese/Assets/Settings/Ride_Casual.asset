@@ -49,4 +49,5 @@ MonoBehaviour:
   fallDepth: 6
   toppleTime: 0.5
   respawnShield: 1.5
+  helpAfter: 3
   stepRate: 120

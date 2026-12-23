@@ -50,6 +50,10 @@ public class RideSettings : ScriptableObject
     [Tooltip("Seconds lying on the side before respawning")] public float toppleTime = .5f;
     [Tooltip("Seconds after a respawn in which the wheel cannot topple")] public float respawnShield = 1;
 
+    [Header("Help for whoever is stuck")]
+    [Tooltip("Falls in a row at the same checkpoint before turns towards the edge get softer and the wheel stays up longer at the limit, a little more with each fall. A new checkpoint ends it. 0: never")] public int helpAfter = 0;
+    [Tooltip("How much of a turn over the edge is taken away at most"), Range(0, 1)] public float helpSteer = .8f;
+
     [Header("Simulation")]
     [Tooltip("Physics steps per second. 0: Phase 05, one step per drawn frame")] public int stepRate = 120;
 }

@@ -11,7 +11,7 @@ public struct Balance
     float push, over;        // steering after its build-up; seconds spent at the limit
 
     /// Returns false once the wheel has toppled. No randomness: the same input always gives the same lean.
-    public bool Step(RideSettings s, float steer, float speed, bool air, float grace, float dt)
+    public bool Step(RideSettings s, float steer, float speed, bool air, float grace, float dt, float help = 0)
     {
         if (s.stepRate == 0) return Phase05(s, steer, speed, dt);
         push = Mathf.MoveTowards(push, steer, (steer == 0 || steer * push < 0 ? s.steerRelease : s.steerRise) * dt);
@@ -31,7 +31,7 @@ public struct Balance
         State = tilt < s.stableLean ? BalanceState.Stable : tilt < s.criticalLean ? BalanceState.Unstable : BalanceState.Critical;
         if (tilt < s.criticalLean) over = 0;
         if (tilt < s.toppleLean) return true;
-        if (air || (over += dt) <= grace)                                        // teeters at the limit: the last chance to steer back
+        if (air || (over += dt) <= grace + help * .5f)                                        // teeters at the limit: the last chance to steer back
         {
             Lean = Mathf.Sign(Lean) * s.toppleLean;
             if (Rate * Lean > 0) Rate = 0;

@@ -76,7 +76,7 @@ adb install -r UnityCheese/Build/CheeseRider.apk
 Opened normally it is the plain game. To let it ride by itself and measure frame rates (results appear in logcat as `BENCHMARK`):
 
 ```bash
-adb shell "am start -n com.cheeserider.game/com.unity3d.player.UnityPlayerGameActivity -e cheese 'bench levels=5 fps=60 quality=Low,Medium,High'"
+adb shell "am start -n com.cheeserider.game/.SafeStart -e cheese 'bench levels=5 fps=60 quality=Low,Medium,High'"
 ```
 
 ### Launch options

@@ -51,6 +51,7 @@ public partial class QaProbe : MonoBehaviour
         if (Mode == "riders") yield return Riders();
         if (Mode == "rates") yield return Rates();
         if (Mode == "juice") yield return Juice();
+        if (Mode == "mend") yield return Mend();
         if (Mode is "batcher" or "framedebug") yield break;
         File.WriteAllText($"{Out}/{Mode}.txt", log.ToString());
         Debug.Log($"QA {Mode} done, {bad} failed");

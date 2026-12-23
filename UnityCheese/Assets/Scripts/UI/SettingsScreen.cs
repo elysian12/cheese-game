@@ -38,7 +38,7 @@ public class SettingsScreen : MonoBehaviour
             Row(flip, iHand, "Left-handed").Switch(Controls.left, v => { Controls.left = v; Controls.Save(); });
             Row(flip, iBuzz, "Vibration").Switch(Controls.haptics, v => { Controls.haptics = v; Controls.Save(); Haptics.Tap(); });
         }
-        Row(press, iReset, "Back to the standard settings").Choose(new[] { "Reset" }, -1, _ => { Controls.Reset(); Quality.Use(Controls.quality); Application.targetFrameRate = Application.isMobilePlatform ? Controls.fps : -1; Fill(); });
+        Row(press, iReset, "Back to the standard settings").Choose(new[] { "Reset" }, -1, _ => { Controls.Reset(); Pace.Reset(); Quality.Use(Pace.Look); Application.targetFrameRate = Application.isMobilePlatform ? Pace.Fps : -1; Fill(); });
     }
 
     void SoundPage()
@@ -51,8 +51,8 @@ public class SettingsScreen : MonoBehaviour
     void DisplayPage()
     {
         string[] names = QualitySettings.names.Where(n => n != "Desktop" || !Application.isMobilePlatform).ToArray();
-        Row(choose, iQuality, "Graphics").Choose(names.Select(n => n == "Desktop" ? "Best" : n).ToArray(), Array.IndexOf(names, QualitySettings.names[QualitySettings.GetQualityLevel()]), i => { Controls.quality = names[i]; Controls.Save(); Quality.Use(names[i]); });
-        if (Application.isMobilePlatform || TouchInput.Shown) Row(choose, iFps, "Frames per second").Choose(new[] { "30", "60" }, Controls.fps == 30 ? 0 : 1, i => { Controls.fps = i == 0 ? 30 : 60; Application.targetFrameRate = Controls.fps; Controls.Save(); });
+        Row(choose, iQuality, "Graphics").Choose(names.Select(n => n == "Desktop" ? "Best" : n).ToArray(), Array.IndexOf(names, QualitySettings.names[QualitySettings.GetQualityLevel()]), i => { Pace.Choose(); Controls.quality = names[i]; Controls.Save(); Quality.Use(names[i]); });
+        if (Application.isMobilePlatform || TouchInput.Shown) Row(choose, iFps, "Frames per second").Choose(new[] { "30", "60" }, Pace.Fps == 30 ? 0 : 1, i => { Pace.Choose(); Controls.fps = i == 0 ? 30 : 60; Application.targetFrameRate = Controls.fps; Controls.Save(); });
         Row(flip, iCalm, "Reduced motion").Switch(Controls.calm, v => { Controls.calm = v; Controls.Save(); });
         Row(flip, iPlain, "Reduced effects").Switch(Controls.plain, v => { Controls.plain = v; Controls.Save(); });
     }

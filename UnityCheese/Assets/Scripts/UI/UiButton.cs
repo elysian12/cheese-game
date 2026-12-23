@@ -9,6 +9,13 @@ public class UiButton : Button
     public Image icon; public TMP_Text label; public Cue sound = Cue.Click;
     float x = 1, v; bool down;
 
+    /// Small buttons take a finger a little beyond their picture: 84 units are 48 dp on a common phone.
+    protected override void Start()
+    {
+        base.Start(); if (!Application.isPlaying || !image) return; var size = ((RectTransform)transform).rect.size; if (size.x <= 0 || size.y <= 0) return;
+        float w = Mathf.Clamp((84 - size.x) / 2, 0, 10), h = Mathf.Clamp((84 - size.y) / 2, 0, 10); image.raycastPadding = Vector4.Min(image.raycastPadding, -new Vector4(w, h, w, h));
+    }
+
     public void Say(string text, Sprite sign = null) { if (label && label.text != text) label.text = text; if (sign && icon) icon.sprite = sign; }
 
     protected override void DoStateTransition(SelectionState state, bool instant)

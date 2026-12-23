@@ -8,8 +8,8 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// Test APK only (Builder.BuildApk defines CHEESE_TESTS). Tapped open, the app is the plain game. Started with an extra it measures:
-///   adb shell am start -n com.cheeserider.game/com.unity3d.player.UnityPlayerGameActivity -e cheese "bench levels=5 fps=60 quality=Low,Medium,High"
-/// lets the bot ride and reports on screen, in logcat ("BENCHMARK") and in benchmark.txt in the app's data folder.
+///   adb shell am start -n com.cheeserider.game/.SafeStart -e cheese "bench levels=5 fps=60 quality=Low,Medium,High"
+/// (with minutes=20 it rides on for that long and tells battery and heat) lets the bot ride and reports on screen, in logcat ("BENCHMARK") and in benchmark.txt in the app's data folder.
 ///   -e cheese "log level=4 scheme=Buttons" is the plain game at that level, telling logcat ("PLAY") what the fingers do and what the wheel does. With bot=1 the bot rides, and progress is saved as for a player.
 public class Benchmark : MonoBehaviour
 {
@@ -23,11 +23,14 @@ public class Benchmark : MonoBehaviour
         using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"); using var activity = player.GetStatic<AndroidJavaObject>("currentActivity"); using var intent = activity.Call<AndroidJavaObject>("getIntent");
         words = (intent.Call<string>("getStringExtra", "cheese") ?? "").Split(' ');
 #endif
+        if (words[0] == "crash" && System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-force-gles30") < 0) { Debug.Log("PLAY crashing on purpose"); UnityEngine.Diagnostics.Utils.ForceCrash(UnityEngine.Diagnostics.ForcedCrashCategory.AccessViolation); }      // plays a bad Vulkan driver, for SafeStart.java
+        SceneManager.sceneLoaded += Tell;
         if (words[0] is not ("bench" or "log")) return;
         LevelFlow.automated = words[0] == "bench";
         if (words[0] == "log") { if (Word("level", "") != "") LevelFlow.start = $"Level_{int.Parse(Word("level", "1")):00}"; if (System.Enum.TryParse(Word("scheme", "Buttons"), out Scheme s)) Controls.scheme = s; }
         DontDestroyOnLoad(new GameObject("Benchmark").AddComponent<Benchmark>().gameObject);
     }
+    static void Tell(Scene s, LoadSceneMode m) { SceneManager.sceneLoaded -= Tell; Debug.Log($"PLAY gfx {SystemInfo.graphicsDeviceType} quality {QualitySettings.names[QualitySettings.GetQualityLevel()]} fps {Application.targetFrameRate} step {Pace.Step} chosen {Pace.Chosen}"); }
     static string[] words = { "" };
     static string Word(string name, string other) => words.FirstOrDefault(w => w.StartsWith(name + "="))?[(name.Length + 1)..] ?? other;
 
@@ -60,29 +63,51 @@ public class Benchmark : MonoBehaviour
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
         int fps = Application.targetFrameRate = int.Parse(Word("fps", "60"));    // after Quality has set the player's own choice
         Say($"{SystemInfo.deviceModel}, {SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsDeviceType}, {Screen.width}x{Screen.height}, target {Application.targetFrameRate} fps");
-        foreach (string number in Word("levels", "5").Split(','))                 // 5: the course every earlier measurement was made on
-        foreach (string level in Word("quality", "Low,Medium,High").Split(','))
-        {
-            Quality.Set(level); Application.targetFrameRate = fps; SceneManager.LoadScene($"Level_{int.Parse(number):00}");
-            yield return null; yield return null;
-            var rider = FindAnyObjectByType<CheeseRider>();
-            var bot = rider.gameObject.AddComponent<AutoPlay>(); bot.benchmark = true; rider.GetComponent<TouchInput>().Fed = true;      // the touch controls are drawn as for a player
-            yield return new WaitForSecondsRealtime(2);                          // shaders and shadows settle first
-            using var draws = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count");
-            using var tris = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count");
-            var frame = new List<double>(); var gpu = new List<double>(); var d = new List<double>(); var t = new List<double>(); var ft = new FrameTiming[1];
-            for (float end = Time.realtimeSinceStartup + 100; !rider.finished && Time.realtimeSinceStartup < end;)
-            {
-                yield return null;
-                FrameTimingManager.CaptureFrameTimings();
-                frame.Add(Time.unscaledDeltaTime * 1000); d.Add(draws.LastValue); t.Add(tris.LastValue);
-                if (FrameTimingManager.GetLatestTimings(1, ft) > 0 && ft[0].gpuFrameTime > 0) gpu.Add(ft[0].gpuFrameTime);
-            }
-            Destroy(bot);
-            Say($"level {number} {level}: {(rider.finished ? "finished" : "TIMEOUT")}, falls {rider.falls}, {1000 / frame.Average():0.0} fps average, frame ms median {P(frame, .5f):0.0} p95 {P(frame, .95f):0.0} p99 {P(frame, .99f):0.0}, "
-                + $"GPU ms {(gpu.Count > 0 ? P(gpu, .5f).ToString("0.0") : "not reported")}, draws {P(d, .5f):0}, triangles {P(t, .5f):0}");
-        }
+        Say($"started in {Time.realtimeSinceStartup:0.0} s, memory {SystemInfo.systemMemorySize} MB, step {Pace.Step} for this device");
+        string[] numbers = Word("levels", "5").Split(','), looks = Word("quality", "Low,Medium,High").Split(','); float until = float.Parse(Word("minutes", "0"), System.Globalization.CultureInfo.InvariantCulture) * 60 + Time.realtimeSinceStartup;
+        do
+            foreach (string number in numbers) foreach (string level in looks) yield return Ride(number, level, fps);
+        while (Time.realtimeSinceStartup < until);                               // "minutes=20": round and round, for heat, battery and leaks
         done = true; Say("done");
+    }
+
+    IEnumerator Ride(string number, string level, int fps)
+    {
+        Quality.Set(level); Application.targetFrameRate = fps; float began = Time.realtimeSinceStartup; SceneManager.LoadScene($"Level_{int.Parse(number):00}");
+        yield return null; yield return null; float load = Time.realtimeSinceStartup - began;
+        var rider = FindAnyObjectByType<CheeseRider>();
+        var bot = rider.gameObject.AddComponent<AutoPlay>(); bot.benchmark = true; rider.GetComponent<TouchInput>().Fed = true;      // the touch controls are drawn as for a player
+        yield return new WaitForSecondsRealtime(2);                              // shaders and shadows settle first
+        using var draws = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count");
+        using var tris = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count");
+        using var heap = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Used Memory");
+        using var used = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "Total Used Memory");
+        List<double> New() => new(8000); List<double> frame = New(), gpu = New(), main = New(), rend = New(), d = New(), t = New(); var ft = new FrameTiming[1];
+        int gc = System.GC.CollectionCount(0); long grown = 0, before = 0; float from = Time.realtimeSinceStartup;
+        for (float end = from + 100; !rider.finished && Time.realtimeSinceStartup < end;)
+        {
+            yield return null;
+            FrameTimingManager.CaptureFrameTimings();
+            frame.Add(Time.unscaledDeltaTime * 1000); d.Add(draws.LastValue); t.Add(tris.LastValue);
+            if (before > 0 && heap.LastValue > before) grown += heap.LastValue - before; before = heap.LastValue;
+            if (FrameTimingManager.GetLatestTimings(1, ft) == 0) continue;
+            main.Add(ft[0].cpuMainThreadFrameTime); rend.Add(ft[0].cpuRenderThreadFrameTime); if (ft[0].gpuFrameTime > 0) gpu.Add(ft[0].gpuFrameTime);
+        }
+        Destroy(bot); string M(List<double> l, string f = "0.0") => l.Count > 0 ? P(l, .5f).ToString(f) : "not reported"; double late = frame.Count(x => x > 1500.0 / fps) * 100.0 / frame.Count;
+        Say($"level {number} {level}: {(rider.finished ? "finished" : "TIMEOUT")}, falls {rider.falls}, {1000 / frame.Average():0.0} fps average, frame ms median {P(frame, .5f):0.0} p95 {P(frame, .95f):0.0} p99 {P(frame, .99f):0.0} worst {P(frame, 1):0}, late {late:0.0} %, "
+            + $"CPU main ms {M(main)} render {M(rend)}, GPU ms {M(gpu)}, draws {M(d, "0")}, triangles {M(t, "0")}, load {load * 1000:0} ms, memory {used.LastValue / 1048576} MB, GC {System.GC.CollectionCount(0) - gc} times, heap {heap.LastValue / 1048576f:0.0} MB growing {grown / 1024f / (Time.realtimeSinceStartup - from):0} KB/s, {Phone()}");
+    }
+
+    /// Battery and heat, as Android tells them.
+    static string Phone()
+    {
+        string s = $"minute {Time.realtimeSinceStartup / 60:0.0} battery {SystemInfo.batteryLevel * 100:0} %";
+#if UNITY_ANDROID && !UNITY_EDITOR
+        using var version = new AndroidJavaClass("android.os.Build$VERSION"); using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"); using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+        using var filter = new AndroidJavaObject("android.content.IntentFilter", "android.intent.action.BATTERY_CHANGED"); using var state = activity.Call<AndroidJavaObject>("registerReceiver", null, filter); if (state != null) s += $" {state.Call<int>("getIntExtra", "temperature", 0) / 10f:0.0} C";
+        if (version.GetStatic<int>("SDK_INT") >= 29) { using var power = activity.Call<AndroidJavaObject>("getSystemService", "power"); s += $" thermal status {power.Call<int>("getCurrentThermalStatus")}"; }
+#endif
+        return s;
     }
 
     static double P(List<double> l, float p) => l.OrderBy(x => x).ElementAt((int)((l.Count - 1) * p));

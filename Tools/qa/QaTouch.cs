@@ -146,7 +146,7 @@ public partial class QaProbe
         if (Environment.GetEnvironmentVariable("QA_LEFT") == "1") { Controls.left = true; yield return null; }
         var bot = r.gameObject.AddComponent<AutoPlay>(); bot.enabled = false; bot.Setup();
         if (Environment.GetEnvironmentVariable("QA_FROM") is { } from) { var d = Find(bot, from); Put(r, d.transform.position - d.transform.forward * (d.length / 2 - 1.5f) + Vector3.up * .53f, d.transform.eulerAngles.y); r.speed = r.settings.cruiseSpeed; bot.at = bot.Where(d); r.cam.GetComponent<RideCamera>().Cut(); }
-        var hand = new Hand(t, 5, .04f); var p = new Player(r, bot, (int)Num("QA_SEED", 1), .16f, .02f, .05f) { hand = hand }; var th = r.gameObject.AddComponent<Thumbs>(); th.player = p; th.rider = r; th.glass = hand.glass;
+        var hand = new Hand(t, 5, .04f); var p = new Player(r, bot, (int)Num("QA_SEED", 1), Num("QA_REACT", .16f), Num("QA_REACT", .16f) > .25f ? .07f : .02f, Num("QA_REACT", .16f) > .25f ? .14f : .05f) { hand = hand }; var th = r.gameObject.AddComponent<Thumbs>(); th.player = p; th.rider = r; th.glass = hand.glass;
         if (Environment.GetEnvironmentVariable("QA_MUSIC") != null) MusicAt(Num("QA_MUSIC", 0));
         using var tape = new Tape(); int last = (int)(Num("QA_SECS", 6) * 60), still = (int)Num("QA_STILL", -1), skip = (int)(Num("QA_SKIP", 0) * 60);
         for (int f = -skip; f < last; f++)

@@ -221,7 +221,7 @@ public static class Builder
         if (name == "Casual")
         {
             s.steerTorque = 6.2f; s.steerRise = 30; s.turnPerLean = 3.8f; s.leanDamping = 3.6f; s.slowTopple = 0; s.righting = 11; s.criticalTip = 1; s.counterSteer = 1.8f; s.graceAtStart = .7f; s.graceAtFinish = .45f;
-            s.coyoteTime = s.jumpBuffer = .18f; s.landingKick = .3f; s.respawnShield = 1.5f;
+            s.coyoteTime = s.jumpBuffer = .18f; s.landingKick = .3f; s.respawnShield = 1.5f; s.helpAfter = 3;
         }
         if (name == "Challenge")
         {

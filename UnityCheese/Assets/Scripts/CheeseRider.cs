@@ -35,7 +35,10 @@ public class CheeseRider : MonoBehaviour
     Platform reached;                          // last checkpoint
     Moving[] moving = Array.Empty<Moving>();
     float shove, sinceBump = 9;
+    int stuck;                                 // falls since the last new checkpoint
 
+    /// 0 to 1: how much the wheel is helped because the player keeps falling at the same place.
+    public float Help => settings.helpAfter > 0 ? Mathf.Clamp01((stuck - settings.helpAfter + 1) / 3f) : 0;
     public bool Toppled => toppleTime >= 0;
     public float WheelAngle => wheelAngle;
 
@@ -111,12 +114,12 @@ public class CheeseRider : MonoBehaviour
                 spawnRot = Quaternion.Euler(0, floor.transform.eulerAngles.y, 0);
                 spawnPos = floor.transform.position - spawnRot * Vector3.forward * (floor.length / 2 - 2) + Vector3.up * (Tuning.WheelRadius + .1f);
             }
-            if (floor && floor.checkpoint && floor != reached) { if (floor.index > 0 && (!reached || floor.index > reached.index)) Happened?.Invoke(RideEvent.Checkpoint, 0); reached = floor; }
+            if (floor && floor.checkpoint && floor != reached) { if (floor.index > 0 && (!reached || floor.index > reached.index)) { stuck = 0; Happened?.Invoke(RideEvent.Checkpoint, 0); } reached = floor; }
             if (floor && floor.finish) { finished = true; Happened?.Invoke(RideEvent.Finish, runTime); if (s.stepRate == 0) balance = default; return; }
         }
 
         float grace = shield > 0 ? 99 : Mathf.Lerp(s.graceAtStart, s.graceAtFinish, lastFloor && lastDeck > 0 ? lastFloor.index / (float)lastDeck : 0);
-        if (!balance.Step(s, input.steer, speed, !grounded, grace, dt)) { toppleTime = 0; tipping = false; Happened?.Invoke(RideEvent.Topple, 0); return; }
+        if (!balance.Step(s, input.steer, speed, !grounded, grace, dt, Help)) { toppleTime = 0; tipping = false; Happened?.Invoke(RideEvent.Topple, 0); return; }
         if (!tipping && balance.State == BalanceState.Critical) { tipping = true; Happened?.Invoke(RideEvent.Critical, 0); }
         else if (tipping && Mathf.Abs(balance.Lean) < s.stableLean * .7f) { tipping = false; Happened?.Invoke(RideEvent.Recover, 0); }
         foreach (var m in moving) if (sinceBump > .7f && m is SailGate g && g.Hit(transform.position, clock) is var way && way != 0) Bump(way);
@@ -124,6 +127,7 @@ public class CheeseRider : MonoBehaviour
         else
         {
             float turn = balance.Lean * s.turnPerLean * Mathf.Pow(s.cruiseSpeed / Mathf.Max(speed, s.brakeSpeed), s.turnFalloff) * (grounded ? 1 : s.airTurn);
+            turn = Soften(turn);
             turnRate = s.turnLag > 0 ? Mathf.Lerp(turn, turnRate, Mathf.Exp(-dt / s.turnLag)) : turn;
             transform.Rotate(0, turnRate * dt * Mathf.Rad2Deg, 0);
         }
@@ -137,6 +141,15 @@ public class CheeseRider : MonoBehaviour
             Happened?.Invoke(RideEvent.Jump, speed);
         }
         Move(dt);
+    }
+
+    /// Help for whoever is stuck: a turn that leads off the edge gets weaker, when there is ground on the other side ahead. It only ever takes away, so it cannot overshoot or steer by itself.
+    float Soften(float turn)
+    {
+        if (!grounded || Help <= 0) return turn;
+        Vector3 to = transform.position + transform.forward * (speed * .4f) + Vector3.up * .5f, side = transform.right * .7f;
+        bool Ground(Vector3 p) => Physics.Raycast(p, Vector3.down, 2.5f, ~0, QueryTriggerInteraction.Ignore);
+        bool left = Ground(to - side), right = Ground(to + side); return left != right && turn > 0 != right ? turn * (1 - Help * settings.helpSteer) : turn;
     }
 
     /// Knocked sideways by something on the course: slower, off line and leaning, but it can be saved.
@@ -185,7 +198,7 @@ public class CheeseRider : MonoBehaviour
 
     void Respawn()
     {
-        falls++;
+        falls++; stuck++;
         offCourse = scrambled = lost = tipping = false; shove = 0;
         balance = default;
         toppleTime = -1;

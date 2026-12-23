@@ -16,9 +16,9 @@ public class Quality : MonoBehaviour
     {
         string[] args = Environment.GetCommandLineArgs();
         int at = Array.IndexOf(args, "-quality");
-        usual = QualitySettings.names[QualitySettings.GetQualityLevel()];
-        if (at >= 0 && at + 1 < args.Length) Set(args[at + 1]); else if (Controls.quality != "") Set(Controls.quality);
-        if (Application.isMobilePlatform) Application.targetFrameRate = Controls.fps;
+        usual = QualitySettings.names[QualitySettings.GetQualityLevel()]; Pace.Boot();
+        if (at >= 0 && at + 1 < args.Length) Set(args[at + 1]); else if (Pace.Look != "") Set(Pace.Look);
+        if (Application.isMobilePlatform) Application.targetFrameRate = Pace.Fps;
     }
 
     static string usual;
