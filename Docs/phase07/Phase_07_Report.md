@@ -18,7 +18,7 @@ Music in the video and game: "Carpe Diem", "Glitter Blast" and "Umbrella Pants" 
 
 1. **Keep touch buttons as the standard.** Recommended. Simulated beginners fell least with them on nine of the ten levels. Real players may differ, so confirm this in the playtest.
 2. **Level 9 is still the hardest for beginners.** About 15 falls on Casual with buttons, down from 29. Easing it further would remove its identity as the balance exam. I suggest deciding after the playtest.
-3. **Challenge is not ready for phones.** With buttons, simulated players mostly fail from level 3 on. Balanced works up to level 8. I suggest offering only Casual on phones for now.
+3. **Challenge is not ready for phones.** With buttons, simulated players fail most rides from level 3 on, except on level 6. Balanced is too hard for beginners on levels 4, 5, 9 and 10. I suggest offering only Casual on phones for now.
 
 ## Controls
 
@@ -47,7 +47,7 @@ Touch feeds the same input structure as the keyboard, which still works. The phy
 |---|---|---|
 | 4 | Four decks after sharp turns 9 → 11 m | 11.3 → 5.9 |
 | 9 | Thinnest beam 1.6 → 2 m, 2 m beams → 2.4 m, two others 2.4 → 3 m, gentler zigzag (25° → 18°), larger rest islands, one more checkpoint | 29.4 → 14.5 |
-| 10 | Thinnest beam 1.6 → 2 m, four corners 9 → 11 m, longer island after the glide | 14.5 → 12.8 |
+| 10 | Thinnest beam 1.6 → 2 m, four corners 9 → 11 m, one longer platform, one wider lead-in | 14.5 → 12.8 |
 
 The test bot still finishes all three without falling, on Casual and Balanced.
 
@@ -72,7 +72,7 @@ One average rider on tilt also did not finish level 9.
 
 **How far to trust this:** these are programs with a fixed delay and fixed errors, not people. The joystick and tilt riders first failed everywhere because of how I had modelled their hands. I then chose the steering habits that worked best on levels 3 and 5. The table is good for comparing levels, weaker for comparing schemes, and does not predict real players.
 
-**Balanced with buttons:** everyone finishes levels 1 to 3 and 6 to 8. On level 4 no beginner finishes. On level 9 only 3 of 12 practised riders do.
+**Balanced with buttons:** everyone finishes levels 1 to 3 and 6 to 8. On level 5, 8 of 12 beginners finish. On level 4 none do. On level 9 only 3 of 12 practised riders finish, and on level 10 all of them do, with about 10 falls.
 
 ## Android checks (emulator, Android 16)
 
