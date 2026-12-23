@@ -1,6 +1,6 @@
 # Phase 05: Dynamic Third-Person Camera
 
-Starts from tag `phase04-approved` · 23 December 2026 · waiting for director approval, Phase 06 not started
+Starts from tag `phase04-approved` · 23 December 2026 · approved by the director, Phase 06 not started
 
 ## Result
 
