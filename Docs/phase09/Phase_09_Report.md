@@ -1,6 +1,6 @@
 # Phase 09: Interface, Menus and Branding
 
-Starts from tag `phase08-approved` · 23 December 2026 · **waiting for director approval**, Phase 10 not started
+Starts from tag `phase08-approved` · 23 December 2026 · approved by the director, Phase 10 not started
 
 ## Result
 
