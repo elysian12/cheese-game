@@ -1,6 +1,6 @@
 # Phase 08: Game Juice, Character Animation and Effects
 
-Starts from tag `phase07-approved` · 23 December 2026 · waiting for director approval, Phase 09 not started
+Starts from tag `phase07-approved` · 23 December 2026 · approved by the director, Phase 09 not started
 
 ## Result
 
