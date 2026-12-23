@@ -47,6 +47,7 @@ public class TouchInput : MonoBehaviour
     [NonSerialized] public bool noTilt;                    // asked for tilt, but there is no working sensor
     [NonSerialized] public bool Fed;                       // tests move the fingers themselves, and want to see them
     public Scheme Active => Controls.scheme == Scheme.Tilt && noTilt ? Scheme.Buttons : Controls.scheme;
+    public bool Left { get; private set; } public bool Right { get; private set; } public bool Jumping { get; private set; }      // which buttons are down, for the picture
     public float Roll => roll;                             // degrees, + is right
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -64,16 +65,16 @@ public class TouchInput : MonoBehaviour
         It = this; rider = GetComponent<CheeseRider>();
         if (!Shown) { enabled = false; return; }
         noTilt = Application.isMobilePlatform && !SystemInfo.supportsAccelerometer;
-        rider.Happened += Ridden; Place(); gameObject.AddComponent<Haptics>(); gameObject.AddComponent<Coach>();
+        rider.Happened += Ridden; Place(); gameObject.AddComponent<Haptics>();
     }
     void OnDestroy() { if (It == this) It = null; }
 
     void Ridden(RideEvent e, float x) { if (e is RideEvent.Jump or RideEvent.Topple or RideEvent.Respawn or RideEvent.Finish) jumpLeft = 0; }
 
-    public void Place() => at = TouchLayout.For(Screen.safeArea, Application.isMobilePlatform ? Screen.dpi : 0, Active, Controls.left);
+    public void Place() => at = TouchLayout.For(SafeArea.Now, Application.isMobilePlatform ? Screen.dpi : 0, Active, Controls.left);
 
     /// Lets go of everything. Fingers still on the glass count again only after they have been lifted.
-    public void Release() { count = 0; jumpLeft = goLeft = 0; stickHeld = false; mine = default; }
+    public void Release() { count = 0; jumpLeft = goLeft = 0; stickHeld = Left = Right = Jumping = false; mine = default; }
 
     void OnApplicationPause(bool paused) => Release();
     void OnApplicationFocus(bool focus) { if (!focus) Release(); }
@@ -111,17 +112,17 @@ public class TouchInput : MonoBehaviour
         }
         for (int i = 0; i < n; i++) if (f[i].phase == TouchPhase.Began && count < held.Length) Begin(f[i]);
 
-        float steer = 0; bool go = false, brake = false; stickHeld = false;
+        float steer = 0; bool go = false, brake = false; stickHeld = Left = Right = false; Jumping = jumpLeft > 0;
         for (int h = 0; h < count; h++)
         {
             ref var x = ref held[h];
-            if (x.job == Job.Steer) steer += (x.at.x > (at.steerL.x + at.steerR.x) / 2 ? 1 : -1) * Mathf.Min(1, Controls.sense[0]);
+            if (x.job == Job.Steer) { bool right = x.at.x > (at.steerL.x + at.steerR.x) / 2; Right |= right; Left |= !right; steer += (right ? 1 : -1) * Mathf.Min(1, Controls.sense[0]); }
             if (x.job == Job.Stick)
             {
                 Vector2 v = (x.at - x.from) / at.reach; stickHeld = true; ring = x.from; knob = x.at;
                 steer += Controls.Shape(v.x, Controls.sense[1]); go |= v.y > .6f; brake |= v.y < -.6f;
             }
-            if (x.job == Job.Pedal) { go |= x.speed == Pedal.Go; brake |= x.speed == Pedal.Brake; if (x.speed == Pedal.Go) goLeft = Linger; }
+            if (x.job == Job.Pedal) { Jumping |= x.on == Pedal.Jump; go |= x.speed == Pedal.Go; brake |= x.speed == Pedal.Brake; if (x.speed == Pedal.Go) goLeft = Linger; }
         }
         if (Active == Scheme.Tilt && Tilted(gravity, out float r))
         {
@@ -165,61 +166,4 @@ public class TouchInput : MonoBehaviour
         var on = Under(p, 6); if (on == x.on || on == Pedal.None) return;
         x.on = on; if (on == Pedal.Jump) jumpLeft = Again; else x.speed = on;                 // the thumb rolls from GO onto JUMP and keeps the sprint
     }
-
-    /// A finger came down inside this part of the screen (pixels from the top left, as OnGUI draws).
-    public static bool Tapped(Rect r)
-    {
-        for (int i = 0; i < Input.touchCount; i++) { var t = Input.GetTouch(i); if (t.phase == TouchPhase.Began && r.Contains(new Vector2(t.position.x, Screen.height - t.position.y))) return true; }
-        return Input.touchCount == 0 && Input.GetMouseButtonDown(0) && r.Contains(new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y));
-    }
-
-    // ---------- drawing. ponytail: OnGUI like the rest of the prototype's screen; goes when the real interface comes ----------
-    static Texture2D disc, circle, chevron, arrow, twice, bars; GUIStyle word;
-
-    static Texture2D Paint(Func<Vector2, float> distance)
-    {
-        const int N = 128; var t = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave }; var c = new Color32[N * N];
-        for (int i = 0; i < c.Length; i++) c[i] = new Color32(255, 255, 255, (byte)(255 * Mathf.Clamp01(.5f - distance(new Vector2((i % N + .5f) / N * 2 - 1, (i / N + .5f) / N * 2 - 1)) * N / 2)));
-        t.SetPixels32(c); t.Apply(false, true); return t;
-    }
-    static float Line(Vector2 p, float ax, float ay, float bx, float by) { Vector2 a = new(ax, ay), d = new Vector2(bx, by) - a; return (p - a - d * Mathf.Clamp01(Vector2.Dot(p - a, d) / d.sqrMagnitude)).magnitude - .11f; }
-
-    void OnGUI()
-    {
-        if (Event.current.type != EventType.Repaint || LevelFlow.automated && !Fed || LevelFlow.Paused) return;
-        if (!disc)
-        {
-            disc = Paint(p => p.magnitude - .97f); circle = Paint(p => Mathf.Abs(p.magnitude - .92f) - .05f); chevron = Paint(p => Mathf.Min(Line(p, -.2f, .5f, .3f, 0), Line(p, -.2f, -.5f, .3f, 0)));
-            arrow = Paint(p => Mathf.Min(Line(p, 0, -.55f, 0, .5f), Mathf.Min(Line(p, -.42f, .1f, 0, .55f), Line(p, .42f, .1f, 0, .55f))));
-            twice = Paint(p => Mathf.Min(Mathf.Min(Line(p, -.45f, -.4f, 0, 0), Line(p, .45f, -.4f, 0, 0)), Mathf.Min(Line(p, -.45f, .05f, 0, .45f), Line(p, .45f, .05f, 0, .45f)))); bars = Paint(p => Mathf.Min(Line(p, -.25f, -.4f, -.25f, .4f), Line(p, .25f, -.4f, .25f, .4f)));
-        }
-        Dot(at.pause, 34 * at.u, false, bars, false, null);
-        if (rider.finished) return;
-        if (Active == Scheme.Buttons) { bool l = false, r = false; for (int h = 0; h < count; h++) if (held[h].job == Job.Steer) { if (held[h].at.x > (at.steerL.x + at.steerR.x) / 2) r = true; else l = true; } Dot(at.steerL, at.small, l, chevron, true, null); Dot(at.steerR, at.small, r, chevron, false, null); }
-        if (Active == Scheme.Stick)
-        {
-            Vector2 c = stickHeld ? ring : at.stick, k = stickHeld ? knob : c; Blit(circle, c, at.reach * 1.25f, 1, stickHeld ? 1 : .6f); Blit(disc, c, at.reach * 1.2f, 0, .35f);
-            Blit(twice, c + Vector2.up * at.reach * .86f, 20 * at.u, 1, mine.sprint ? 1 : .45f); Blit(bars, c + Vector2.down * at.reach * .86f, 20 * at.u, 1, mine.brake ? 1 : .45f); Blit(disc, k, 46 * at.u, stickHeld ? 2 : 1, .85f);
-        }
-        if (Active == Scheme.Tilt)
-        {
-            Vector2 c = new(at.area.center.x, at.area.yMin + 92 * at.u); float w = 90 * at.u;                 // a small level: where the phone is, next to straight ahead
-            Bar(c, w * 2, 5 * at.u, 0); Bar(c, 4 * at.u, 20 * at.u, 1); Blit(disc, c + Vector2.right * Mathf.Clamp(roll / 20, -1, 1) * w, 11 * at.u, 2, 1);
-        }
-        bool j = jumpLeft > 0; for (int h = 0; h < count; h++) j |= held[h].job == Job.Pedal && held[h].on == Pedal.Jump;
-        Dot(at.jump, at.big, j, arrow, false, "JUMP");
-        if (Active != Scheme.Stick) { Dot(at.go, at.small, mine.sprint, twice, false, "GO"); Dot(at.brake, at.small, mine.brake, bars, false, "BRAKE"); }
-    }
-
-    void Dot(Vector2 c, float r, bool down, Texture2D sign, bool flip, string name)
-    {
-        if (down) r *= 1.1f;
-        Blit(disc, c, r, down ? 2 : 0, down ? 1 : .75f); Blit(circle, c, r, 1, .8f); Blit(sign, name == null ? c : c + Vector2.up * r * .14f, r * .5f, down ? 0 : 1, 1, flip);
-        if (name == null) return;
-        word ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, normal = { textColor = Color.white } };
-        word.fontSize = Mathf.Max(8, (int)(17 * at.u)); GUI.color = Tone(down ? 0 : 1, 1); GUI.Label(new Rect(c.x - r, Screen.height - c.y + r * .42f, r * 2, r * .4f), name, word); GUI.color = Color.white;
-    }
-    static Color Tone(int tone, float a) { Color c = tone == 0 ? new Color(.12f, .14f, .2f) : tone == 1 ? Color.white : new Color(1, .8f, .25f); c.a = a * Controls.opacity; return c; }
-    static void Blit(Texture2D t, Vector2 c, float r, int tone, float a, bool flip = false) { GUI.color = Tone(tone, a); GUI.DrawTextureWithTexCoords(new Rect(c.x - r, Screen.height - c.y - r, r * 2, r * 2), t, flip ? new Rect(1, 0, -1, 1) : new Rect(0, 0, 1, 1)); GUI.color = Color.white; }
-    static void Bar(Vector2 c, float w, float h, int tone) { GUI.color = Tone(tone, .9f); GUI.DrawTexture(new Rect(c.x - w / 2, Screen.height - c.y - h / 2, w, h), Texture2D.whiteTexture); GUI.color = Color.white; }
 }

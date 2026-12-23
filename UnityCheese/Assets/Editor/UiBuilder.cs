@@ -1,0 +1,283 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using TMPro;
+using UnityEditor;
+using UnityEditor.U2D;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.TextCore.LowLevel;
+using UnityEngine.U2D;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+/// Builds the whole interface from the pictures in Assets/UI/Sprites: font assets, atlas, the small prefabs everything is made of (Assets/UI/Prefabs) and the one that holds every page (Resources/UI).
+/// One unit is 1/720 of the screen's height. The narrowest screen is 960 units wide (4:3), the widest 1600 (20:9).
+public static class UiBuilder
+{
+    const string Dir = "Assets/UI/", Pics = Dir + "Sprites/", Parts = Dir + "Prefabs/";
+    static readonly Color Ink = Hex("#4E2A12"), Brown = Hex("#7A4E2B"), Cream = Hex("#FFF3D6"), Sky = Hex("#8FD3F5");
+    static Color Hex(string s) { ColorUtility.TryParseHtmlString(s, out var c); return c; }
+    static TMP_FontAsset big, text; static Material outlined;
+    static UiButton button, round; static UiRow slide, flip, choose, press; static MapNode node; static LevelCatalog catalog; static Brand brand;
+    static Sprite S(string n) => AssetDatabase.LoadAssetAtPath<Sprite>($"{Pics}{n}.png") ?? throw new Exception("no sprite " + n);
+
+    [Serializable] class Cut { public string name; public float[] border; } [Serializable] class Cuts { public Cut[] items; }
+
+    [MenuItem("Cheese/Rebuild interface")]
+    public static void Build()
+    {
+        Directory.CreateDirectory(Parts); AssetDatabase.Refresh(); Sprites(); Fonts();
+        catalog = AssetDatabase.LoadAssetAtPath<LevelCatalog>("Assets/Levels/Catalog.asset"); const string b = Dir + "Brand.asset";
+        if (!AssetDatabase.LoadAssetAtPath<Brand>(b)) AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<Brand>(), b); brand = AssetDatabase.LoadAssetAtPath<Brand>(b); PlayerSettings.productName = brand.title;
+        PlayerSettings.Android.renderOutsideSafeArea = true;
+        Pieces(); Root(); AssetDatabase.SaveAssets(); Debug.Log("CHEESE interface built");
+    }
+
+    // ---------- pictures and letters ----------
+    static void Sprites()
+    {
+        var cuts = JsonUtility.FromJson<Cuts>(File.ReadAllText(Pics + "sprites.json")).items.ToDictionary(c => c.name, c => new Vector4(c.border[0], c.border[1], c.border[2], c.border[3]));
+        foreach (string f in Directory.GetFiles(Pics, "*.png"))
+        {
+            var a = (TextureImporter)AssetImporter.GetAtPath(f); string n = Path.GetFileNameWithoutExtension(f); var edge = cuts.TryGetValue(n, out var v) ? v : Vector4.zero;
+            if (a.textureType == TextureImporterType.Sprite && a.spriteBorder == edge && a.spritePixelsPerUnit == 200) continue;
+            a.textureType = TextureImporterType.Sprite; a.spriteImportMode = SpriteImportMode.Single; a.spritePixelsPerUnit = 200; a.spriteBorder = edge; a.mipmapEnabled = false; a.alphaIsTransparency = true; a.wrapMode = TextureWrapMode.Clamp; a.textureCompression = TextureImporterCompression.Uncompressed;     // the atlas is what gets compressed
+            var s = new TextureImporterSettings(); a.ReadTextureSettings(s); s.spriteMeshType = SpriteMeshType.FullRect; s.spriteGenerateFallbackPhysicsShape = false; a.SetTextureSettings(s); a.SaveAndReimport();
+        }
+        EditorSettings.spritePackerMode = SpritePackerMode.SpriteAtlasV2; const string path = Dir + "UI.spriteatlasv2"; if (File.Exists(path)) return;
+        var atlas = new SpriteAtlasAsset(); atlas.Add(new[] { AssetDatabase.LoadAssetAtPath<Object>(Pics.TrimEnd('/')) }); SpriteAtlasAsset.Save(atlas, path); AssetDatabase.ImportAsset(path);
+        var i = (SpriteAtlasImporter)AssetImporter.GetAtPath(path); i.packingSettings = new SpriteAtlasPackingSettings { enableRotation = false, enableTightPacking = false, padding = 4 }; i.textureSettings = new SpriteAtlasTextureSettings { filterMode = FilterMode.Bilinear, generateMipMaps = false, sRGB = true };
+        i.SetPlatformSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 2048, format = TextureImporterFormat.ASTC_5x5, compressionQuality = 50 }); i.SetPlatformSettings(new TextureImporterPlatformSettings { name = "DefaultTexturePlatform", maxTextureSize = 2048, textureCompression = TextureImporterCompression.CompressedHQ }); i.SaveAndReimport();
+    }
+
+    static void Fonts()
+    {
+        big = Font("Baloo2-ExtraBold"); text = Font("Baloo2-SemiBold"); string path = Dir + "Fonts/Outlined.mat"; outlined = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (!outlined)
+        {
+            outlined = new Material(big.material) { name = "Outlined" }; outlined.EnableKeyword("OUTLINE_ON"); outlined.EnableKeyword("UNDERLAY_ON"); outlined.SetColor("_OutlineColor", Ink); outlined.SetFloat("_OutlineWidth", .3f); outlined.SetFloat("_FaceDilate", .3f);
+            outlined.SetColor("_UnderlayColor", Ink); outlined.SetFloat("_UnderlayOffsetY", -.7f); outlined.SetFloat("_UnderlayDilate", .5f); outlined.SetFloat("_UnderlaySoftness", 0); AssetDatabase.CreateAsset(outlined, path);
+        }
+        var s = new SerializedObject(AssetDatabase.LoadAssetAtPath<TMP_Settings>("Assets/TextMesh Pro/Resources/TMP Settings.asset")); s.FindProperty("m_defaultFontAsset").objectReferenceValue = text; s.FindProperty("m_defaultSpriteAsset").objectReferenceValue = null; s.FindProperty("m_enableEmojiSupport").boolValue = false; s.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    static TMP_FontAsset Font(string name)
+    {
+        string path = $"{Dir}Fonts/{name} SDF.asset"; var f = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path); if (f) return f;
+        f = TMP_FontAsset.CreateFontAsset(AssetDatabase.LoadAssetAtPath<Font>($"{Dir}Fonts/{name}.ttf"), 72, 9, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, false);
+        string all = new(Enumerable.Range(32, 95).Concat(Enumerable.Range(161, 95)).Select(c => (char)c).Concat("–—‘’“”•…™−").ToArray()); f.TryAddCharacters(all, out string missing); if (!string.IsNullOrEmpty(missing)) Debug.Log($"CHEESE {name} has no {missing}");
+        f.atlasPopulationMode = AtlasPopulationMode.Static; AssetDatabase.CreateAsset(f, path); f.atlasTexture.name = name + " Atlas"; f.material.name = name + " Material"; f.material.shader = Shader.Find("TextMeshPro/Mobile/Distance Field");
+        AssetDatabase.AddObjectToAsset(f.atlasTexture, f); AssetDatabase.AddObjectToAsset(f.material, f); EditorUtility.SetDirty(f); AssetDatabase.SaveAssets(); AssetDatabase.ImportAsset(path); return AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path);
+    }
+
+    // ---------- shorthand. at: where on the parent (0,0 bottom left to 1,1 top right), also the point of the thing itself that goes there ----------
+    static readonly Vector2 Mid = new(.5f, .5f), Up = new(.5f, 1), Low = new(.5f, 0), West = new(0, .5f), East = new(1, .5f), NW = new(0, 1), NE = new(1, 1), SW = new(0, 0);
+    static RectTransform Box(Transform parent, string name, Vector2 at, float x, float y, float w, float h, Vector2? own = null)
+    {
+        var t = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>(); t.gameObject.layer = 5; t.SetParent(parent, false); t.anchorMin = t.anchorMax = at; t.pivot = own ?? at; t.anchoredPosition = new Vector2(x, y); t.sizeDelta = new Vector2(w, h); return t;
+    }
+    /// Fills its parent, less these margins.
+    static RectTransform Fill(Transform parent, string name, float l = 0, float r = 0, float t = 0, float b = 0) { var x = Box(parent, name, Mid, 0, 0, 0, 0); Stretch(x, l, r, t, b); return x; }
+    static void Stretch(RectTransform x, float l = 0, float r = 0, float t = 0, float b = 0) { x.anchorMin = Vector2.zero; x.anchorMax = Vector2.one; x.offsetMin = new Vector2(l, b); x.offsetMax = new Vector2(-r, -t); }
+    static Image Pic(RectTransform t, string sprite, Color? c = null, bool hit = false) { var i = t.gameObject.AddComponent<Image>(); i.sprite = S(sprite); i.color = c ?? Color.white; i.raycastTarget = hit; i.type = i.sprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple; return i; }
+    static TextMeshProUGUI Words(RectTransform t, string s, float size, Color c, bool head = false, TextAlignmentOptions how = TextAlignmentOptions.Center, bool line = false, bool wrap = true)
+    {
+        var x = t.gameObject.AddComponent<TextMeshProUGUI>(); x.font = head || line ? big : text; if (line) x.fontSharedMaterial = outlined; x.text = s; x.fontSize = size; x.color = c; x.alignment = how; x.raycastTarget = false; x.textWrappingMode = wrap ? TextWrappingModes.Normal : TextWrappingModes.NoWrap; x.lineSpacing = -22; return x;
+    }
+    static void Shrink(TMP_Text t, float least) { t.enableAutoSizing = true; t.fontSizeMin = least; t.fontSizeMax = t.fontSize; }
+    static T Keep<T>(T made, string name) where T : Component { string p = $"{Parts}{name}.prefab"; PrefabUtility.SaveAsPrefabAsset(made.gameObject, p); Object.DestroyImmediate(made.gameObject); return AssetDatabase.LoadAssetAtPath<GameObject>(p).GetComponent<T>(); }
+    static T New<T>(T prefab, Transform parent, string name, Vector2 at, float x, float y, float w = 0, float h = 0) where T : Component
+    {
+        var o = (GameObject)PrefabUtility.InstantiatePrefab(prefab.gameObject, parent); o.name = name; var t = (RectTransform)o.transform; t.anchorMin = t.anchorMax = t.pivot = at; t.pivot = Mid; if (w > 0) t.sizeDelta = new Vector2(w, h); t.anchoredPosition = new Vector2(x + (.5f - at.x) * t.sizeDelta.x, y + (.5f - at.y) * t.sizeDelta.y); return o.GetComponent<T>();
+    }
+    static bool Pale(string tone) => tone is "gold" or "cream" or "grey";
+    static UiButton Press(Transform parent, string name, string tone, string label, string icon, Vector2 at, float x, float y, float w, float h, float size = 30)
+    {
+        var b = New(button, parent, name, at, x, y, w, h); b.image.sprite = S("btn_" + tone); b.label.text = label; b.label.fontSize = b.label.fontSizeMax = size; Color c = Pale(tone) ? Ink : Cream; b.label.color = c; if (!Pale(tone)) b.label.fontSharedMaterial = outlined; b.icon.color = c; b.icon.gameObject.SetActive(icon != null);
+        if (icon != null) { b.icon.sprite = S("i_" + icon); float s = Mathf.Min(h * .5f, 46); b.icon.rectTransform.sizeDelta = new Vector2(s, s); b.icon.rectTransform.anchoredPosition = new Vector2(20 + s / 2, 5); b.label.rectTransform.offsetMin = new Vector2(24 + s, 10); }
+        return b;
+    }
+    static UiButton Disc(Transform parent, string name, string tone, string icon, Vector2 at, float x, float y, float d, Cue sound = Cue.Click)
+    { var b = New(round, parent, name, at, x, y, d, d); b.image.sprite = S("round_" + tone); b.icon.sprite = S("i_" + icon); b.icon.color = Pale(tone) ? Ink : Cream; b.sound = sound; return b; }
+
+    // ---------- the pieces ----------
+    static UiButton Blank(string name, string sprite, float w, float h)
+    {
+        var t = Box(null, name, Mid, 0, 0, w, h); var b = t.gameObject.AddComponent<UiButton>(); b.image = Pic(t, sprite, null, true); b.targetGraphic = b.image; b.transition = Selectable.Transition.ColorTint; b.navigation = new Navigation { mode = Navigation.Mode.None };
+        var c = ColorBlock.defaultColorBlock; c.pressedColor = new Color(.9f, .86f, .8f); c.highlightedColor = c.selectedColor = Color.white; c.disabledColor = new Color(1, 1, 1, 1); c.fadeDuration = .05f; b.colors = c; return b;
+    }
+
+    static void Pieces()
+    {
+        var b = Blank("Button", "btn_gold", 300, 84); b.icon = Pic(Box(b.transform, "Icon", West, 40, 5, 42, 42, Mid), "i_play", Ink); b.label = Words(Fill(b.transform, "Label", 18, 18, 6, 14), "Button", 30, Ink, true, wrap: false); Shrink(b.label, 16); button = Keep(b, "Button");
+        var r = Blank("Round", "round_cream", 76, 76); r.icon = Pic(Fill(r.transform, "Icon", 0, 0), "i_pause", Ink); r.icon.rectTransform.anchorMin = new Vector2(.25f, .28f); r.icon.rectTransform.anchorMax = new Vector2(.75f, .78f); round = Keep(r, "Round");
+
+        UiRow Row(string name, float labelTo) { var t = Box(null, name, Mid, 0, 0, 640, 74); Pic(t, "card"); t.gameObject.AddComponent<LayoutElement>().preferredHeight = 74; var u = t.gameObject.AddComponent<UiRow>(); u.icon = Pic(Box(t, "Icon", West, 16, 1, 40, 40), "i_gear", Brown); u.label = Words(Fill(t, "Label", 68, 0, 4, 4), "Name", 25, Ink, false, TextAlignmentOptions.Left); u.label.rectTransform.anchorMax = new Vector2(labelTo, 1); Shrink(u.label, 18); return u; }
+        var a = Row("RowSlider", .4f); a.value = Words(Box(a.transform, "Value", East, -14, 0, 74, 50), "100%", 24, Brown, true, wrap: false);
+        var hold = Fill(a.transform, "Slider", 0, 96); hold.anchorMin = new Vector2(.41f, 0); var sl = hold.gameObject.AddComponent<Slider>(); Pic(Fill(hold, "Touch"), "white", Color.clear, true); var tr = Fill(hold, "Track"); tr.anchorMin = new Vector2(0, .5f); tr.anchorMax = new Vector2(1, .5f); tr.offsetMin = new Vector2(0, -12); tr.offsetMax = new Vector2(0, 12); Pic(tr, "track");
+        var fi = Fill(tr, "Fill", 0, 0); sl.fillRect = fi; Pic(fi, "fill"); fi.offsetMax = new Vector2(12, 0); fi.offsetMin = Vector2.zero; var ha = Fill(hold, "Handles", 20, 20); var kn = Box(ha, "Knob", Mid, 0, 0, 50, 0); kn.anchorMin = new Vector2(0, .5f); kn.anchorMax = new Vector2(0, .5f); kn.sizeDelta = new Vector2(50, 50); var kp = Pic(kn, "knob", null, true); kp.preserveAspect = true;
+        sl.handleRect = kn; sl.targetGraphic = kp; sl.navigation = new Navigation { mode = Navigation.Mode.None }; sl.transition = Selectable.Transition.None; a.slider = sl; slide = Keep(a, "RowSlider");
+        var f = Row("RowSwitch", .75f); f.on = S("switch_on"); f.off = S("switch_off"); var fb = Blank("Switch", "switch_on", 100, 54); fb.sound = Cue.Toggle; fb.transform.SetParent(f.transform, false); Move(fb, East, -16, 0); fb.image.raycastPadding = new Vector4(-24, -10, -16, -10); f.flip = fb; flip = Keep(f, "RowSwitch");
+        UiRow Choices(string name, float labelTo, int n) { var u = Row(name, labelTo); u.chosen = S("btn_gold"); u.plain = S("btn_cream"); var g = Fill(u.transform, "Choices", 0, 10, 6, 4); g.anchorMin = new Vector2(labelTo + .01f, 0); var h = g.gameObject.AddComponent<HorizontalLayoutGroup>(); h.spacing = 6; h.childControlWidth = h.childControlHeight = h.childForceExpandWidth = h.childForceExpandHeight = true; u.choices = Enumerable.Range(0, n).Select(i => { var c = Press(g, "Choice" + (i + 1), "cream", "Choice", null, Mid, 0, 0, 100, 60, 23); c.sound = Cue.Toggle; c.image.raycastPadding = new Vector4(-3, -5, -3, -7); c.label.rectTransform.offsetMin = new Vector2(8, 13); c.label.rectTransform.offsetMax = new Vector2(-8, -5); return c; }).ToArray(); return u; }
+        choose = Keep(Choices("RowChoice", .32f, 4), "RowChoice"); press = Keep(Choices("RowButton", .72f, 1), "RowButton");
+
+        var nt = Box(null, "MapNode", Mid, 0, 0, 240, 300); node = nt.gameObject.AddComponent<MapNode>(); var ib = Blank("Isle", "isle01", 232, 232); ib.transform.SetParent(nt, false); ib.sound = Cue.Toggle; Move(ib, Mid, 0, 22); node.button = ib; node.isle = ib.image;
+        node.badge = Pic(Box(nt, "Badge", Mid, 0, -52, 66, 66), "round_gold"); node.number = Words(Fill(node.badge.transform, "Number", 0, 0, 0, 8), "1", 34, Ink, true); node.padlock = Pic(Box(nt, "Lock", Mid, 0, -100, 34, 34), "i_lock", Ink);
+        var row = Box(nt, "Stars", Mid, 0, -98, 132, 44); node.row = row.gameObject; node.stars = Enumerable.Range(0, 3).Select(i => Pic(Box(row, "Star" + (i + 1), Mid, (i - 1) * 40, i == 1 ? -5 : 0, 42, 42), "star_off")).ToArray();
+        var tm = Box(nt, "Best", Mid, 0, -134, 96, 32); node.time = tm.gameObject; Pic(tm, "pill", new Color(Ink.r, Ink.g, Ink.b, .85f)); node.best = Words(Fill(tm, "Time", 0, 0, 2), "0:00.0", 21, Cream, true, wrap: false);
+        node.open = S("round_gold"); node.done = S("round_green"); node.shut = S("round_grey"); node.star = S("star"); node.noStar = S("star_off"); node = Keep(node, "MapNode");
+    }
+    static void Move(Component c, Vector2 at, float x, float y) { var t = (RectTransform)c.transform; t.anchorMin = t.anchorMax = t.pivot = at; t.pivot = Mid; t.anchoredPosition = new Vector2(x + (.5f - at.x) * t.sizeDelta.x, y + (.5f - at.y) * t.sizeDelta.y); }
+
+    // ---------- the pages ----------
+    static Canvas Layer(Transform parent, string name, int order, bool touch)
+    {
+        var t = Fill(parent, name); var c = t.gameObject.AddComponent<Canvas>(); c.overrideSorting = true; c.sortingOrder = order; c.additionalShaderChannels = AdditionalCanvasShaderChannels.TexCoord1; if (touch) t.gameObject.AddComponent<GraphicRaycaster>(); return c;
+    }
+    static RectTransform Safe(Component c) { var t = Fill(c.transform, "Safe"); t.gameObject.AddComponent<SafeArea>(); return t; }
+    static UiScreen Page(Transform root, string name, int order, Color? behind = null) { var c = Layer(root, name, order, true); c.gameObject.AddComponent<CanvasGroup>(); if (behind is { } b) Pic(Fill(c.transform, "Backdrop"), "white", b, true); return c.gameObject.AddComponent<UiScreen>(); }
+    static readonly Color Dim = new(.16f, .08f, .03f, .58f);
+    static RectTransform Ribbon(Transform parent, string s, float y, float w, out TextMeshProUGUI words, float size = 40) { var r = Box(parent, "Ribbon", Up, 0, y, w, 80, Mid); Pic(r, "ribbon"); words = Words(Fill(r, "Words", 34, 34, 2, 16), s, size, Cream, true, line: true, wrap: false); Shrink(words, 20); return r; }
+
+    static void Root()
+    {
+        var go = new GameObject("UI", typeof(RectTransform)) { layer = 5 }; var ui = go.AddComponent<Ui>(); ui.brand = brand; ui.catalog = catalog; var c = go.AddComponent<Canvas>(); c.renderMode = RenderMode.ScreenSpaceOverlay; c.additionalShaderChannels = AdditionalCanvasShaderChannels.TexCoord1; c.pixelPerfect = false;
+        var s = go.AddComponent<CanvasScaler>(); s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; s.referenceResolution = new Vector2(1280, 720); s.matchWidthOrHeight = 1;
+        var ev = new GameObject("Events", typeof(EventSystem), typeof(StandaloneInputModule)); ev.transform.SetParent(go.transform); ev.GetComponent<EventSystem>().sendNavigationEvents = false; ev.GetComponent<EventSystem>().pixelDragThreshold = 14;
+        var back = new List<UiButton>(); var r = go.transform;
+        ui.hud = TheHud(r); Menu(ui, r); Map(ui, r, back); Victory(ui, r); Greeting(ui, r, back); Pause(ui, r); Settings(ui, r, back); Credits(ui, r, back); Dialog(ui, r); Loading(ui, r); ui.back = back.ToArray();
+        PrefabUtility.SaveAsPrefabAsset(go, "Assets/Resources/UI.prefab"); Object.DestroyImmediate(go);
+    }
+
+    static Pad ThePad(Transform parent, string name, string tone, string icon, string label, bool mirrored = false)
+    {
+        var t = Box(parent, name, SW, 0, 0, 100, 100, Mid); var g = t.gameObject.AddComponent<CanvasGroup>(); g.blocksRaycasts = false; Pic(Fill(t, "Face"), "round_" + tone); var i = Pic(Box(t, "Icon", Mid, 0, label != null ? 11 : 4, label != null ? 42 : 50, label != null ? 42 : 50), "i_" + icon, Pale(tone) ? Ink : Cream); if (mirrored) i.transform.localScale = new Vector3(-1, 1, 1);
+        if (label != null) Words(Box(t, "Name", Mid, 0, -19, 80, 24), label, 19, Pale(tone) ? Ink : Cream, true, wrap: false); return new Pad { group = g, at = t };
+    }
+
+    static Hud TheHud(Transform root)
+    {
+        var t = Fill(root, "Hud"); var h = t.gameObject.AddComponent<Hud>(); h.still = Layer(t, "Still", 0, true); h.live = Layer(t, "Live", 1, false); h.thumbs = Layer(t, "Thumbs", 2, false); h.thumbs.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false; var a = Safe(h.still); var b = Safe(h.live);
+        // how far
+        Pic(Box(a, "TrackBack", NW, 46, -22, 262, 40), "hud"); var bar = Box(a, "TrackBar", NW, 86, -36, 200, 12); Pic(bar, "pill", new Color(1, .95f, .84f, .35f));
+        var badge = Box(a, "Badge", NW, 14, -10, 64, 64); Pic(badge, "round_gold"); h.number = Words(Fill(badge, "Number", 0, 0, 0, 8), "1", 32, Ink, true, wrap: false);
+        h.track = Box(b, "Track", NW, 86, -36, 200, 12); h.done = Pic(Fill(h.track, "Done"), "pill", Hex("#FFC531")); h.done.rectTransform.anchorMax = new Vector2(0, 1); h.flag = Pic(Box(h.track, "Checkpoint", West, 0, 0, 26, 26, new Vector2(.28f, .2f)), "i_flag", Cream); h.goal = Pic(Box(h.track, "Goal", East, 4, 0, 30, 30, Mid), "star"); h.runner = Box(h.track, "Runner", West, 0, 0, 34, 34, Mid); Pic(h.runner, "cheese");
+        // time and falls
+        Pic(Box(a, "TimeBack", NW, 318, -22, 138, 40), "hud"); Pic(Box(a, "Clock", NW, 330, -29, 26, 26), "i_clock", Cream); h.time = Words(Box(b, "Time", NW, 358, -22, 92, 42), "0:00.0", 25, Cream, true, TextAlignmentOptions.Left, wrap: false);
+        Pic(Box(a, "FallsBack", NW, 464, -22, 84, 40), "hud"); Pic(Box(a, "Fall", NW, 476, -29, 26, 26), "i_fall", Cream); h.falls = Words(Box(b, "Falls", NW, 504, -22, 36, 42), "0", 25, Cream, true, TextAlignmentOptions.Left, wrap: false);
+        h.pause = Disc(a, "Pause", "cream", "pause", NE, -18, -18, 72); h.pause.sound = Cue.Toggle;
+        // balance: 320 x 125, turning point 98 above the picture's top edge
+        h.bowl = Box(h.live.transform, "Balance", SW, 0, 0, 320, 125, Low); Pic(h.bowl, "balance"); h.arm = Box(h.bowl, "Arm", Up, 0, 98, 0, 0, Mid); h.face = Box(h.arm, "Marker", Mid, 0, -200, 50, 50); h.mark = Pic(h.face, "mark_ok"); h.calm = S("mark_ok"); h.warn = S("mark_warn"); h.danger = S("mark_bad");
+        h.way = Box(h.bowl, "WayBack", Low, 26, 62, 60, 40, Mid); h.wayShown = h.way.gameObject.AddComponent<CanvasGroup>(); h.wayShown.alpha = 0; Pic(Box(h.way, "A", Mid, -11, 0, 40, 40), "i_next", Ink); Pic(Box(h.way, "B", Mid, 11, 0, 40, 40), "i_next", Ink); Pic(Box(h.way, "A2", Mid, -11, 2, 33, 33), "i_next", Hex("#FFC531")); Pic(Box(h.way, "B2", Mid, 11, 2, 33, 33), "i_next", Hex("#FFC531"));
+        // fingers
+        var th = h.thumbs.transform; h.steerL = ThePad(th, "SteerLeft", "cream", "next", null, true); h.steerR = ThePad(th, "SteerRight", "cream", "next", null); h.brake = ThePad(th, "Brake", "red", "brake", "BRAKE"); h.go = ThePad(th, "Go", "green", "go", "GO"); h.jump = ThePad(th, "Jump", "gold", "jump", "JUMP");
+        var st = Fill(th, "Stick"); h.stick = st.gameObject.AddComponent<CanvasGroup>(); h.ring = Box(st, "Ring", SW, 0, 0, 220, 220, Mid); Pic(h.ring, "pill", new Color(Ink.r, Ink.g, Ink.b, .45f)).type = Image.Type.Simple; Pic(Fill(h.ring, "Edge", -10, -10, -10, -10), "ring", Cream);
+        Image Mark(string n, string i, float y) { var m = Fill(h.ring, n); m.anchorMin = new Vector2(.41f, y); m.anchorMax = new Vector2(.59f, y + .18f); return Pic(m, "i_" + i); } h.up = Mark("Faster", "go", .8f); h.down = Mark("Slower", "brake", .02f); h.knob = Box(st, "Knob", SW, 0, 0, 104, 104, Mid); h.knobFace = Pic(h.knob, "round_gold");
+        var ti = Fill(th, "Tilt"); h.tilt = ti.gameObject.AddComponent<CanvasGroup>(); h.level = Box(ti, "Level", SW, 0, 0, 196, 26, Mid); Pic(h.level, "pill", new Color(Ink.r, Ink.g, Ink.b, .75f)); Pic(Box(h.level, "Middle", Mid, 0, 0, 4, 20), "white", Cream); h.bubble = Box(h.level, "Bubble", Mid, 0, 0, 26, 26); Pic(h.bubble, "knob");
+        h.halo = Box(h.live.transform, "Halo", SW, 0, 0, 150, 150, Mid); Pic(h.halo, "ring", Hex("#FFD84A")); h.halo.gameObject.SetActive(false);
+        // tips
+        var no = Box(b, "Tip", Up, 0, -84, 560, 82, Up); h.note = no.gameObject.AddComponent<CanvasGroup>(); h.note.alpha = 0; no.pivot = Mid; no.anchoredPosition = new Vector2(0, -122); var fit = no.gameObject.AddComponent<ContentSizeFitter>(); fit.horizontalFit = ContentSizeFitter.FitMode.PreferredSize; var bub = Pic(no, "bubble"); var hz = no.gameObject.AddComponent<HorizontalLayoutGroup>(); hz.padding = new RectOffset(18, 26, 6, 16); hz.spacing = 12; hz.childAlignment = TextAnchor.MiddleLeft; hz.childControlWidth = hz.childControlHeight = true; hz.childForceExpandWidth = hz.childForceExpandHeight = false;
+        var si = Box(no, "Sign", West, 0, 0, 52, 52); var le = si.gameObject.AddComponent<LayoutElement>(); le.preferredWidth = le.preferredHeight = le.minWidth = 52; Pic(si, "round_blue"); h.sign = Pic(Box(si, "Icon", Mid, 0, 3, 28, 28), "i_hand", Cream); h.tick = Pic(Box(si, "Done", Mid, 0, 3, 32, 32), "i_check", Cream); h.tick.enabled = false; h.words = Words(Box(no, "Words", Mid, 0, 0, 400, 60), "", 26, Ink, false, TextAlignmentOptions.Left, wrap: false); h.signs = new[] { "i_hand", "i_target", "i_jump", "i_go", "i_brake", "i_heart" }.Select(S).ToArray();
+        // three, two, one
+        var bn = Box(b, "Banner", Up, 0, -84, 560, 130); h.banner = bn.gameObject.AddComponent<CanvasGroup>(); h.banner.alpha = 0; Ribbon(bn, "Level", -40, 440, out var wt, 38); h.title = wt; h.challenge = Words(Box(bn, "Challenge", Up, 0, -80, 620, 40), "", 25, Cream, true, line: true);
+        h.count = Words(Box(b, "Count", Mid, 0, 70, 500, 300), "3", 170, Hex("#FFD23F"), true, line: true, wrap: false); h.count.enabled = false; return h;
+    }
+
+    static void Menu(Ui ui, Transform root)
+    {
+        ui.menu = Page(root, "Menu", 10); var a = Safe(ui.menu); var b = Fill(a, "Body"); ui.menu.body = b;
+        var sign = Box(b, "Logo", NW, 26, -14, 452, 174); if (brand.logo) { var i = sign.gameObject.AddComponent<Image>(); i.sprite = brand.logo; i.preserveAspect = true; i.raycastTarget = false; }
+        else { Pic(sign, "sign"); var w = Words(Fill(sign, "Name", 24, 120, 8, 18), brand.title.Count(x => x == ' ') == 1 ? brand.title.Replace(' ', '\n') : brand.title, 78, Hex("#FFD23F"), true, line: true); w.lineSpacing = -46; Shrink(w, 30); var ch = Box(sign, "Cheese", East, -26, 6, 118, 118); Pic(ch, "cheese"); ch.localRotation = Quaternion.Euler(0, 0, 14); }
+        Words(Box(b, "Tagline", NW, 26, -186, 452, 36), brand.tagline, 26, Cream, true, line: true);
+        ui.play = Press(b, "Play", "gold", "Play", "play", NW, 72, -234, 360, 112, 46); ui.play.label.rectTransform.offsetMin = new Vector2(74, 38); ui.where = Words(Fill(ui.play.transform, "Where", 74, 20, 62, 18), "Level 1", 22, Brown, false, wrap: false); Shrink(ui.where, 16);
+        ui.levels = Press(b, "Levels", "blue", "Level map", "map", NW, 72, -356, 360, 88, 34); ui.options = Press(b, "Settings", "cream", "Settings", "gear", NW, 72, -454, 176, 80, 25); ui.about = Press(b, "Credits", "cream", "Credits", "heart", NW, 256, -454, 176, 80, 25);
+        var st = Box(b, "Stars", NE, -22, -22, 132, 48); Pic(st, "hud"); Pic(Box(st, "Star", West, 8, 1, 38, 38), "star"); ui.total = Words(Fill(st, "Total", 46, 10, 2), "0/30", 26, Cream, true, wrap: false);
+    }
+
+    static void Map(Ui ui, Transform root, List<UiButton> back)
+    {
+        ui.map = Page(root, "Map", 11); var m = ui.map.gameObject.AddComponent<LevelMap>(); var r = new System.Random(4); var bd = Fill(ui.map.transform, "Sky"); Pic(bd, "sky", null, true); float Step = 318, First = 210; int n = catalog.levels.Length; float wide = First * 2 + Step * (n - 1);
+        m.far = Box(ui.map.transform, "Far", West, 0, 0, wide, 720); for (int i = 0; i < 12; i++) { float k = .7f + (float)r.NextDouble() * .7f; Pic(Box(m.far, "Cloud", West, i * 210 - 60, 250 - (i * 137 % 460), 200 * k, 91 * k), "cloud1", new Color(1, 1, 1, .6f)); }
+        var view = Fill(ui.map.transform, "View"); m.scroll = view.gameObject.AddComponent<ScrollRect>(); view.gameObject.AddComponent<RectMask2D>(); Pic(Fill(view, "Touch"), "white", Color.clear, true); var con = Box(view, "Islands", West, 0, 0, wide, 720); con.anchorMin = new Vector2(0, 0); con.anchorMax = new Vector2(0, 1); con.sizeDelta = new Vector2(wide, 0); m.scroll.content = con; m.scroll.viewport = view; m.scroll.vertical = false; m.scroll.horizontal = true; m.scroll.decelerationRate = .06f; m.scroll.elasticity = .08f;
+        float[] y = { 10, 88, -6, 96, 24, -20, 84, 6, 92, 34 }; Vector2 At(int i) => new(First + i * Step, y[i % y.Length] + 24); var path = Box(con, "Path", West, 0, 0, 0, 0); m.nodes = new MapNode[n];
+        for (int i = 0; i < n; i++)
+        {
+            var d = New(node, con, $"Level{i + 1}", West, 0, 0); ((RectTransform)d.transform).anchoredPosition = At(i); d.isle.sprite = S($"isle{i % 10 + 1:00}"); m.nodes[i] = d; if (i == 0) { d.planks = Array.Empty<Image>(); continue; }
+            Vector2 p = At(i - 1) + new Vector2(70, 32), q = At(i) + new Vector2(-70, 32), bend = new(0, -26); const int K = 5; d.planks = Enumerable.Range(0, K).Select(k => { float u = (k + .5f) / K; Vector2 o = Vector2.Lerp(p, q, u) + bend * 4 * u * (1 - u), v = (q - p) + bend * 4 * (1 - 2 * u); var t = Box(path, $"Plank{i}.{k}", West, 0, 0, 33, 45, Mid); t.anchoredPosition = o; t.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(v.y, v.x) * Mathf.Rad2Deg); return Pic(t, "plank"); }).ToArray();
+        }
+        m.glow = Pic(Box(con, "Glow", Mid, 0, 26, 330, 330), "glow"); m.pin = Box(con, "Here", Mid, 0, 98, 76, 95, Low); Pic(m.pin, "pin"); Pic(Box(m.pin, "Mouse", Up, 0, -10, 50, 50), "mouse");
+        m.near = Box(ui.map.transform, "Near", SW, 0, 0, wide * 1.2f, 100, SW); for (int i = 0; i * 500 < wide * 1.2f + 500; i++) Pic(Box(m.near, "Puffs", SW, i * 512 - 40, -4, 512, 110), "puffs");
+        var a = Safe(ui.map); var b = Fill(a, "Body"); ui.map.body = b; back.Add(Disc(b, "Back", "cream", "back", NW, 18, -16, 76)); Ribbon(b, "Sky Meadows", -52, 380, out _);
+        var st = Box(b, "Stars", NE, -22, -28, 132, 48); Pic(st, "hud"); Pic(Box(st, "Star", West, 8, 1, 38, 38), "star"); m.total = Words(Fill(st, "Total", 46, 10, 2), "0/30", 26, Cream, true, wrap: false);
+        var info = Box(b, "Info", Low, 0, 8, 924, 158); Pic(info, "panel", null, true); m.title = Words(Box(info, "Title", NW, 36, -28, 340, 42), "Level", 33, Ink, true, TextAlignmentOptions.Left, wrap: false); Shrink(m.title, 22); m.challenge = Words(Box(info, "Challenge", NW, 36, -67, 340, 32), "", 22, Brown, false, TextAlignmentOptions.Left, wrap: false); Shrink(m.challenge, 17); m.best = Words(Box(info, "Best", NW, 36, -96, 340, 30), "", 22, Brown, true, TextAlignmentOptions.Left, wrap: false);
+        m.goals = new Image[3]; m.goalText = new TMP_Text[3]; for (int i = 0; i < 3; i++) { float x = 392 + i * 106; m.goals[i] = Pic(Box(info, "Goal" + (i + 1), NW, x + 26, -30, 52, 52), "star_off"); m.goalText[i] = Words(Box(info, "For" + (i + 1), NW, x, -80, 104, 62), "", 20, Ink, false, TextAlignmentOptions.Top); m.goalText[i].lineSpacing = -34; }
+        m.star = S("star"); m.noStar = S("star_off"); m.play = Press(info, "Play", "gold", "Play", "play", East, -30, 0, 178, 92, 36); var lo = Box(info, "Locked", East, -30, 0, 178, 92); m.locked = lo.gameObject; Pic(Box(lo, "Lock", Up, 0, -4, 40, 40), "i_lock", Brown); m.lockedText = Words(Box(lo, "Why", Low, 0, 2, 178, 48), "", 20, Brown); m.lockedText.lineSpacing = -34;
+    }
+
+    static void Victory(Ui ui, Transform root)
+    {
+        ui.victory = Page(root, "Victory", 12); var v = ui.victory.gameObject.AddComponent<Victory>(); var a = Safe(ui.victory); var b = Box(a, "Card", East, -14, -14, 356, 606); v.card = b.gameObject.AddComponent<CanvasGroup>(); ui.victory.body = null; Pic(b, "panel", null, true); b.anchoredPosition = new Vector2(0, -14); b.SetParent(Fill(a, "Edge", 0, 14), false);
+        v.rays = Box(b, "Rays", Up, 0, -118, 250, 250, Mid); Pic(v.rays, "rays", new Color(1, .82f, .35f, .4f)); Ribbon(b, "Level complete!", -14, 384, out var h, 36); v.heading = h; v.title = Words(Box(b, "Level", Up, 0, -52, 290, 34), "", 24, Brown, true, wrap: false); Shrink(v.title, 16);
+        v.slots = new Image[3]; v.stars = new Image[3]; for (int i = 0; i < 3; i++) { float s = i == 1 ? 108 : 86; var o = Box(b, "Slot" + (i + 1), Up, (i - 1) * 92, i == 1 ? -132 : -144, s, s, Mid); o.localRotation = Quaternion.Euler(0, 0, (1 - i) * 10); v.slots[i] = Pic(o, "star_off"); v.stars[i] = Pic(Fill(o, "Star"), "star"); }
+        TMP_Text Line(string icon, string name, float y) { var t = Box(b, name, Up, 0, y, 284, 46); Pic(t, "card"); Pic(Box(t, "Icon", West, 10, 0, 30, 30), "i_" + icon, Brown); Words(Fill(t, "Name", 50, 100), name, 23, Ink, false, TextAlignmentOptions.Left, wrap: false); return Words(Fill(t, "Value", 100, 14, 2), "", 27, Ink, true, TextAlignmentOptions.Right, wrap: false); }
+        v.time = Line("clock", "Time", -200); v.falls = Line("fall", "Falls", -252); v.best = Line("trophy", "Best", -304); var rec = Box(b, "Record", Up, 104, -188, 132, 42, Mid); Pic(rec, "btn_red"); var rt = Words(Fill(rec, "Words", 4, 4, 0, 6), "New best!", 20, Cream, true, line: true, wrap: false); v.record = rec.gameObject; rec.localRotation = Quaternion.Euler(0, 0, -5);
+        var g = Fill(b, "Buttons"); v.buttons = g.gameObject.AddComponent<CanvasGroup>(); v.next = Press(g, "Next", "gold", "Next level", "next", Low, 0, 122, 288, 92, 34); v.again = Press(g, "Again", "blue", "Replay", "restart", Low, -73, 34, 142, 80, 23); v.map = Press(g, "Map", "green", "Map", "map", Low, 73, 34, 142, 80, 23);
+    }
+
+    static RectTransform Panel(UiScreen p, float w, float h) { var a = Safe(p); var b = Box(a, "Body", Mid, 0, -8, w, h); Pic(b, "panel", null, true); p.body = b; return b; }
+
+    static void Greeting(Ui ui, Transform root, List<UiButton> back)
+    {
+        ui.welcome = Page(root, "Welcome", 15, Dim); ui.welcome.widest = 940; var b = Panel(ui.welcome, 940, 610); var w = ui.welcome.gameObject.AddComponent<Welcome>(); Ribbon(b, "How do you want to steer?", -12, 560, out _, 38); back.Add(Disc(b, "Close", "red", "close", NE, 10, 10, 68)); w.plain = S("card"); w.chosen = S("card_on"); w.on = S("btn_gold"); w.off = S("btn_cream");
+        var t = Fill(b, "Touch", 38, 38, 56, 36); w.touch = t.gameObject; string[] pic = { "how_buttons", "how_stick", "how_tilt" }, name = { "Buttons", "Joystick", "Tilt" }, why = { "Tap the arrows. Easiest to start with", "Drag with one thumb", "Lean the whole phone" }; w.ways = new UiButton[3]; w.cards = new Image[3]; w.ticks = new Image[3];
+        for (int i = 0; i < 3; i++)
+        {
+            var c = Blank(name[i], "card", 100, 290); c.sound = Cue.Toggle; var x = (RectTransform)c.transform; x.SetParent(t, false); x.anchorMin = new Vector2(i / 3f, 1); x.anchorMax = new Vector2((i + 1) / 3f, 1); x.pivot = Mid; x.offsetMin = new Vector2(7, -300); x.offsetMax = new Vector2(-7, 0); w.ways[i] = c; w.cards[i] = c.image;
+            Pic(Box(x, "Picture", Up, 0, -14, 224, 154), pic[i]); Words(Box(x, "Name", Up, 0, -172, 240, 44), name[i], 32, Ink, true); Words(Box(x, "Why", Up, 0, -214, 226, 66), why[i], 23, Brown).lineSpacing = -30; w.ticks[i] = Pic(Box(x, "Tick", NE, 2, 4, 52, 52), "round_green"); Pic(Box(w.ticks[i].transform, "Mark", Mid, 0, 3, 28, 28), "i_check", Cream);
+        }
+        Words(Box(t, "Hand", NW, 12, -314, 300, 60), "Jump with your", 26, Ink, false, TextAlignmentOptions.Left, wrap: false); w.leftHand = Press(t, "Left", "cream", "Left thumb", null, NW, 216, -312, 176, 70, 25); w.rightHand = Press(t, "Right", "gold", "Right thumb", null, NW, 400, -312, 176, 70, 25);
+        var k = Fill(b, "Keys", 38, 38, 56, 130); w.keys = k.gameObject; Pic(Box(k, "Picture", West, 40, 10, 400, 275), "how_keys"); Words(Fill(k, "Words", 470, 10, 40, 20), "A and D lean and turn\nW rolls faster, S slower\nSpace jumps\nR starts again", 30, Ink, false, TextAlignmentOptions.Left).lineSpacing = 0;
+        w.go = Press(b, "Go", "gold", "Let's roll!", "play", Low, 0, 34, 320, 96, 38);
+    }
+
+    static void Pause(Ui ui, Transform root)
+    {
+        ui.pause = Page(root, "Pause", 20, Dim); var b = Panel(ui.pause, 430, 560); Ribbon(b, "Paused", -12, 330, out _, 42); ui.place = Words(Box(b, "Level", Up, 0, -54, 350, 40), "", 26, Brown, true, wrap: false); Shrink(ui.place, 18);
+        ui.resume = Press(b, "Resume", "gold", "Resume", "play", Up, 0, -98, 340, 102, 38); ui.restart = Press(b, "Restart", "blue", "Restart", "restart", Up, 0, -208, 340, 90, 31); ui.tune = Press(b, "Settings", "cream", "Settings", "gear", Up, 0, -306, 340, 90, 31); ui.leave = Press(b, "Map", "green", "Level map", "map", Up, 0, -404, 340, 90, 31);
+    }
+
+    static ScrollRect Scroller(RectTransform view, out RectTransform content)
+    {
+        var s = view.gameObject.AddComponent<ScrollRect>(); view.gameObject.AddComponent<RectMask2D>().softness = new Vector2Int(0, 14); Pic(Fill(view, "Touch"), "white", Color.clear, true); content = Fill(view, "Content"); content.anchorMin = new Vector2(0, 1); content.pivot = Up; content.sizeDelta = Vector2.zero; content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize; s.content = content; s.viewport = view; s.horizontal = false; s.elasticity = .08f; s.scrollSensitivity = 30; return s;
+    }
+
+    static void Settings(Ui ui, Transform root, List<UiButton> back)
+    {
+        ui.settings = Page(root, "Settings", 30, Dim); ui.settings.widest = 1080; var b = Panel(ui.settings, 1080, 650); var s = ui.settings.gameObject.AddComponent<SettingsScreen>(); Ribbon(b, "Settings", -12, 350, out _, 42); back.Add(Disc(b, "Close", "red", "close", NE, 10, 10, 72)); s.tabOn = S("btn_gold"); s.tabOff = S("btn_cream");
+        s.tabs = new[] { ("Controls", "pad"), ("Sound", "speaker"), ("Display", "screen") }.Select((x, i) => { var t = Press(b, x.Item1, "cream", x.Item1, x.Item2, NW, 38, -62 - i * 88, 196, 82, 26); t.sound = Cue.Toggle; return t; }).ToArray(); s.about = Press(b, "Credits", "cream", "Credits", "heart", SW, 38, 40, 196, 82, 26);
+        s.scroll = Scroller(Fill(b, "View", 250, 42, 60, 42), out s.list); var v = s.list.gameObject.AddComponent<VerticalLayoutGroup>(); v.spacing = 8; v.padding = new RectOffset(2, 2, 6, 10); v.childControlWidth = v.childControlHeight = v.childForceExpandWidth = true; v.childForceExpandHeight = false; s.slide = slide; s.flip = flip; s.choose = choose; s.press = press;
+        s.iSteer = S("i_pad"); s.iSense = S("i_fps"); s.iDead = S("i_target"); s.iSee = S("i_eye"); s.iHand = S("i_hand"); s.iBuzz = S("i_buzz"); s.iTarget = S("i_target"); s.iReset = S("i_restart"); s.iSound = S("i_speaker"); s.iMusic = S("i_note"); s.iEffects = S("i_spark"); s.iNature = S("i_heart"); s.iQuality = S("i_quality"); s.iFps = S("i_fps"); s.iCalm = S("i_eye"); s.iPlain = S("i_spark"); s.iKeys = S("i_pad");
+    }
+
+    static void Credits(Ui ui, Transform root, List<UiButton> back)
+    {
+        ui.credits = Page(root, "Credits", 31, Dim); ui.credits.widest = 900; var b = Panel(ui.credits, 900, 650); Ribbon(b, "Credits", -12, 330, out _, 42); back.Add(Disc(b, "Close", "red", "close", NE, 10, 10, 72)); Scroller(Fill(b, "View", 46, 46, 60, 42), out var c);
+        string s = File.ReadAllText(Dir + "Credits.txt").Replace("{title}", brand.title).Replace("{ofl}", File.ReadAllText(Dir + "Fonts/OFL-Baloo2.txt")); var parts = s.Split("<size=30>Font licence"); var v = c.gameObject.AddComponent<VerticalLayoutGroup>(); v.childControlWidth = v.childControlHeight = v.childForceExpandWidth = true; v.childForceExpandHeight = false; v.padding = new RectOffset(8, 8, 8, 20);
+        Words(Box(c, "Words", Mid, 0, 0, 0, 0), parts[0], 23, Ink, false, TextAlignmentOptions.Top).lineSpacing = -14; Words(Box(c, "Licence", Mid, 0, 0, 0, 0), "<size=30>Font licence" + parts[1], 20, Brown, false, TextAlignmentOptions.TopLeft).lineSpacing = -14;
+    }
+
+    static void Dialog(Ui ui, Transform root)
+    {
+        ui.dialog = Page(root, "Dialog", 40, Dim); ui.dialog.overlay = true; var b = Panel(ui.dialog, 540, 300); ui.question = Words(Box(b, "Question", Up, 0, -44, 440, 56), "", 38, Ink, true, wrap: false); Shrink(ui.question, 24); ui.detail = Words(Box(b, "Detail", Up, 0, -100, 440, 50), "", 26, Brown); ui.yes = Press(b, "Yes", "red", "Yes", null, Low, -112, 38, 210, 86, 30); ui.no = Press(b, "No", "gold", "No", null, Low, 112, 38, 210, 86, 30);
+    }
+
+    static void Loading(Ui ui, Transform root)
+    {
+        var c = Layer(root, "Curtain", 50, true); var k = ui.curtain = c.gameObject.AddComponent<Curtain>(); k.canvas = c; var ve = Fill(c.transform, "Veil"); Pic(ve, "white", Hex("#FFEDD6"), true); k.veil = ve.gameObject.AddComponent<CanvasGroup>();
+        k.sheet = Fill(c.transform, "Clouds"); Pic(k.sheet, "white", Sky, true); foreach (int way in new[] { 1, -1 }) for (int i = 0; i < 4; i++) { var p = Box(k.sheet, "Puffs", way > 0 ? NW : SW, i * 512 - 60, way > 0 ? -2 : 2, 512, 110, new Vector2(0, way > 0 ? 0 : 1)); Pic(p, "puffs"); if (way < 0) { p.pivot = new Vector2(0, 0); p.localScale = new Vector3(1, -1, 1); } }
+        for (int i = 0; i < 4; i++) Pic(Box(k.sheet, "Floor", SW, i * 512 - 200, -10, 512, 110), "puffs"); var g = Fill(k.sheet, "Scenery"); k.scenery = g.gameObject.AddComponent<CanvasGroup>(); var gl = Box(g, "Glow", Mid, 0, 60, 620, 620); Pic(gl, "glow", new Color(1, 1, 1, .5f)); var mid = Box(g, "Wheel", Mid, 0, 40, 0, 0); k.mouse = Box(mid, "Mouse", Mid, 0, 122, 156, 156); Pic(k.mouse, "mouse"); k.cheese = Box(mid, "Cheese", Mid, 0, 0, 190, 190); Pic(k.cheese, "cheese");
+        k.title = Words(Box(g, "Title", Mid, 0, -108, 900, 70), "", 50, Cream, true, line: true, wrap: false); var ba = Box(g, "Bar", Mid, 0, -166, 380, 28); Pic(ba, "track"); var full = Fill(ba, "Room", 5, 5, 5, 5); k.bar = Fill(full, "Done"); Pic(k.bar, "pill", Hex("#FFC531")); k.tip = Words(Box(g, "Tip", Low, 0, 122, 900, 44), "", 27, Ink, false, wrap: false);
+    }
+}

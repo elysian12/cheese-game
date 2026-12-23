@@ -71,6 +71,9 @@ public class MouseAnimator : MonoBehaviour
         }
     }
 
+    /// Greets whoever taps it: a hop, one arm up, a wink.
+    public void Cheer() { sinceCheck = 0; squash.v += 3.4f; lift.v += 4.5f * Calm; Flick(1.6f); wink = true; blink = 0; }
+
     void Flick(float up) { for (int i = 0; i < 2; i++) { earX[i].v += 200 * up; earZ[i].v -= 60 * up; } }
     void Blink() { blink = 0; wink = false; }
 

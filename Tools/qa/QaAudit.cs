@@ -25,7 +25,7 @@ public static class QaAudit
     {
         PlayerSettings.enableFrameTimingStats = true;
         PlayerSettings.companyName = "CheeseQa"; PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, "com.cheeserider.qa");        // its own saved progress, never the player's
-        var scenes = (Directory.Exists("Assets/Levels") ? Directory.GetFiles("Assets/Levels", "Level_*.unity").OrderBy(x => x) : Enumerable.Empty<string>()).Append("Assets/Sky.unity").Where(File.Exists).ToArray();
+        var scenes = (Directory.Exists("Assets/Levels") ? Directory.GetFiles("Assets/Levels", "Level_*.unity").OrderBy(x => x) : Enumerable.Empty<string>()).Prepend("Assets/Levels/Menu.unity").Append("Assets/Sky.unity").Where(File.Exists).ToArray();
         foreach (bool dev in Environment.GetEnvironmentVariable("QA_DEV") == "0" ? new[] { false } : new[] { false, true })
         {
             var r = BuildPipeline.BuildPlayer(scenes, dev ? "Build/QaDev.app" : "Build/Qa.app", BuildTarget.StandaloneOSX, dev ? BuildOptions.Development : BuildOptions.None);

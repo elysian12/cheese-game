@@ -21,8 +21,6 @@ public class CheeseRider : MonoBehaviour
     [NonSerialized] public float runTime, speed;
     [NonSerialized] public bool hold;          // waiting for the countdown
     [NonSerialized] public float clock;        // drives everything that moves; goes on through falls
-    [NonSerialized] public bool keys = true;   // show which keys to press
-    [NonSerialized] public string finishText = "You made it!  Press R to ride again";
     /// What just happened and how strongly (a landing: metres a second downwards). Sound, animation, effects and level flow listen; the ride itself does not care.
     public event Action<RideEvent, float> Happened;
 
@@ -37,7 +35,6 @@ public class CheeseRider : MonoBehaviour
     Platform reached;                          // last checkpoint
     Moving[] moving = Array.Empty<Moving>();
     float shove, sinceBump = 9;
-    GUIStyle text;
 
     public bool Toppled => toppleTime >= 0;
     public float WheelAngle => wheelAngle;
@@ -208,36 +205,5 @@ public class CheeseRider : MonoBehaviour
     {
         leanPivot.localRotation = Quaternion.Euler(0, 0, -balance.Lean * Mathf.Rad2Deg);
         wheel.localRotation = Quaternion.Euler(wheelAngle * Mathf.Rad2Deg, 0, 0);
-    }
-
-    void OnGUI()
-    {
-        float s = Screen.height / 720f, cx = Screen.width / 2f;
-        text ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
-        void Line(string msg, float y, int size)
-        {
-            text.fontSize = (int)(size * s);
-            Vector2 d = text.CalcSize(new GUIContent(msg)) + new Vector2(24, 12) * s;
-            Bar(cx - d.x / 2, y, d.x, d.y, new Color(0, 0, 0, .5f));
-            GUI.Label(new Rect(cx - d.x / 2, y, d.x, d.y), msg, text);
-        }
-        Line($"{runTime:0.0} s    Falls: {falls}", 16 * s, 20);
-        if (finished) { Line(finishText, Screen.height * .13f, 34); return; }
-        if (runTime < 8 && keys) Line("A / D lean and steer    W faster    S slower    Space jump    R restart", Screen.height * .18f, 20);
-
-        // Balance bar: marker reaching either end means you topple.
-        float half = 140 * s, by = Screen.height - 50 * s, t = Mathf.Clamp(balance.Lean / settings.toppleLean, -1, 1);
-        Bar(cx - half - 3 * s, by - 3 * s, half * 2 + 6 * s, 20 * s, new Color(0, 0, 0, .55f));
-        Bar(cx - half, by, half * 2, 14 * s, new Color(1, 1, 1, .35f));
-        Bar(cx - s, by, 2 * s, 14 * s, Color.white);
-        Bar(cx + t * half - 6 * s, by - 5 * s, 12 * s, 24 * s, settings.stepRate == 0 ? Color.Lerp(new Color(1, .8f, .2f), new Color(1, .15f, .1f), Mathf.Abs(t))
-            : balance.State == BalanceState.Stable ? new Color(1, .8f, .2f) : balance.State == BalanceState.Unstable ? new Color(1, .5f, .1f) : new Color(1, .1f, .1f));
-    }
-
-    static void Bar(float x, float y, float w, float h, Color c)
-    {
-        GUI.color = c;
-        GUI.DrawTexture(new Rect(x, y, w, h), Texture2D.whiteTexture);
-        GUI.color = Color.white;
     }
 }

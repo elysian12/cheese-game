@@ -25,7 +25,7 @@ public class Benchmark : MonoBehaviour
 #endif
         if (words[0] is not ("bench" or "log")) return;
         LevelFlow.automated = words[0] == "bench";
-        if (words[0] == "log") { if (Word("level", "") != "") Progress.Last = $"Level_{int.Parse(Word("level", "1")):00}"; if (System.Enum.TryParse(Word("scheme", "Buttons"), out Scheme s)) Controls.scheme = s; }
+        if (words[0] == "log") { if (Word("level", "") != "") LevelFlow.start = $"Level_{int.Parse(Word("level", "1")):00}"; if (System.Enum.TryParse(Word("scheme", "Buttons"), out Scheme s)) Controls.scheme = s; }
         DontDestroyOnLoad(new GameObject("Benchmark").AddComponent<Benchmark>().gameObject);
     }
     static string[] words = { "" };
@@ -34,7 +34,7 @@ public class Benchmark : MonoBehaviour
     CheeseRider seen; string last = "";
     void LateUpdate()
     {
-        if (words[0] != "log" || !TouchInput.It) return; var t = TouchInput.It; var r = t.GetComponent<CheeseRider>();
+        if (words[0] != "log") return; Page(); if (!TouchInput.It) return; var t = TouchInput.It; var r = t.GetComponent<CheeseRider>();
         if (r != seen)
         {
             seen = r; var a = t.at; string P(Vector2 v) => $"{v.x:0},{Screen.height - v.y:0}";
@@ -45,6 +45,14 @@ public class Benchmark : MonoBehaviour
         string now = $"touches {Input.touchCount} steer {r.input.steer:0.0} go {r.input.sprint} brake {r.input.brake} jump {r.input.jump} hold {r.hold} paused {LevelFlow.Paused} speed {(r.speed > 8 ? "fast" : r.speed < 4 ? "slow" : "cruise")}{(t.Active == Scheme.Tilt ? $" roll {t.Roll:0}" : "")}";
         if (now != last) Debug.Log($"PLAY {Time.unscaledTime:0.00} {last = now}");
     }
+
+    /// Which page is open and where its buttons are, once it stands still.
+    void Page()
+    {
+        var top = Ui.Top; string name = !top ? "none" : top.Ready && !Curtain.Busy ? top.name : page; if (name == page) return; page = name;
+        Debug.Log($"PLAY page {name}{(top ? string.Concat(top.GetComponentsInChildren<UiButton>().Where(b => b.isActiveAndEnabled).Select(b => { var t = (RectTransform)b.transform; Vector2 p = t.TransformPoint(t.rect.center); return $" {b.name} {p.x:0},{Screen.height - p.y:0}"; })) : "")}");
+    }
+    string page = "";
 
     IEnumerator Start()
     {
@@ -58,7 +66,7 @@ public class Benchmark : MonoBehaviour
             Quality.Set(level); Application.targetFrameRate = fps; SceneManager.LoadScene($"Level_{int.Parse(number):00}");
             yield return null; yield return null;
             var rider = FindAnyObjectByType<CheeseRider>();
-            var bot = rider.gameObject.AddComponent<AutoPlay>(); bot.benchmark = true;
+            var bot = rider.gameObject.AddComponent<AutoPlay>(); bot.benchmark = true; rider.GetComponent<TouchInput>().Fed = true;      // the touch controls are drawn as for a player
             yield return new WaitForSecondsRealtime(2);                          // shaders and shadows settle first
             using var draws = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count");
             using var tris = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count");

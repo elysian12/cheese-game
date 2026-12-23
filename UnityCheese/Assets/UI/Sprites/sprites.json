@@ -1,0 +1,148 @@
+{
+"items": [
+{
+"name": "btn_gold",
+"border": [
+64,
+68,
+64,
+64
+]
+},
+{
+"name": "btn_blue",
+"border": [
+64,
+68,
+64,
+64
+]
+},
+{
+"name": "btn_green",
+"border": [
+64,
+68,
+64,
+64
+]
+},
+{
+"name": "btn_cream",
+"border": [
+64,
+68,
+64,
+64
+]
+},
+{
+"name": "btn_red",
+"border": [
+64,
+68,
+64,
+64
+]
+},
+{
+"name": "btn_grey",
+"border": [
+64,
+68,
+64,
+64
+]
+},
+{
+"name": "panel",
+"border": [
+92,
+92,
+92,
+92
+]
+},
+{
+"name": "card",
+"border": [
+44,
+44,
+44,
+44
+]
+},
+{
+"name": "card_on",
+"border": [
+44,
+44,
+44,
+44
+]
+},
+{
+"name": "hud",
+"border": [
+54,
+54,
+54,
+54
+]
+},
+{
+"name": "bubble",
+"border": [
+60,
+60,
+60,
+60
+]
+},
+{
+"name": "ribbon",
+"border": [
+120,
+60,
+120,
+60
+]
+},
+{
+"name": "white",
+"border": [
+8,
+8,
+8,
+8
+]
+},
+{
+"name": "pill",
+"border": [
+31,
+31,
+31,
+31
+]
+},
+{
+"name": "track",
+"border": [
+30,
+22,
+30,
+22
+]
+},
+{
+"name": "fill",
+"border": [
+30,
+22,
+30,
+22
+]
+}
+]
+}

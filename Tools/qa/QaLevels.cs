@@ -116,7 +116,7 @@ public partial class QaProbe
     static string Now => SceneManager.GetActiveScene().name;
     static void Call(string method, params object[] a) => typeof(LevelFlow).GetMethod(method, Any).Invoke(F, a);
     IEnumerator Until(Func<bool> ok, float most = 8) { for (float end = Time.realtimeSinceStartup + most; !ok() && Time.realtimeSinceStartup < end;) yield return null; yield return null; yield return null; }
-    IEnumerator Rolling() => Until(() => F && R && !R.hold && !(bool)typeof(LevelFlow).GetField("loading", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null));
+    IEnumerator Rolling() => Until(() => F && R && !R.hold && !Curtain.Busy);
     IEnumerator FinishIn(float time)
     {
         var r = R; r.autopilot = true; r.runTime = time; var d = FindObjectsByType<Platform>().First(p => p.finish); Put(r, d.transform.position + Vector3.up * .55f, d.transform.eulerAngles.y); yield return Until(() => r.finished, 3);
@@ -125,7 +125,7 @@ public partial class QaProbe
 
     IEnumerator Flow()
     {
-        if (!F) SceneManager.LoadScene("Level_01"); yield return Until(() => F); var c = F.catalog; int n = c.levels.Length;
+        if (!F) { yield return new WaitForSecondsRealtime(.5f); if (!Second) SceneManager.LoadScene("Level_01"); else { yield return Until(() => U.menu.Ready); Check("After a restart: menu offers to continue", U.play.label.text == "Continue", U.where.text); Tap(U.play); } } yield return Until(() => F); var c = F.catalog; int n = c.levels.Length;
         if (Second)
         {
             yield return Until(() => Now == c.levels[^1].Scene);
@@ -140,19 +140,19 @@ public partial class QaProbe
         Check("Level names and numbers", c.levels.Select((l, i) => l.number == i + 1 && l.id != "" && Application.CanStreamedLevelBeLoaded(l.Scene)).All(x => x) && c.levels.Select(l => l.id).Distinct().Count() == n, $"{n} levels: {string.Join(", ", c.levels.Select(l => l.id))}");
         Check("First level only at the start", Progress.Open(c, 0) && !Progress.Open(c, 1), "");
         bool held = R.hold; float t0 = Time.time; yield return Rolling(); Check("Countdown holds the wheel", held && R.runTime < .2f, $"rolled after {Time.time - t0:F1} s");
-        Call("Pick", n > 2 ? 2 : n - 1); yield return Until(() => Now != "Level_01", 1.5f); Check("Locked level refuses", Now == "Level_01", Now);
-        yield return FinishIn(50); float first = Progress.Best(c.levels[0]); Check("Finish saves the time", Mathf.Abs(first - 50) < .5f && R.finishText.Contains("New best"), $"{first:F2} s: {R.finishText.Replace('\n', ' ')}");
+        LevelFlow.Play(n > 2 ? 2 : n - 1); yield return Until(() => Now != "Level_01", 1.5f); Check("Locked level refuses", Now == "Level_01", Now);
+        yield return FinishIn(50); float first = Progress.Best(c.levels[0]); Check("Finish saves the time", Mathf.Abs(first - 50) < .5f && LevelFlow.result.record, $"{first:F2} s");
         if (n > 1) Check("Finish opens the next level, not the one after", Progress.Open(c, 1) && (n < 3 || !Progress.Open(c, 2)), "");
         var was = R; LevelFlow.Restart(); yield return Until(() => R && R != was); bool waits = R.hold; yield return Rolling(); Check("Restart: same level, no countdown", Now == "Level_01" && !waits && R.runTime < 1 && R.falls == 0, $"{Now}, clock {R.runTime:F2}");
-        yield return FinishIn(60); Check("A slower time is not saved", Progress.Best(c.levels[0]) == first && !R.finishText.Contains("New best"), $"best {Progress.Best(c.levels[0]):F2}: {R.finishText.Replace('\n', ' ')}");
+        yield return FinishIn(60); Check("A slower time is not saved", Progress.Best(c.levels[0]) == first && !LevelFlow.result.record, $"best {Progress.Best(c.levels[0]):F2}");
         yield return Again(); yield return FinishIn(40); Check("A faster time is saved", Mathf.Abs(Progress.Best(c.levels[0]) - 40) < .5f, $"{Progress.Best(c.levels[0]):F2}");
         var order = new List<string>(); bool right = true;
         for (int i = 1; i < n; i++)
         {
-            Call("Open", i); yield return Until(() => Now == c.levels[i].Scene); right &= R.hold; yield return Rolling(); right &= Now == c.levels[i].Scene && Progress.Last == Now && (i + 1 >= n || !Progress.Open(c, i + 1));
+            LevelFlow.Play(i); yield return Until(() => Now == c.levels[i].Scene); right &= R.hold; yield return Rolling(); right &= Now == c.levels[i].Scene && Progress.Last == Now && (i + 1 >= n || !Progress.Open(c, i + 1));
             yield return FinishIn(50); right &= i + 1 >= n || Progress.Open(c, i + 1); order.Add($"{Now}{(right ? "" : "!")}");
         }
-        Check("Next level: right scene, countdown, opens in order", right, string.Join(" ", order)); Check("Last level says so", R.finishText.Contains("last level"), R.finishText.Replace('\n', ' '));
+        Check("Next level: right scene, countdown, opens in order", right, string.Join(" ", order)); Check("Last level says so", LevelFlow.result.last, "");
         Sound.SetVolume("Music", .4f); Sound.Muted = true;
         yield return Events();
     }

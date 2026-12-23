@@ -1,0 +1,44 @@
+<size=38><b>{title}</b></size>
+<color=#8F5729>Working title</color>
+
+<size=30>Music</size>
+"Carpe Diem" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+Changes: shortened to a loop, volume lowered
+
+"Glitter Blast" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+Changes: shortened to a loop, volume lowered
+
+"Umbrella Pants" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+Changes: silence at the end cut, volume lowered
+
+<size=30>Recordings from nature</size>
+Wind: "a gentle breeze, wind 4" by mario1298
+Birds: "Early summer, czech wood outside the camp" by J.Zazvurek
+Waterfall: "waterfall small stream nearby" by kyles
+From freesound.org, released under CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+
+<size=30>Sound effects</size>
+Finish jingle, bump, clatter, click and locked: Kenney (www.kenney.nl), released under CC0 1.0
+All other sounds were made for this game.
+
+<size=30>Lettering</size>
+Baloo 2 by Ek Type
+Copyright 2019 The Baloo 2 Project Authors
+https://github.com/EkType/Baloo2
+SIL Open Font License 1.1, full text below
+
+<size=30>Pictures, models and animation</size>
+Made for this game.
+
+<size=30>Made with</size>
+Unity. Unity is a trademark of Unity Technologies.
+
+<size=30>Font licence</size>
+<size=20>{ofl}</size>

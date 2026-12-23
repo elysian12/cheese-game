@@ -6,15 +6,15 @@ Every sound file in `UnityCheese/Assets/Audio` that comes from someone else, and
 
 | Item | Needed before | Status |
 |---|---|---|
-| Show the music credits below to players | Any public release, including a public test | **Open.** There is no credits screen yet |
-| Credit line for Kenney | Not required, recommended | Open |
+| Show the music credits below to players | Any public release, including a public test | **Done in Phase 09.** The Credits page (main menu, and Settings) shows them in full; its text is `UnityCheese/Assets/UI/Credits.txt` |
+| Credit line for Kenney | Not required, recommended | Done, on the same page |
 | 51 UI sound effects: the pack's readme names no licence, its page says CC0 | Release | Accepted on the page's statement; a saved copy of the page is recommended |
 
-Phase 07 (touch controls) added no audio. Last reviewed 23 December 2026.
+Phase 09 added four interface sounds, all made for this game. Last reviewed 23 December 2026.
 
 ## Must be credited in the game
 
-The three music tracks are CC BY 4.0. Commercial use is allowed as long as this text is shown to players (a credits screen is still to be built; until then the game must not be released without it). The first three lines of each credit are the wording incompetech.com gives. The last line is there because CC BY 4.0 asks for changes to be stated.
+The three music tracks are CC BY 4.0. Commercial use is allowed as long as this text is shown to players (the Credits page does; keep it in every release). The first three lines of each credit are the wording incompetech.com gives. The last line is there because CC BY 4.0 asks for changes to be stated.
 
 ```
 "Carpe Diem" Kevin MacLeod (incompetech.com)
@@ -69,7 +69,7 @@ The readme inside the 51 UI sounds pack does not name a licence. It allows perso
 
 ## Made for this game
 
-Computed from scratch by [`Tools/make_sounds.py`](Tools/make_sounds.py), with no outside material: `Roll_Wood`, `Wobble`, `Jump_1` to `Jump_3`, `Land_1` to `Land_4`, `HardLand_1` and `HardLand_2`, `Critical`, `Recover`, `Topple`, `Fall`, `Respawn`, `Checkpoint`, `Unlock`, `Count`, `Go`.
+Computed from scratch by [`Tools/make_sounds.py`](Tools/make_sounds.py), with no outside material: `Roll_Wood`, `Wobble`, `Jump_1` to `Jump_3`, `Land_1` to `Land_4`, `HardLand_1` and `HardLand_2`, `Critical`, `Recover`, `Topple`, `Fall`, `Respawn`, `Checkpoint`, `Unlock`, `Count`, `Go`, `Open`, `Close`, `Toggle`, `Star`.
 
 ## Left out
 

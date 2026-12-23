@@ -23,7 +23,7 @@ public partial class QaProbe : MonoBehaviour
     static void Boot()
     {
         if (Mode == "") return;
-        Application.runInBackground = true; LevelFlow.automated = Mode != "flow"; if (Mode == "flow") Guard();
+        Application.runInBackground = true; LevelFlow.automated = Mode is not ("flow" or "pages" or "ui" or "journey") && Level != "Menu"; if (Mode is "flow" or "ui") Guard();
         if (Mode is "trace" or "tests" or "capture" or "view" or "film" or "stills" or "thumbs") Time.captureFramerate = 60;      // fixed step: both versions get identical frames
         if (Mode == "perf" && Environment.GetEnvironmentVariable("QA_VSYNC") == null) { QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; }
         DontDestroyOnLoad(new GameObject("QaProbe").AddComponent<QaProbe>().gameObject);
@@ -32,9 +32,12 @@ public partial class QaProbe : MonoBehaviour
     IEnumerator Start()
     {
         yield return null;
-        if (Mode != "flow" && SceneManager.GetActiveScene().name != Level) { SceneManager.LoadScene(Level); yield return null; yield return null; }     // two updates later, exactly as when it was the app's first scene
+        if (Mode is not ("flow" or "pages" or "ui" or "journey") && SceneManager.GetActiveScene().name != Level) { SceneManager.LoadScene(Level); yield return null; yield return null; }     // two updates later, exactly as when it was the app's first scene
         if (Mode == "levels") yield return Levels();
         if (Mode == "flow") yield return Flow();
+        if (Mode == "pages") yield return Pages();
+        if (Mode == "ui") yield return Interface();
+        if (Mode == "journey") yield return Journey();
         if (Mode == "trace") yield return Trace();
         if (Mode == "tests") yield return Tests();
         if (Mode == "perf") yield return Perf();
@@ -163,12 +166,14 @@ public partial class QaProbe : MonoBehaviour
     // ---- uncapped bot ride ----
     IEnumerator Perf()
     {
+        if (Level == "Menu") { yield return Ready(U.menu); if (Environment.GetEnvironmentVariable("QA_PAGE") == "map") { Ui.Show(U.map); yield return Ready(U.map); } }
+        if (TouchInput.Shown && Level != "Menu") R.GetComponent<TouchInput>().Fed = true;                 // with "-touch buttons" the controls are drawn as for a player
         foreach (var s in new[] { $"device {SystemInfo.deviceModel}, {SystemInfo.processorType}, {SystemInfo.systemMemorySize} MB, {SystemInfo.operatingSystem}", $"gpu {SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsDeviceType}, {SystemInfo.graphicsDeviceVersion}",
             $"unity {Application.unityVersion}, debug build {Debug.isDebugBuild}, {Screen.width}x{Screen.height}, display {Screen.currentResolution.refreshRateRatio.value:F0} Hz, quality {QualitySettings.names[QualitySettings.GetQualityLevel()]}, vsync {QualitySettings.vSyncCount}, graphics jobs/threading {SystemInfo.renderingThreadingMode}" }) Line(s);
         (string, ProfilerRecorder) Rec(ProfilerCategory c, string n) => (n, ProfilerRecorder.StartNew(c, n));
         var rec = new List<(string n, ProfilerRecorder r)>();
         foreach (var n in new[] { "Draw Calls Count", "Batches Count", "SetPass Calls Count", "Triangles Count", "Vertices Count", "Shadow Casters Count", "Used Textures Count", "Used Textures Bytes", "Render Textures Count", "Render Textures Bytes" }) rec.Add(Rec(ProfilerCategory.Render, n));
-        foreach (var n in new[] { "Total Used Memory", "Total Reserved Memory", "Gfx Used Memory", "GC Used Memory", "System Used Memory", "App Resident Memory", "Texture Memory", "Texture Count", "Mesh Memory", "Mesh Count", "Material Count" }) rec.Add(Rec(ProfilerCategory.Memory, n));
+        foreach (var n in new[] { "Total Used Memory", "Total Reserved Memory", "Gfx Used Memory", "GC Used Memory", "GC Allocated In Frame", "System Used Memory", "App Resident Memory", "Texture Memory", "Texture Count", "Mesh Memory", "Mesh Count", "Material Count" }) rec.Add(Rec(ProfilerCategory.Memory, n));
         float t0 = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup < t0 + 2) yield return null;
         bool party = Environment.GetEnvironmentVariable("QA_FROM") is { };               // QA_FROM = deck near the end: only the five seconds after the finish are measured
         if (party) { var bot = R.GetComponent<AutoPlay>(); var d = Find(bot, Environment.GetEnvironmentVariable("QA_FROM")); Put(R, d.transform.position - d.transform.forward * (d.length / 2 - 1.5f) + Vector3.up * .53f, d.transform.eulerAngles.y); R.speed = R.settings.cruiseSpeed; bot.at = bot.Where(d); bot.benchmark = true; while (!R.finished) yield return null; t0 = Time.realtimeSinceStartup - Num("QA_SECS", 90) + 5; }

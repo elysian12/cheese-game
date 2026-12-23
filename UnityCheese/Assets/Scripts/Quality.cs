@@ -16,9 +16,14 @@ public class Quality : MonoBehaviour
     {
         string[] args = Environment.GetCommandLineArgs();
         int at = Array.IndexOf(args, "-quality");
-        if (at >= 0 && at + 1 < args.Length) Set(args[at + 1]);
+        usual = QualitySettings.names[QualitySettings.GetQualityLevel()];
+        if (at >= 0 && at + 1 < args.Length) Set(args[at + 1]); else if (Controls.quality != "") Set(Controls.quality);
         if (Application.isMobilePlatform) Application.targetFrameRate = Controls.fps;
     }
+
+    static string usual;
+    /// The player's choice, at once. Empty: back to what suits the device.
+    public static void Use(string name) { Set(name == "" ? usual : name); var q = FindAnyObjectByType<Quality>(); if (q) q.Awake(); }
 
     public static void Set(string name)
     {

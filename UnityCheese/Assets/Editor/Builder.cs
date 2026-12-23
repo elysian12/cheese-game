@@ -80,7 +80,8 @@ public static class Builder
             var wrong = LevelLayout.Check(level); if (wrong.Count > 0) throw new Exception($"{level.title}: {string.Join("; ", wrong)}");
             BuildScene(LevelDir + level.Scene + ".unity", LevelLayout.Place(level).Select(p => Ready(p)).ToArray(), Isles(level), all, file);
         }
-        EditorBuildSettings.scenes = levels.Select(l => new EditorBuildSettingsScene(Path.ChangeExtension(l, ".unity"), true)).ToArray();
+        UiBuilder.Build(); MenuScene();
+        EditorBuildSettings.scenes = levels.Select(l => Path.ChangeExtension(l, ".unity")).Prepend(MenuPath).Select(p => new EditorBuildSettingsScene(p, true)).ToArray();
         if (Environment.GetEnvironmentVariable("CHEESE_LEGACY") == "1") Legacy();    // test copies only: the approved Phase 06 course, to compare the ride with its reference
         AssetDatabase.SaveAssets();
         Debug.Log("CHEESE levels built");
@@ -112,6 +113,19 @@ public static class Builder
             Vector3 at = p.pos + Quaternion.Euler(0, p.yaw, 0) * new Vector3(i.right, i.up, i.forward);
             return new D { mesh = i.mesh, x = at.z, y = at.x, z = at.y, yaw = p.yaw + i.yaw, scale = i.scale };
         }).ToArray();
+    }
+
+    const string MenuPath = "Assets/Levels/Menu.unity";
+    /// Behind the main menu: one deck with the mouse on its wheel, and the prettiest islands where the menu's camera looks. Same parts, light and quality levels as a real level.
+    static void MenuScene()
+    {
+        D I(string mesh, float right, float up, float ahead, float yaw, float scale = 1) => new() { mesh = mesh.Contains("Balloon") ? mesh : "SM_Isle" + mesh, x = ahead, y = right, z = up, yaw = yaw, scale = scale };
+        var lamps = new[] { -1, 1 }.SelectMany(s => new[] { -5.5f, 5.5f }.Select(z => new D { mesh = "SM_Lantern", x = z, y = s * 4.62f, yaw = s < 0 ? 0 : 180, scale = 1 })).ToArray();
+        var deck = new Stop { name = "Deck", mesh = "SM_Platform_1200x900", key = "SM_Platform_1200x900_checkpoint", pos = Vector3.zero, turn = Quaternion.identity, length = 12, width = 9, checkpoint = true, props = lamps };
+        BuildScene(MenuPath, new[] { deck }, new[] { I("Mill", -13, -3, -24, 20), I("Village", 12, -4, -34, 0), I("GreatWheel", -36, -1, -48, 30), I("Grove", 1, -6, -58, 0), I("Hall", 34, 0, -70, 0, 1.6f), I("Orchard", 24, -3, -20, -30), I("Balloon", -4, 9, -46, 0), I("Balloon", 18, 14, -62, 0), I("Balloon", -24, 12, -36, 0) }, null, null);
+        var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene(); var rider = UnityEngine.Object.FindAnyObjectByType<CheeseRider>(); rider.transform.position = new Vector3(0, .5f, -1.5f); rider.settings = rider.presets[0];
+        foreach (var c in new Component[] { rider.GetComponent<TouchInput>(), rider.GetComponent<KeyboardInput>(), rider.cam.GetComponent<RideCamera>() }) UnityEngine.Object.DestroyImmediate(c);
+        var stage = new GameObject("Stage").AddComponent<MenuStage>(); stage.rider = rider; stage.cam = rider.cam; EditorSceneManager.SaveScene(scene, MenuPath);
     }
 
     static void Legacy()

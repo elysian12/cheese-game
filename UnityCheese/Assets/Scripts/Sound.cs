@@ -95,7 +95,7 @@ public class Sound : MonoBehaviour
         if (rider) rider.Happened -= OnRide;
         rider = FindAnyObjectByType<CheeseRider>(); CancelInvoke(nameof(Unduck)); cheer = 1;
         if (rider) rider.Happened += OnRide;
-        var flow = FindAnyObjectByType<LevelFlow>(); if (flow && flow.level) Music(flow.level.music);
+        var flow = FindAnyObjectByType<LevelFlow>(); if (flow && flow.level) Music(flow.level.music); else if (FindAnyObjectByType<MenuStage>() is { } menu && menu) Music(menu.music);
     }
 
     void OnRide(RideEvent what, float amount)

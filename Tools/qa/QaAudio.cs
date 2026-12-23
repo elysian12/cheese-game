@@ -10,6 +10,7 @@ public class QaAudio : MonoBehaviour {
   void Check(string n,bool ok){ Say((ok?"PASS ":"FAIL ")+n); }
   void LateUpdate(){ if(!rec) return; int n=AudioRenderer.GetSampleCountForCaptureFrame(); using var b=new NativeArray<float>(n*2,Allocator.Temp); if(AudioRenderer.Render(b)) foreach(var x in b) wav.Write(x); }
   IEnumerator Start(){
+    while(!FindAnyObjectByType<LevelFlow>()) yield return null; yield return null;                     // the app starts in the menu now
     dir=Environment.GetEnvironmentVariable("AUDIO_OUT"); o=new StreamWriter(dir+"/audio.txt"); wav=new BinaryWriter(File.Create(dir+"/mix.f32")); s=FindAnyObjectByType<Sound>();
     Say($"rate {AudioSettings.outputSampleRate} mode {AudioSettings.speakerMode} dsp {AudioSettings.GetConfiguration().dspBufferSize} real {AudioSettings.GetConfiguration().numRealVoices}");
     Application.targetFrameRate=60; Time.captureFramerate=60; AudioRenderer.Start(); rec=true;

@@ -18,9 +18,9 @@ The wheel rolls by itself. Leaning steers it, but lean too far and you topple. A
 | Space | Jump |
 | R | Restart the level |
 | N | Next level, after the finish |
-| Tab | Developer panel: pick a level, open all levels, set volumes |
+| Esc | Pause; back one page in the menus |
 
-On a phone there are three control schemes, chosen on the pause screen:
+On a phone there are three control schemes, chosen at the first start and under **Settings**:
 
 | Scheme | Steer | Faster and slower | Jump |
 |---|---|---|---|
@@ -28,9 +28,9 @@ On a phone there are three control schemes, chosen on the pause screen:
 | Joystick | Push the stick sideways | Push it up or down | JUMP |
 | Tilt | Tilt the phone | GO and BRAKE | JUMP |
 
-The pause screen also has sensitivity, dead zone, button strength, left-handed layout, vibration, 30 or 60 fps, reduced motion, reduced effects, volumes and levels.
+**Settings** (main menu or pause) also has sensitivity, dead zone, button visibility, left-handed layout, vibration, graphics quality, 30 or 60 fps, reduced motion, reduced effects and volumes.
 
-Finishing a level opens the next one. Best times, progress and volumes are saved on the device.
+Finishing a level opens the next one. Up to three stars (for finishing, for two falls at most, for the time) are only for show. Best times, stars and settings are saved on the device.
 
 | Level | New skill |
 |---|---|
@@ -57,7 +57,7 @@ Finishing a level opens the next one. Best times, progress and volumes are saved
 
 1. Install **Unity 6000.6.7f1**. Add Android Build Support if you want the Android build.
 2. In Unity Hub, add the `UnityCheese` folder as a project and open it.
-3. Open `Assets/Levels/Level_01.unity` and press Play. The game opens the level you played last; the Tab panel takes you to any other.
+3. Open `Assets/Levels/Menu.unity` and press Play.
 
 To build the Mac app from a terminal, close the project in Unity and run:
 
@@ -105,7 +105,7 @@ Each level is a list of decks and islands in `UnityCheese/Assets/Levels/Level_XX
 
 ## Sound and licences
 
-Sounds are tuned in `UnityCheese/Assets/Resources/SoundBank.asset`. The music is by Kevin MacLeod (incompetech.com) under CC BY 4.0, and **must be credited in the game before it is released**. [ThirdPartyAudioLicenses.md](ThirdPartyAudioLicenses.md) lists every source and the exact wording.
+Sounds are tuned in `UnityCheese/Assets/Resources/SoundBank.asset`. The music is by Kevin MacLeod (incompetech.com) under CC BY 4.0, and is credited on the game's **Credits** page. [ThirdPartyAudioLicenses.md](ThirdPartyAudioLicenses.md) lists every source and the exact wording.
 
 ## What's in the repository
 
@@ -121,4 +121,8 @@ Sounds are tuned in `UnityCheese/Assets/Resources/SoundBank.asset`. The music is
 
 ## Status
 
-All ten levels are playable on a Mac and on Android with touch controls. So far Android has only been tested in an emulator. Still to do: testing on a real phone, menus and a credits screen, and character animation.
+All ten levels are playable on a Mac and on Android with touch controls. So far Android has only been tested in an emulator. Still to do: testing on a real phone, and the final name and logo.
+
+## Change the interface
+
+The name, tagline and logo are in `UnityCheese/Assets/UI/Brand.asset` (**Cheese Rider** is a working title). `Tools/make_ui.py` draws the panels, buttons and icons; `UnityCheese/Assets/Editor/UiBuilder.cs` builds every page from them. After a change choose **Cheese > Rebuild interface** in Unity.

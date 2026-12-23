@@ -213,4 +213,48 @@ MonoBehaviour:
     rest: 0.08
     most: 2
     priority: 20
+  - cue: 16
+    clips:
+    - {fileID: 8300000, guid: 24ad90fa3a18e402e8aa208ff14fa991, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -68705424798767945, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.4
+    volumeSpread: 0.03
+    pitchSpread: 0
+    rest: 0.08
+    most: 3
+    priority: 20
+  - cue: 17
+    clips:
+    - {fileID: 8300000, guid: 81bb7981c89a447189ef7f823d7b6c9f, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -68705424798767945, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.4
+    volumeSpread: 0.03
+    pitchSpread: 0
+    rest: 0.08
+    most: 3
+    priority: 20
+  - cue: 18
+    clips:
+    - {fileID: 8300000, guid: 752d89b03ca0446b0a384bf04a858f20, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -68705424798767945, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.45
+    volumeSpread: 0.03
+    pitchSpread: 0
+    rest: 0.07
+    most: 3
+    priority: 20
+  - cue: 19
+    clips:
+    - {fileID: 8300000, guid: 8691ef876fd1b4341a389e9814404586, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -68705424798767945, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.6
+    volumeSpread: 0.03
+    pitchSpread: 0
+    rest: 0.1
+    most: 3
+    priority: 20
   voices: 12

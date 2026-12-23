@@ -68,6 +68,10 @@ save("Checkpoint", mix((0, glock(72)), (.1, glock(76)), (.2, glock(79)), (.2, .4
 save("Unlock", mix(*[(.08*k, glock(n_, 1.3)*(.6+.08*k)) for k, n_ in enumerate((67, 72, 76, 79, 84))], *[(.42+.05*k, .16*glock(91+int(rng.integers(0, 8)), .6)) for k in range(8)]), .7)
 save("Count", marimba(67, .45), .7); save("Go", mix((0, marimba(72, .7)), (0, .7*marimba(76, .7)), (0, .6*marimba(79, .7)), (0, .3*glock(84, .8))), .8)
 
+# ---------- the interface ----------
+save("Open", fade(mix((0, .5*glide(260, 620, .13)*np.exp(-t(.13)*14)), (.05, .5*marimba(79, .3, .6))), .004), .5); save("Close", fade(mix((0, .5*glide(560, 250, .12)*np.exp(-t(.12)*14)), (.04, .4*marimba(72, .28, .6))), .004), .45)
+save("Toggle", mix((0, knock(620, .1, .6)), (.012, .5*marimba(84, .22, .5))), .45); save("Star", mix((0, glock(79, 1.2)), (.045, .7*glock(86, 1.1)), (0, .35*marimba(67, .5)), *[(.09+.04*k, .1*glock(98+k*2, .4)) for k in range(4)]), .65)
+
 # ---------- cut from recordings ----------
 def loop(x, start, length, over=1.5):
     """The end melts into the beginning, equal power."""

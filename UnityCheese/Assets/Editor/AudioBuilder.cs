@@ -25,6 +25,9 @@ public static class AudioBuilder
         var mixer = AssetDatabase.LoadAssetAtPath<AudioMixer>(MixerPath); if (!mixer) mixer = Mixer();
         foreach (string g in Sound.Groups) if (!mixer.GetFloat(g, out _)) throw new Exception($"the mixer does not expose {g}");
         if (!AssetDatabase.LoadAssetAtPath<SoundBank>(BankPath)) Bank(mixer);
+        var bank = AssetDatabase.LoadAssetAtPath<SoundBank>(BankPath);                      // sounds that came later join a bank somebody may have tuned
+        foreach (var (cue, volume, rest) in new[] { (Cue.Open, .4f, .08f), (Cue.Close, .4f, .08f), (Cue.Toggle, .45f, .07f), (Cue.Star, .6f, .1f) }) if (!bank.cues.Any(c => c.cue == cue))
+        { bank.cues = bank.cues.Append(new SoundBank.Entry { cue = cue, volume = volume, priority = 20, clips = new[] { Clip(cue.ToString()) }, group = bank.ui, pitchSpread = 0, volumeSpread = .03f, rest = rest, most = 3 }).ToArray(); EditorUtility.SetDirty(bank); }
         AssetDatabase.SaveAssets();
         Debug.Log("CHEESE audio built");
     }

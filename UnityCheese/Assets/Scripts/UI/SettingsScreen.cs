@@ -1,0 +1,59 @@
+using System;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+
+/// Settings, the same page from the menu and from a paused ride. Every change counts and is kept at once.
+public class SettingsScreen : MonoBehaviour
+{
+    public UiButton[] tabs; public UiButton about; public Sprite tabOn, tabOff; public RectTransform list; public ScrollRect scroll; public UiRow slide, flip, choose, press;
+    public Sprite iSteer, iSense, iDead, iSee, iHand, iBuzz, iTarget, iReset, iSound, iMusic, iEffects, iNature, iQuality, iFps, iCalm, iPlain, iKeys;
+    int page;
+
+    void Start()
+    {
+        for (int i = 0; i < tabs.Length; i++) { int k = i; tabs[i].onClick.AddListener(() => { page = k; Fill(); }); }
+        about.onClick.AddListener(() => Ui.Show(Ui.It.credits)); var me = GetComponent<UiScreen>(); me.Opening += Fill; if (me.Shown) Fill();
+    }
+
+    UiRow Row(UiRow kind, Sprite sign, string name) => Instantiate(kind, list).Name(sign, name);
+
+    void Fill()
+    {
+        for (int i = list.childCount - 1; i >= 0; i--) { var c = list.GetChild(i); c.SetParent(null); Destroy(c.gameObject); }
+        for (int i = 0; i < tabs.Length; i++) tabs[i].image.sprite = i == page ? tabOn : tabOff;
+        if (page == 0) ControlsPage(); if (page == 1) SoundPage(); if (page == 2) DisplayPage(); scroll.verticalNormalizedPosition = 1;
+    }
+
+    void ControlsPage()
+    {
+        if (!TouchInput.Shown) foreach (var (k, what) in new[] { ("A  D", "Lean and turn"), ("W  S", "Faster, slower"), ("Space", "Jump"), ("R", "Start again"), ("Esc", "Pause") }) Row(slide, iKeys, what).Fixed(k);
+        else
+        {
+            int s = (int)Controls.scheme; Row(choose, iSteer, "Steering").Choose(new[] { "Buttons", "Joystick", "Tilt" }, s, i => { Controls.scheme = (Scheme)i; if (i == 2) Controls.calibrated = false; Controls.Save(); Fill(); });
+            Row(slide, iSense, "Sensitivity").Slide(Controls.sense[s], .5f, s == 0 ? 1 : 1.5f, v => { Controls.sense[s] = v; Controls.Save(); });
+            if (s > 0) Row(slide, iDead, "Dead zone").Slide(Controls.dead, 0, .3f, v => { Controls.dead = v; Controls.Save(); });
+            if (s == 2) Row(press, iTarget, "Hold the phone comfortably, then set the middle").Choose(new[] { "Set middle" }, -1, _ => { if (TouchInput.It) TouchInput.It.Calibrate(); else Controls.calibrated = false; });
+            Row(slide, iSee, "Button visibility").Slide(Controls.opacity, .2f, 1, v => { Controls.opacity = v; Controls.Save(); });
+            Row(flip, iHand, "Left-handed").Switch(Controls.left, v => { Controls.left = v; Controls.Save(); });
+            Row(flip, iBuzz, "Vibration").Switch(Controls.haptics, v => { Controls.haptics = v; Controls.Save(); Haptics.Tap(); });
+        }
+        Row(press, iReset, "Back to the standard settings").Choose(new[] { "Reset" }, -1, _ => { Controls.Reset(); Quality.Use(Controls.quality); Application.targetFrameRate = Application.isMobilePlatform ? Controls.fps : -1; Fill(); });
+    }
+
+    void SoundPage()
+    {
+        Row(flip, iSound, "Sound").Switch(!Sound.Muted, v => Sound.Muted = !v);
+        void Level(Sprite sign, string name, params string[] groups) => Row(slide, sign, name).Slide(Sound.Volume(groups[0]), 0, 1, v => { foreach (var g in groups) Sound.SetVolume(g, v); });
+        Level(iSound, "Overall volume", "Master"); Level(iMusic, "Music", "Music"); Level(iEffects, "Effects", "SFX", "UI"); Level(iNature, "Wind and birds", "Ambience");
+    }
+
+    void DisplayPage()
+    {
+        string[] names = QualitySettings.names.Where(n => n != "Desktop" || !Application.isMobilePlatform).ToArray();
+        Row(choose, iQuality, "Graphics").Choose(names.Select(n => n == "Desktop" ? "Best" : n).ToArray(), Array.IndexOf(names, QualitySettings.names[QualitySettings.GetQualityLevel()]), i => { Controls.quality = names[i]; Controls.Save(); Quality.Use(names[i]); });
+        if (Application.isMobilePlatform || TouchInput.Shown) Row(choose, iFps, "Frames per second").Choose(new[] { "30", "60" }, Controls.fps == 30 ? 0 : 1, i => { Controls.fps = i == 0 ? 30 : 60; Application.targetFrameRate = Controls.fps; Controls.Save(); });
+        Row(flip, iCalm, "Reduced motion").Switch(Controls.calm, v => { Controls.calm = v; Controls.Save(); });
+        Row(flip, iPlain, "Reduced effects").Switch(Controls.plain, v => { Controls.plain = v; Controls.Save(); });
+    }
+}

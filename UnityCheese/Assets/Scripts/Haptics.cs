@@ -4,10 +4,12 @@ using UnityEngine;
 public class Haptics : MonoBehaviour
 {
     const int Tick = 4, Key = 3, Context = 6, Long = 0, Confirm = 16;     // android.view.HapticFeedbackConstants
-    float restUntil;
+    static float restUntil;
 #if UNITY_ANDROID && !UNITY_EDITOR
     static AndroidJavaObject activity, view; static int api;
 #endif
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void Clear() => restUntil = 0;
 
     void Start() => GetComponent<CheeseRider>().Happened += Ridden;
 
@@ -24,7 +26,10 @@ public class Haptics : MonoBehaviour
     }
     void Second() { restUntil = 0; Buzz(Confirm); }
 
-    void Buzz(int kind)
+    /// A button of the interface goes down.
+    public static void Tap() => Buzz(Tick);
+
+    static void Buzz(int kind)
     {
         if (!Controls.haptics || LevelFlow.automated || Time.unscaledTime < restUntil) return;
         restUntil = Time.unscaledTime + .06f;
