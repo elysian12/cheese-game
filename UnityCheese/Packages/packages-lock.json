@@ -1,5 +1,46 @@
 {
   "dependencies": {
+    "com.google.ads.mobile": {
+      "version": "file:Google/com.google.ads.mobile-11.8.0.tgz",
+      "depth": 0,
+      "source": "local-tarball",
+      "dependencies": {
+        "com.unity.external-dependency-manager": "2.1.1",
+        "com.unity.modules.androidjni": "1.0.0"
+      }
+    },
+    "com.google.external-dependency-manager": {
+      "version": "file:com.google.external-dependency-manager",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.unity.external-dependency-manager": "2.1.1"
+      }
+    },
+    "com.google.firebase.analytics": {
+      "version": "file:Google/com.google.firebase.analytics-14.3.0.tgz",
+      "depth": 0,
+      "source": "local-tarball",
+      "dependencies": {
+        "com.google.firebase.app": "14.3.0"
+      }
+    },
+    "com.google.firebase.app": {
+      "version": "file:Google/com.google.firebase.app-14.3.0.tgz",
+      "depth": 0,
+      "source": "local-tarball",
+      "dependencies": {
+        "com.google.external-dependency-manager": "1.2.190"
+      }
+    },
+    "com.google.firebase.remote-config": {
+      "version": "file:Google/com.google.firebase.remote-config-14.3.0.tgz",
+      "depth": 0,
+      "source": "local-tarball",
+      "dependencies": {
+        "com.google.firebase.app": "14.3.0"
+      }
+    },
     "com.unity.2d.sprite": {
       "version": "1.0.0",
       "depth": 0,
@@ -53,6 +94,15 @@
       "depth": 1,
       "source": "builtin",
       "dependencies": {}
+    },
+    "com.unity.external-dependency-manager": {
+      "version": "2.1.1",
+      "depth": 0,
+      "source": "registry",
+      "dependencies": {
+        "com.unity.modules.uielements": "1.0.0"
+      },
+      "url": "https://packages.unity.com"
     },
     "com.unity.graph-authoring": {
       "version": "1.0.0",

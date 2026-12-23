@@ -1,0 +1,2 @@
+# Pace.cs calls steady() by name: the shrinker cannot see that. Google's plugins bring their own rules.
+-keep class com.cheeserider.game.** { *; }

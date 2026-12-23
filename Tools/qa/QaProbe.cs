@@ -23,7 +23,7 @@ public partial class QaProbe : MonoBehaviour
     static void Boot()
     {
         if (Mode == "") return;
-        Application.runInBackground = true; LevelFlow.automated = Mode is not ("flow" or "pages" or "ui" or "journey") && Level != "Menu"; if (Mode is "flow" or "ui") Guard();
+        Application.runInBackground = true; LevelFlow.automated = Mode is not ("flow" or "pages" or "ui" or "journey" or "money") && Level != "Menu"; if (Mode is "flow" or "ui" or "money") Guard(); Dressed();
         if (Mode is "trace" or "tests" or "capture" or "view" or "film" or "stills" or "thumbs") Time.captureFramerate = 60;      // fixed step: both versions get identical frames
         if (Mode == "perf" && Environment.GetEnvironmentVariable("QA_VSYNC") == null) { QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; }
         DontDestroyOnLoad(new GameObject("QaProbe").AddComponent<QaProbe>().gameObject);
@@ -32,12 +32,13 @@ public partial class QaProbe : MonoBehaviour
     IEnumerator Start()
     {
         yield return null;
-        if (Mode is not ("flow" or "pages" or "ui" or "journey") && SceneManager.GetActiveScene().name != Level) { SceneManager.LoadScene(Level); yield return null; yield return null; }     // two updates later, exactly as when it was the app's first scene
+        if (Mode is not ("flow" or "pages" or "ui" or "journey" or "money") && SceneManager.GetActiveScene().name != Level) { SceneManager.LoadScene(Level); yield return null; yield return null; }     // two updates later, exactly as when it was the app's first scene
         if (Mode == "levels") yield return Levels();
         if (Mode == "flow") yield return Flow();
         if (Mode == "pages") yield return Pages();
         if (Mode == "ui") yield return Interface();
         if (Mode == "journey") yield return Journey();
+        if (Mode == "money") yield return Money();
         if (Mode == "trace") yield return Trace();
         if (Mode == "tests") yield return Tests();
         if (Mode == "perf") yield return Perf();

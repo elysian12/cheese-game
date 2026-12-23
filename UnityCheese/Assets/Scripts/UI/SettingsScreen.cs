@@ -7,7 +7,7 @@ using UnityEngine.UI;
 public class SettingsScreen : MonoBehaviour
 {
     public UiButton[] tabs; public UiButton about; public Sprite tabOn, tabOff; public RectTransform list; public ScrollRect scroll; public UiRow slide, flip, choose, press;
-    public Sprite iSteer, iSense, iDead, iSee, iHand, iBuzz, iTarget, iReset, iSound, iMusic, iEffects, iNature, iQuality, iFps, iCalm, iPlain, iKeys;
+    public Sprite iSteer, iSense, iDead, iSee, iHand, iBuzz, iTarget, iReset, iSound, iMusic, iEffects, iNature, iQuality, iFps, iCalm, iPlain, iKeys, iStats, iPrivacy;
     int page;
 
     void Start()
@@ -22,7 +22,7 @@ public class SettingsScreen : MonoBehaviour
     {
         for (int i = list.childCount - 1; i >= 0; i--) { var c = list.GetChild(i); c.SetParent(null); Destroy(c.gameObject); }
         for (int i = 0; i < tabs.Length; i++) tabs[i].image.sprite = i == page ? tabOn : tabOff;
-        if (page == 0) ControlsPage(); if (page == 1) SoundPage(); if (page == 2) DisplayPage(); scroll.verticalNormalizedPosition = 1;
+        if (page == 0) ControlsPage(); if (page == 1) SoundPage(); if (page == 2) DisplayPage(); if (page == 3) PrivacyPage(); scroll.verticalNormalizedPosition = 1;
     }
 
     void ControlsPage()
@@ -47,6 +47,14 @@ public class SettingsScreen : MonoBehaviour
         void Level(Sprite sign, string name, params string[] groups) => Row(slide, sign, name).Slide(Sound.Volume(groups[0]), 0, 1, v => { foreach (var g in groups) Sound.SetVolume(g, v); });
         Level(iSound, "Overall volume", "Master"); Level(iMusic, "Music", "Music"); Level(iEffects, "Effects", "SFX", "UI"); Level(iNature, "Wind and birds", "Ambience");
     }
+
+    void PrivacyPage()
+    {
+        Row(flip, iStats, "Share play statistics").Switch(AnalyticsService.Share, v => AnalyticsService.Share = v);
+        if (ConsentService.Options) Row(press, iPrivacy, "Your choices about ads and data").Choose(new[] { "Open" }, -1, _ => ConsentService.Open(_ => Fill()));
+        Note("Statistics tell us which levels are too hard, never who you are. Your progress stays on this phone.");
+    }
+    void Note(string s) { var t = Instantiate(slide.label, list); t.text = s; t.enableAutoSizing = false; t.fontSize = 23; t.color = new Color32(0x7A, 0x4E, 0x2B, 255); t.lineSpacing = -30; t.textWrappingMode = TMPro.TextWrappingModes.Normal; t.margin = new Vector4(16, 10, 16, 0); }
 
     void DisplayPage()
     {

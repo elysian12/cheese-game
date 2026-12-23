@@ -1,5 +1,10 @@
 {
   "dependencies": {
+    "com.google.ads.mobile": "file:Google/com.google.ads.mobile-11.8.0.tgz",
+    "com.google.firebase.analytics": "file:Google/com.google.firebase.analytics-14.3.0.tgz",
+    "com.google.firebase.app": "file:Google/com.google.firebase.app-14.3.0.tgz",
+    "com.google.firebase.remote-config": "file:Google/com.google.firebase.remote-config-14.3.0.tgz",
+    "com.unity.external-dependency-manager": "2.1.1",
     "com.unity.2d.sprite": "1.0.0",
     "com.unity.2d.tilemap": "1.0.0",
     "com.unity.ai.navigation": "2.0.16",

@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 618187e47a0c2445986e22c8762f9e06, type: 3}
+  m_Name: AdBuild
+  m_EditorClassIdentifier: Assembly-CSharp::AdBuild
+  approved: 0
+  appId: 
+  rewarded: 
+  interstitial: 
+  childDirected: 0
+  personalised: 0

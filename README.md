@@ -56,8 +56,10 @@ Finishing a level opens the next one. Up to three stars (for finishing, for two 
 ## Run it
 
 1. Install **Unity 6000.6.7f1**. Add Android Build Support if you want the Android build.
-2. In Unity Hub, add the `UnityCheese` folder as a project and open it.
-3. Open `Assets/Levels/Menu.unity` and press Play.
+2. Run `Tools/get_sdks.sh` once. It downloads Google's ads and Firebase packages, which are too big for this repository.
+3. For online settings and statistics, put your own `google-services.json` from Firebase into `UnityCheese/Assets/`. Only the Android build uses it; the editor and the Mac app do not.
+4. In Unity Hub, add the `UnityCheese` folder as a project and open it.
+5. Open `Assets/Levels/Menu.unity` and press Play.
 
 To build the Mac app from a terminal, close the project in Unity and run:
 

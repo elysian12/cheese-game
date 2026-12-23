@@ -1,0 +1,67 @@
+{
+  "parameters": {
+    "ads_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Master switch. false stops every advertisement in the game.",
+      "valueType": "BOOLEAN"
+    },
+    "rewarded_ads_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Optional ads in the wardrobe that unlock a look.",
+      "valueType": "BOOLEAN"
+    },
+    "interstitial_ads_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "description": "Full-screen ads between levels. Also needs interstitial_rollout_percentage above 0.",
+      "valueType": "BOOLEAN"
+    },
+    "multiplayer_ads_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "description": "Reserved. The game shows no ads in multiplayer whatever this says.",
+      "valueType": "BOOLEAN"
+    },
+    "interstitial_level_interval": {
+      "defaultValue": {
+        "value": "3"
+      },
+      "description": "One ad at most after this many finished levels. 1 to 50.",
+      "valueType": "NUMBER"
+    },
+    "interstitial_cooldown_seconds": {
+      "defaultValue": {
+        "value": "180"
+      },
+      "description": "Least time between two full-screen ads, rewarded ones included. 30 to 86400.",
+      "valueType": "NUMBER"
+    },
+    "interstitial_min_level": {
+      "defaultValue": {
+        "value": "4"
+      },
+      "description": "No ad after a level with a lower number. 1 to 100.",
+      "valueType": "NUMBER"
+    },
+    "interstitial_max_per_session": {
+      "defaultValue": {
+        "value": "3"
+      },
+      "description": "Most ads between starting the game and leaving it. 0 to 20.",
+      "valueType": "NUMBER"
+    },
+    "interstitial_rollout_percentage": {
+      "defaultValue": {
+        "value": "0"
+      },
+      "description": "Share of players who can get them. 0 to 100.",
+      "valueType": "NUMBER"
+    }
+  }
+}

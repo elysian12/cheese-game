@@ -38,7 +38,7 @@ public class LevelFlow : MonoBehaviour
     {
         rider.Happened += OnRide; if (Ui.It) { Ui.Clear(true); Ui.It.hud.Bind(rider, level); rider.gameObject.AddComponent<Coach>(); }
         if (automated) return;
-        Progress.Last = level.Scene;
+        Cosmetics.Dress(rider); Progress.Last = level.Scene; AnalyticsService.LevelStarted(level.number); if (AdPlacementManager.It) AdPlacementManager.It.LevelStarted(level.number);
         if (!counted) StartCoroutine(Countdown());
     }
 
@@ -72,13 +72,13 @@ public class LevelFlow : MonoBehaviour
         float was = Progress.Best(level); bool opens = HasNext && !Progress.Open(catalog, Index + 1);
         result = new Result { level = level, time = rider.runTime, falls = rider.falls, stars = Progress.Rate(level, rider.runTime, rider.falls), first = was <= 0, last = !HasNext };
         if (automated) return;
-        result.record = Progress.Finish(level, rider.runTime, rider.falls); result.best = Progress.Best(level);
+        result.record = Progress.Finish(level, rider.runTime, rider.falls); result.best = Progress.Best(level); AnalyticsService.LevelCompleted(level.number, result.time, result.falls, result.stars); if (AdPlacementManager.It) AdPlacementManager.It.LevelFinished();
         if (Ui.It) { Ui.Show(Ui.It.victory); Ui.It.victory.GetComponent<Victory>().Celebrate(result, opens); }
     }
 
     void Update() { if (!automated && rider.finished && Input.GetKeyDown(KeyCode.N)) Next(); }
 
-    public static void Next() { if (It && It.HasNext) Play(It.Index + 1); }
+    public static void Next() { if (It && It.HasNext && !Curtain.Busy) Leave(() => Play(It.Index + 1)); }
     /// Goes to a level if it is open.
     public static bool Play(int i)
     {
@@ -87,8 +87,12 @@ public class LevelFlow : MonoBehaviour
     }
 
     /// The same level again, straight away.
-    public static void Restart() => Load(SceneManager.GetActiveScene().name, null);
-    public static void ToMap() { MenuStage.toMap = true; Load("Menu", "Sky Meadows"); }
+    public static void Restart() { if (Curtain.Busy) return; GiveUp("restart"); Load(SceneManager.GetActiveScene().name, null); }
+    public static void ToMap() { if (Curtain.Busy) return; GiveUp("map"); Leave(() => { MenuStage.toMap = true; Load("Menu", "Sky Meadows"); }); }
+
+    static void GiveUp(string how) { if (It && !automated && !It.rider.finished) AnalyticsService.LevelAbandoned(It.level.number, It.rider.runTime, It.rider.falls, how); }
+    /// After a finished ride there may be an ad first. After any other there never is.
+    static void Leave(Action go) { if (It && !automated && It.rider.finished && AdPlacementManager.It) AdPlacementManager.It.Between(It.level.number, go); else go(); }
 
     static void Load(string scene, string name) { if (Ui.It) Ui.It.curtain.Load(scene, name); else SceneManager.LoadScene(scene); }
 }

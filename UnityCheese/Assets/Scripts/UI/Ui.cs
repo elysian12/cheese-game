@@ -8,10 +8,10 @@ public class Ui : MonoBehaviour
 {
     public static Ui It { get; private set; }
     public Brand brand; public LevelCatalog catalog;
-    public UiScreen menu, map, settings, credits, pause, victory, welcome, dialog;
+    public UiScreen menu, map, wardrobe, settings, credits, pause, victory, welcome, dialog;
     public Hud hud; public Curtain curtain;
     [Header("Dialog")] public TMP_Text question, detail; public UiButton yes, no;
-    [Header("Main menu")] public UiButton play, levels, options, about; public TMP_Text where, total;
+    [Header("Main menu")] public UiButton play, levels, looks, options, about; public TMP_Text where, total;
     [Header("Pause")] public UiButton resume, restart, tune, leave; public TMP_Text place;
     [Header("Closes a page")] public UiButton[] back;
 
@@ -23,7 +23,7 @@ public class Ui : MonoBehaviour
 
     void Start()
     {
-        play.onClick.AddListener(Play); levels.onClick.AddListener(() => Show(map)); options.onClick.AddListener(() => Show(settings)); about.onClick.AddListener(() => Show(credits));
+        play.onClick.AddListener(Play); levels.onClick.AddListener(() => Show(map)); looks.onClick.AddListener(() => Show(wardrobe)); options.onClick.AddListener(() => Show(settings)); about.onClick.AddListener(() => Show(credits));
         resume.onClick.AddListener(LevelFlow.Resume); restart.onClick.AddListener(LevelFlow.Restart); tune.onClick.AddListener(() => Show(settings)); leave.onClick.AddListener(LevelFlow.ToMap);
         foreach (var b in back) b.onClick.AddListener(() => Back()); no.onClick.AddListener(() => Back()); yes.onClick.AddListener(() => { var act = agreed; Back(); act?.Invoke(); });
         menu.Opening += () => { int i = Next; bool fresh = Progress.Last == "" && !Progress.Done(catalog.levels[0]); play.Say(fresh ? "Play" : "Continue"); where.text = $"Level {i + 1}  {catalog.levels[i].title}"; total.text = $"{Progress.Total(catalog)}/{catalog.levels.Length * 3}"; };

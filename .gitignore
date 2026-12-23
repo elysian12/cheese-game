@@ -12,3 +12,10 @@ Docs/phase07/*.apk
 Docs/phase08/*.apk
 Docs/phase09/*.apk
 Docs/phase10/*.apk
+Docs/phase11/*.apk
+UnityCheese/Packages/Google/
+google-services*.json*
+UnityCheese/Assets/StreamingAssets/
+UnityCheese/Assets/Plugins/Android/FirebaseApp.androidlib*
+UnityCheese/Assets/GeneratedLocalRepo*
+UnityCheese/Assets/StreamingAssets.meta

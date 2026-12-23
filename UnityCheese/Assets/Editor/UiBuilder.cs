@@ -73,7 +73,7 @@ public static class UiBuilder
     }
 
     // ---------- shorthand. at: where on the parent (0,0 bottom left to 1,1 top right), also the point of the thing itself that goes there ----------
-    static readonly Vector2 Mid = new(.5f, .5f), Up = new(.5f, 1), Low = new(.5f, 0), West = new(0, .5f), East = new(1, .5f), NW = new(0, 1), NE = new(1, 1), SW = new(0, 0);
+    static readonly Vector2 Mid = new(.5f, .5f), Up = new(.5f, 1), Low = new(.5f, 0), West = new(0, .5f), East = new(1, .5f), NW = new(0, 1), NE = new(1, 1), SW = new(0, 0), SE = new(1, 0);
     static RectTransform Box(Transform parent, string name, Vector2 at, float x, float y, float w, float h, Vector2? own = null)
     {
         var t = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>(); t.gameObject.layer = 5; t.SetParent(parent, false); t.anchorMin = t.anchorMax = at; t.pivot = own ?? at; t.anchoredPosition = new Vector2(x, y); t.sizeDelta = new Vector2(w, h); return t;
@@ -147,7 +147,7 @@ public static class UiBuilder
         var s = go.AddComponent<CanvasScaler>(); s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; s.referenceResolution = new Vector2(1280, 720); s.matchWidthOrHeight = 1;
         var ev = new GameObject("Events", typeof(EventSystem), typeof(StandaloneInputModule)); ev.transform.SetParent(go.transform); ev.GetComponent<EventSystem>().sendNavigationEvents = false; ev.GetComponent<EventSystem>().pixelDragThreshold = 14;
         var back = new List<UiButton>(); var r = go.transform;
-        ui.hud = TheHud(r); Menu(ui, r); Map(ui, r, back); Victory(ui, r); Greeting(ui, r, back); Pause(ui, r); Settings(ui, r, back); Credits(ui, r, back); Dialog(ui, r); Loading(ui, r); ui.back = back.ToArray();
+        ui.hud = TheHud(r); Menu(ui, r); Map(ui, r, back); Looks(ui, r, back); Victory(ui, r); Greeting(ui, r, back); Pause(ui, r); Settings(ui, r, back); Credits(ui, r, back); Dialog(ui, r); Loading(ui, r); ui.back = back.ToArray();
         PrefabUtility.SaveAsPrefabAsset(go, "Assets/Resources/UI.prefab"); Object.DestroyImmediate(go);
     }
 
@@ -192,7 +192,7 @@ public static class UiBuilder
         else { Pic(sign, "sign"); var w = Words(Fill(sign, "Name", 24, 120, 8, 18), brand.title.Count(x => x == ' ') == 1 ? brand.title.Replace(' ', '\n') : brand.title, 78, Hex("#FFD23F"), true, line: true); w.lineSpacing = -46; Shrink(w, 30); var ch = Box(sign, "Cheese", East, -26, 6, 118, 118); Pic(ch, "cheese"); ch.localRotation = Quaternion.Euler(0, 0, 14); }
         Words(Box(b, "Tagline", NW, 26, -186, 452, 36), brand.tagline, 26, Cream, true, line: true);
         ui.play = Press(b, "Play", "gold", "Play", "play", NW, 72, -234, 360, 112, 46); ui.play.label.rectTransform.offsetMin = new Vector2(74, 38); ui.where = Words(Fill(ui.play.transform, "Where", 74, 20, 62, 18), "Level 1", 22, Brown, false, wrap: false); Shrink(ui.where, 16);
-        ui.levels = Press(b, "Levels", "blue", "Level map", "map", NW, 72, -356, 360, 88, 34); ui.options = Press(b, "Settings", "cream", "Settings", "gear", NW, 72, -454, 176, 80, 25); ui.about = Press(b, "Credits", "cream", "Credits", "heart", NW, 256, -454, 176, 80, 25);
+        ui.levels = Press(b, "Levels", "blue", "Level map", "map", NW, 72, -356, 360, 88, 34); ui.looks = Press(b, "Wardrobe", "green", "Wardrobe", "hanger", NW, 72, -454, 360, 80, 31); ui.options = Press(b, "Settings", "cream", "Settings", "gear", NW, 72, -544, 176, 80, 25); ui.about = Press(b, "Credits", "cream", "Credits", "heart", NW, 256, -544, 176, 80, 25);
         var st = Box(b, "Stars", NE, -22, -22, 132, 48); Pic(st, "hud"); Pic(Box(st, "Star", West, 8, 1, 38, 38), "star"); ui.total = Words(Fill(st, "Total", 46, 10, 2), "0/30", 26, Cream, true, wrap: false);
     }
 
@@ -214,6 +214,23 @@ public static class UiBuilder
         var info = Box(b, "Info", Low, 0, 8, 924, 158); Pic(info, "panel", null, true); m.title = Words(Box(info, "Title", NW, 36, -28, 340, 42), "Level", 33, Ink, true, TextAlignmentOptions.Left, wrap: false); Shrink(m.title, 22); m.challenge = Words(Box(info, "Challenge", NW, 36, -67, 340, 32), "", 22, Brown, false, TextAlignmentOptions.Left, wrap: false); Shrink(m.challenge, 17); m.best = Words(Box(info, "Best", NW, 36, -96, 340, 30), "", 22, Brown, true, TextAlignmentOptions.Left, wrap: false);
         m.goals = new Image[3]; m.goalText = new TMP_Text[3]; for (int i = 0; i < 3; i++) { float x = 392 + i * 106; m.goals[i] = Pic(Box(info, "Goal" + (i + 1), NW, x + 26, -30, 52, 52), "star_off"); m.goalText[i] = Words(Box(info, "For" + (i + 1), NW, x, -80, 104, 62), "", 20, Ink, false, TextAlignmentOptions.Top); m.goalText[i].lineSpacing = -34; }
         m.star = S("star"); m.noStar = S("star_off"); m.play = Press(info, "Play", "gold", "Play", "play", East, -30, 0, 178, 92, 36); var lo = Box(info, "Locked", East, -30, 0, 178, 92); m.locked = lo.gameObject; Pic(Box(lo, "Lock", Up, 0, -4, 40, 40), "i_lock", Brown); m.lockedText = Words(Box(lo, "Why", Low, 0, 2, 178, 48), "", 20, Brown); m.lockedText.lineSpacing = -34;
+    }
+
+    static void Looks(Ui ui, Transform root, List<UiButton> back)
+    {
+        ui.wardrobe = Page(root, "Wardrobe", 13); var w = ui.wardrobe.gameObject.AddComponent<Wardrobe>(); var b = Box(Safe(ui.wardrobe), "Body", West, 14, -16, 524, 624); Pic(b, "panel", null, true); ui.wardrobe.body = b; Ribbon(b, "Wardrobe", -12, 340, out _, 42); back.Add(Disc(b, "Close", "red", "close", NE, 10, 10, 72));
+        int n = Cosmetics.All.Length; w.cards = new UiButton[n]; w.locks = new Image[n]; w.ticks = new Image[n]; w.plain = S("card"); w.chosen = S("card_on"); w.ready = S("btn_gold"); w.waiting = S("btn_grey");
+        foreach (var (slot, name, y) in new[] { (Cosmetics.Slot.Scarf, "Scarf", -52), (Cosmetics.Slot.Cheese, "Cheese", -218) })
+        {
+            Words(Box(b, name, NW, 40, y, 300, 34), name, 26, Brown, true, TextAlignmentOptions.Left, wrap: false); int k = 0;
+            for (int i = 0; i < n; i++)
+            {
+                var it = Cosmetics.All[i]; if (it.slot != slot) continue; var c = Blank(it.id, "card", 107, 126); c.sound = Cue.Toggle; c.transform.SetParent(b, false); Move(c, NW, 36 + k++ * 115, y - 34); w.cards[i] = c; Pic(Box(c.transform, "Picture", Mid, 0, 3, 96, 96), "look_" + it.id);
+                w.locks[i] = Pic(Box(c.transform, "Locked", NE, 4, 4, 42, 42), "round_grey"); Pic(Box(w.locks[i].transform, "Lock", Mid, 0, 3, 22, 22), "i_lock", Ink); w.ticks[i] = Pic(Box(c.transform, "Worn", NE, 4, 4, 42, 42), "round_green"); Pic(Box(w.ticks[i].transform, "Tick", Mid, 0, 3, 24, 24), "i_check", Cream);
+            }
+        }
+        w.title = Words(Box(b, "Name", NW, 40, -384, 444, 52), "", 31, Ink, true, TextAlignmentOptions.Left, wrap: false); w.words = Words(Box(b, "About", NW, 40, -430, 444, 66), "", 23, Brown, false, TextAlignmentOptions.TopLeft); w.words.lineSpacing = -30;
+        w.watch = Press(b, "Watch", "gold", "Watch ad to unlock", "play", Low, 0, 32, 400, 88, 32);
     }
 
     static void Victory(Ui ui, Transform root)
@@ -256,9 +273,9 @@ public static class UiBuilder
     static void Settings(Ui ui, Transform root, List<UiButton> back)
     {
         ui.settings = Page(root, "Settings", 30, Dim); ui.settings.widest = 1080; var b = Panel(ui.settings, 1080, 650); var s = ui.settings.gameObject.AddComponent<SettingsScreen>(); Ribbon(b, "Settings", -12, 350, out _, 42); back.Add(Disc(b, "Close", "red", "close", NE, 10, 10, 72)); s.tabOn = S("btn_gold"); s.tabOff = S("btn_cream");
-        s.tabs = new[] { ("Controls", "pad"), ("Sound", "speaker"), ("Display", "screen") }.Select((x, i) => { var t = Press(b, x.Item1, "cream", x.Item1, x.Item2, NW, 38, -62 - i * 88, 196, 82, 26); t.sound = Cue.Toggle; return t; }).ToArray(); s.about = Press(b, "Credits", "cream", "Credits", "heart", SW, 38, 40, 196, 82, 26);
+        s.tabs = new[] { ("Controls", "pad"), ("Sound", "speaker"), ("Display", "screen"), ("Privacy", "lock") }.Select((x, i) => { var t = Press(b, x.Item1, "cream", x.Item1, x.Item2, NW, 38, -62 - i * 88, 196, 82, 26); t.sound = Cue.Toggle; return t; }).ToArray(); s.about = Press(b, "Credits", "cream", "Credits", "heart", SW, 38, 40, 196, 82, 26);
         s.scroll = Scroller(Fill(b, "View", 250, 42, 60, 42), out s.list); var v = s.list.gameObject.AddComponent<VerticalLayoutGroup>(); v.spacing = 8; v.padding = new RectOffset(2, 2, 6, 10); v.childControlWidth = v.childControlHeight = v.childForceExpandWidth = true; v.childForceExpandHeight = false; s.slide = slide; s.flip = flip; s.choose = choose; s.press = press;
-        s.iSteer = S("i_pad"); s.iSense = S("i_fps"); s.iDead = S("i_target"); s.iSee = S("i_eye"); s.iHand = S("i_hand"); s.iBuzz = S("i_buzz"); s.iTarget = S("i_target"); s.iReset = S("i_restart"); s.iSound = S("i_speaker"); s.iMusic = S("i_note"); s.iEffects = S("i_spark"); s.iNature = S("i_heart"); s.iQuality = S("i_quality"); s.iFps = S("i_fps"); s.iCalm = S("i_eye"); s.iPlain = S("i_spark"); s.iKeys = S("i_pad");
+        s.iSteer = S("i_pad"); s.iSense = S("i_fps"); s.iDead = S("i_target"); s.iSee = S("i_eye"); s.iHand = S("i_hand"); s.iBuzz = S("i_buzz"); s.iTarget = S("i_target"); s.iReset = S("i_restart"); s.iSound = S("i_speaker"); s.iMusic = S("i_note"); s.iEffects = S("i_spark"); s.iNature = S("i_heart"); s.iQuality = S("i_quality"); s.iFps = S("i_fps"); s.iCalm = S("i_eye"); s.iPlain = S("i_spark"); s.iKeys = S("i_pad"); s.iStats = S("i_trophy"); s.iPrivacy = S("i_lock");
     }
 
     static void Credits(Ui ui, Transform root, List<UiButton> back)

@@ -13,6 +13,10 @@ public static class UiArt
     const string Out = "Assets/UI/Sprites/";
     static readonly string[] isles = { "Welcome", "Orchard", "Grove", "Treehouse", "Village", "Mill", "Works", "Market", "GreatWheel", "Hall" };      // one per level
 
+    /// Only the pictures for the wardrobe: -executeMethod UiArt.RenderLooks
+    public static void RenderLooks() { looks = true; Render(); }
+    static bool looks;
+
     [MenuItem("Cheese/Render interface portraits")]
     public static void Render()
     {
@@ -25,7 +29,7 @@ public static class UiArt
         var cam = new GameObject("Portrait").AddComponent<Camera>(); cam.clearFlags = CameraClearFlags.SolidColor; cam.orthographic = true; cam.nearClipPlane = .1f; cam.farClipPlane = 300; cam.GetUniversalAdditionalCameraData().antialiasing = AntialiasingMode.None;
 
         var sun = Object.FindAnyObjectByType<Light>(); sun.transform.rotation = Quaternion.Euler(38, 150, 0);      // from over the left shoulder, whatever faces us
-        void Take(string name, GameObject what, Vector3 from, int w, int h, float margin = 1.04f, Bounds? only = null)
+        void Take(string name, GameObject what, Vector3 from, int w, int h, float margin = 1.04f, Bounds? only = null, bool round = false)
         {
             var rs = what.GetComponentsInChildren<Renderer>().Where(r => r.enabled && r is not ParticleSystemRenderer).ToArray(); var b = only ?? rs[0].bounds; if (only == null) foreach (var r in rs) b.Encapsulate(r.bounds);
             cam.transform.position = b.center + from.normalized * 90; cam.transform.LookAt(b.center); var at = cam.worldToCameraMatrix; float x = 0, y = 0;
@@ -39,10 +43,21 @@ public static class UiArt
                 Color sum = default; float a = 0; for (int k = 0; k < 4; k++) { int j = (i / w * 2 + k / 2) * w * 2 + i % w * 2 + k % 2; float o = Mathf.Clamp01(1 - (white[j].g - black[j].g)); a += o; sum += black[j]; }
                 full[i] = a < .01f ? new Color(1, 1, 1, 0) : new Color(sum.r / a, sum.g / a, sum.b / a, a / 4);
             }
+            if (round) for (int i = 0; i < full.Length; i++) { var c = Color.Lerp(new Color32(0x8F, 0xD3, 0xF5, 255), full[i], full[i].a); c.a = Mathf.Clamp01(w / 2f - new Vector2(i % w + .5f - w / 2f, i / w + .5f - h / 2f).magnitude); full[i] = c; }
             var pic = new Texture2D(w, h, TextureFormat.RGBA32, false); pic.SetPixels(full); File.WriteAllBytes($"{Out}{name}.png", pic.EncodeToPNG()); cam.targetTexture = null;
         }
 
-        rider.gameObject.SetActive(true);
+        rider.gameObject.SetActive(true); if (looks) { Looks(); return; }
+        void Looks()
+        {
+            var m = rider.GetComponent<MouseAnimator>().mouse; var day = sun.transform.rotation; var neck = m.TransformPoint(0, .33f, .08f);
+            foreach (var it in Cosmetics.All)
+            {
+                bool scarf = it.slot == Cosmetics.Slot.Scarf; m.gameObject.SetActive(scarf); rider.wheel.gameObject.SetActive(!scarf); Cosmetics.Show(rider, it); sun.transform.rotation = scarf ? day : Quaternion.LookRotation(new Vector3(-1, -.45f, .35f));
+                if (scarf) Take("look_" + it.id, rider.gameObject, new Vector3(.35f, .1f, 1), 192, 192, 1, new Bounds(neck, new Vector3(.5f, .5f, .1f)), true); else Take("look_" + it.id, rider.gameObject, new Vector3(1, 0, .02f), 192, 192);
+            }
+            AssetDatabase.Refresh(); Debug.Log("CHEESE looks rendered");
+        }
         var parts = rider.GetComponentsInChildren<Transform>(); var mouse = rider.GetComponent<MouseAnimator>().mouse;
         Take("ride", rider.gameObject, new Vector3(.55f, .16f, 1), 512, 640);
         var usual = sun.transform.rotation; sun.transform.rotation = Quaternion.LookRotation(new Vector3(-1, -.45f, .35f)); mouse.gameObject.SetActive(false); Take("cheese", rider.gameObject, new Vector3(1, 0, .02f), 384, 384); sun.transform.rotation = usual; mouse.gameObject.SetActive(true);

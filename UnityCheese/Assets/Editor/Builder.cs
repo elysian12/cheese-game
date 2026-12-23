@@ -263,11 +263,20 @@ public static class Builder
         PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLES3 });
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation; PlayerSettings.allowedAutorotateToPortrait = PlayerSettings.allowedAutorotateToPortraitUpsideDown = false; PlayerSettings.allowedAutorotateToLandscapeLeft = PlayerSettings.allowedAutorotateToLandscapeRight = true;
         PlayerSettings.enableFrameTimingStats = true;                            // GPU times in the report
-        BuildLevels();
+        BuildLevels(); AdIds(true); if (!GooglePlayServices.PlayServicesResolver.ResolveSync(true)) throw new Exception("The Android libraries for ads and statistics could not be resolved");
         EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC;
         var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = EditorBuildSettings.scenes.Select(x => x.path).ToArray(), locationPathName = "Build/CheeseRider.apk", target = BuildTarget.Android, extraScriptingDefines = new[] { "CHEESE_TESTS" } });
         if (r.summary.result != BuildResult.Succeeded) throw new Exception($"apk build {r.summary.result}, {r.summary.totalErrors} errors");
         Debug.Log("CHEESE apk built");
+    }
+
+    /// The app id has to stand in the manifest. test: Google's own sample ids, whatever the owner has filled in. In a store build AdBuild.Live decides, and without it the sample id stands there unused.
+    static void AdIds(bool test)
+    {
+        const string path = "Assets/Resources/AdBuild.asset"; var ids = AssetDatabase.LoadAssetAtPath<AdBuild>(path); if (!ids) AssetDatabase.CreateAsset(ids = ScriptableObject.CreateInstance<AdBuild>(), path);
+        const string at = "Assets/GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset"; var type = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("GoogleMobileAds.Editor.GoogleMobileAdsSettings")).First(t => t != null);
+        var s = AssetDatabase.LoadAssetAtPath<ScriptableObject>(at); if (!s) { Directory.CreateDirectory(Path.GetDirectoryName(at)); AssetDatabase.CreateAsset(s = ScriptableObject.CreateInstance(type), at); }
+        var o = new SerializedObject(s); o.FindProperty("adMobAndroidAppId").stringValue = test || !ids.Live ? AdBuild.TestApp : ids.appId; o.ApplyModifiedPropertiesWithoutUndo(); AssetDatabase.SaveAssets();
     }
 
     public static void BuildApp()
@@ -625,7 +634,7 @@ public static class Builder
     /// Near the path, wood, stone and grass sit at about 130 texels per metre, hero twice that; ASTC on Android.
     static void Textures()
     {
-        foreach (string path in Directory.GetFiles(Art, "T_*.png"))
+        foreach (string path in Directory.GetFiles(Art, "T_*.png").Concat(Directory.GetFiles("Assets/Resources/Looks", "T_*.png")))
         {
             var ti = (TextureImporter)AssetImporter.GetAtPath(path);
             int size = path.Contains("T_Rock") ? 2048 : path.Contains("T_Wheel") || path.Contains("T_Mouse") ? 1024 : 512;

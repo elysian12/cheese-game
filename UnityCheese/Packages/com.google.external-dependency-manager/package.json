@@ -1,0 +1,8 @@
+{
+  "name": "com.google.external-dependency-manager",
+  "version": "1.2.190",
+  "displayName": "External Dependency Manager (stand-in)",
+  "description": "Empty on purpose. Firebase still asks for Google's retired manager; Google Mobile Ads asks for Unity's successor. Both at once clash, so this name leads to Unity's.",
+  "unity": "2022.3",
+  "dependencies": { "com.unity.external-dependency-manager": "2.1.1" }
+}
