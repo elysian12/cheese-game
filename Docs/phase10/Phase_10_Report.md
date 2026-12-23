@@ -1,6 +1,6 @@
 # Phase 10: Mobile QA and Gameplay Refinement
 
-Starts from tag `phase09-approved` · 24 December 2026 · **waiting for director approval**, Phase 11 not started
+Starts from tag `phase09-approved` · 24 December 2026 · approved by the director, Phase 11 not started
 
 ## Result
 
