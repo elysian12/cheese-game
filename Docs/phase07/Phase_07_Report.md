@@ -1,6 +1,6 @@
 # Phase 07: Mobile Controls and Touch Gameplay
 
-Starts from tag `phase06.1-approved` · 23 December 2026 · waiting for director approval, Phase 08 not started
+Starts from tag `phase06.1-approved` · 23 December 2026 · approved by the director, Phase 08 not started
 
 ## Result
 
