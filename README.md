@@ -45,6 +45,7 @@ For Android, use `-buildTarget Android -executeMethod Builder.BuildApk`. This ma
 ### Launch options
 
 - `-quality Low|Medium|High|Desktop` picks a quality level.
+- `-preset casual`, `balanced`, `challenge` or `phase05` picks how the wheel rides (default: balanced).
 - `-camera previous` uses the older, more distant camera.
 - `-autotest` lets a bot ride the course using only the player's controls.
 

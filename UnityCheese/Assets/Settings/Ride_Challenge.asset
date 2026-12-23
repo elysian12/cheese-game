@@ -1,0 +1,52 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fcbe69b4b0a964707b38500a3596c306, type: 3}
+  m_Name: Ride_Challenge
+  m_EditorClassIdentifier: Assembly-CSharp::RideSettings
+  brakeSpeed: 2.5
+  cruiseSpeed: 6
+  sprintSpeed: 10
+  accel: 14
+  sprintAccel: 9
+  braking: 10
+  coasting: 5
+  steerTorque: 6.2
+  sprintSteer: 1
+  steerRise: 12
+  steerRelease: 14
+  turnPerLean: 3.4
+  turnFalloff: 0.3
+  turnLag: 0.06
+  leanDamping: 2.8
+  slowTopple: 2
+  righting: 9.7
+  stableLean: 0.45
+  criticalLean: 0.75
+  toppleLean: 0.95
+  criticalTip: 4
+  counterSteer: 1.35
+  graceAtStart: 0.25
+  graceAtFinish: 0.1
+  jumpSpeed: 9
+  gravity: 19.6
+  maxFallSpeed: 25
+  coyoteTime: 0.08
+  jumpBuffer: 0.1
+  airSteer: 0.7
+  airTurn: 0.7
+  airRighting: 8
+  landingKick: 2
+  edgeHelp: 0.5
+  fallDepth: 6
+  toppleTime: 0.5
+  respawnShield: 0.7
+  stepRate: 120

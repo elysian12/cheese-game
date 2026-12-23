@@ -6,15 +6,19 @@ using UnityEngine;
 /// Exits 0 on reaching the finish, 1 on timeout. Screenshots land next to the app.
 public class AutoPlay : MonoBehaviour
 {
-    [System.NonSerialized] public bool benchmark;   // Benchmark.cs times the ride: no screenshots, no quitting
+    [System.NonSerialized] public bool benchmark;    // Benchmark.cs times the ride: no screenshots, no quitting
     CheeseRider rider;
-    Platform[] course;
+    public Platform[] course;
     readonly List<Vector3> path = new();
-    int at, shots, lastFalls;
+    [System.NonSerialized] public int at;           // deck last touched
+    int shots, lastFalls;
     float clock, doneAt = -1;
 
-    void Start()
+    void Start() => Setup();
+
+    public void Setup()
     {
+        path.Clear();
         rider = GetComponent<CheeseRider>();
         rider.autopilot = true;
         Application.runInBackground = true;    // a test ride must not pause when the window loses focus
@@ -30,7 +34,7 @@ public class AutoPlay : MonoBehaviour
 
     bool Turns(int i) => i + 1 < course.Length && Mathf.Abs(Mathf.DeltaAngle(course[i].transform.eulerAngles.y, course[i + 1].transform.eulerAngles.y)) > 45;
 
-    Vector3 Exit(int i) => Turns(i)
+    public Vector3 Exit(int i) => Turns(i)
         ? Quaternion.Euler(0, course[i + 1].transform.eulerAngles.y, 0) * Vector3.forward * course[i].width / 2
         : course[i].transform.forward * course[i].length / 2;
 
@@ -39,7 +43,7 @@ public class AutoPlay : MonoBehaviour
     static Vector3 Flat(Vector3 v) => new(v.x, 0, v.z);
 
     /// The point a few metres further along the course than the closest point to the rider.
-    Vector3 Ahead(float distance)
+    public Vector3 Ahead(float distance)
     {
         int first = at == 0 ? 0 : path.IndexOf(course[at].transform.position - course[at].transform.forward * course[at].length / 2);
         int seg = first; float along = 0, best = float.MaxValue;
@@ -69,13 +73,24 @@ public class AutoPlay : MonoBehaviour
         if (doneAt > 0 && clock > doneAt + 1) { Debug.Log($"AUTOTEST PASS {rider.runTime:0.0}s, falls {rider.falls}, {Time.frameCount / Time.time:0} fps"); Application.Quit(0); }
         if (!benchmark && clock > 100) { Debug.Log("AUTOTEST FAIL timeout"); Application.Quit(1); }
 
+        Drive();
+    }
+
+    /// Radians from straight ahead to the course a little further on.
+    public float Error(float look = 3) => Vector3.SignedAngle(transform.forward, Ahead(look) - Flat(transform.position), Vector3.up) * Mathf.Deg2Rad;
+
+    public float ToEdge() => Vector3.Dot(course[at].transform.position + Exit(at) - transform.position, Exit(at).normalized);
+
+    public void Drive()
+    {
         float error = Vector3.SignedAngle(transform.forward, Ahead(3) - Flat(transform.position), Vector3.up) * Mathf.Deg2Rad;
-        float lean = Mathf.Clamp(error * 1.2f, -.5f, .5f);
-        rider.steer = Mathf.Clamp(lean * 2 + (lean - rider.balance.Lean) * 5, -1, 1);
-        rider.jump = rider.sprint = false;
+        float most = Mathf.Min(.5f, rider.settings.stableLean), lean = Mathf.Clamp(error * 1.2f, -most, most);
+        rider.input.steer = Mathf.Clamp(lean * 2 + (lean - rider.balance.Lean) * 5, -1, 1);
+        rider.input.brake = rider.settings.stepRate > 0 && Mathf.Abs(error) > .6f && rider.speed > 4;
+        if (rider.settings.stepRate > 0) rider.input.steer = Mathf.Clamp(lean * 2 + (lean - rider.balance.Lean - rider.balance.Rate * .15f) * 5, -1, 1);   // steering now takes time to build up: look ahead
+        rider.input.jump = rider.input.sprint = false;
         if (at + 1 >= course.Length || course[at + 1].gap <= 0) return;
-        rider.sprint = course[at + 1].gap > 5;
-        float toEdge = Vector3.Dot(course[at].transform.position + Exit(at) - transform.position, Exit(at).normalized);
-        rider.jump = rider.grounded && toEdge < rider.speed * .06f;
+        rider.input.sprint = course[at + 1].gap > 5;
+        rider.input.jump = rider.grounded && ToEdge() < rider.speed * .06f;
     }
 }

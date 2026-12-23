@@ -1,24 +1,53 @@
-/// Feel knobs and balance maths (metres, radians). Same numbers as the Unreal CheeseTuning.h.
-public static class Tuning
-{
-    public const float WheelRadius = .5f, BrakeSpeed = 2.5f, CruiseSpeed = 6f, SprintSpeed = 10f;
-    public const float JumpSpeed = 9f, Gravity = 19.6f, Accel = 14f, Slowdown = 7f;
-    public const float SteerTorque = 5.5f, LeanDamping = 2.6f, ToppleLean = .85f, TurnPerLean = 3.2f;
-    public const float SlowTopple = 1.5f, FastRighting = 11f; // slow wheel falls over, fast wheel rights itself
-}
+using UnityEngine;
+
+public static class Tuning { public const float WheelRadius = .5f; }
+
+public enum BalanceState { Stable, Unstable, Critical }
 
 public struct Balance
 {
     public float Lean, Rate; // + is right
+    public BalanceState State;
+    float push, over;        // steering after its build-up; seconds spent at the limit
 
-    /// Returns false once the wheel has toppled.
-    public bool Step(float steer, float speed, float dt)
+    /// Returns false once the wheel has toppled. No randomness: the same input always gives the same lean.
+    public bool Step(RideSettings s, float steer, float speed, bool air, float grace, float dt)
     {
-        float t = (speed - Tuning.BrakeSpeed) / (Tuning.CruiseSpeed - Tuning.BrakeSpeed);
-        t = t < 0 ? 0 : t > 1 ? 1 : t;
-        float stability = Tuning.SlowTopple - (Tuning.FastRighting + Tuning.SlowTopple) * t;
-        Rate += (steer * Tuning.SteerTorque + stability * Lean - Tuning.LeanDamping * Rate) * dt;
+        if (s.stepRate == 0) return Phase05(s, steer, speed, dt);
+        push = Mathf.MoveTowards(push, steer, (steer == 0 || steer * push < 0 ? s.steerRelease : s.steerRise) * dt);
+        float t = Mathf.Clamp01((speed - s.brakeSpeed) / (s.cruiseSpeed - s.brakeSpeed));
+        float stability = s.slowTopple - (s.righting + s.slowTopple) * t;        // slow wheel falls over, fast wheel rights itself
+        float torque = s.steerTorque * Mathf.Lerp(1, s.sprintSteer, (speed - s.cruiseSpeed) / (s.sprintSpeed - s.cruiseSpeed));
+        if (air) { torque *= s.airSteer; if (s.airRighting > 0) stability = -s.airRighting; }
+        else
+        {
+            stability = Mathf.Lerp(stability, Mathf.Max(stability, s.criticalTip), Mathf.SmoothStep(0, 1, Mathf.InverseLerp(s.stableLean, s.criticalLean, Mathf.Abs(Lean))));
+            if (push * Lean < 0) torque *= s.counterSteer;
+        }
+        Rate += (push * torque + stability * Lean - s.leanDamping * Rate) * dt;
         Lean += Rate * dt;
-        return Lean < Tuning.ToppleLean && Lean > -Tuning.ToppleLean;
+
+        float tilt = Mathf.Abs(Lean);
+        State = tilt < s.stableLean ? BalanceState.Stable : tilt < s.criticalLean ? BalanceState.Unstable : BalanceState.Critical;
+        if (tilt < s.criticalLean) over = 0;
+        if (tilt < s.toppleLean) return true;
+        if (air || (over += dt) <= grace)                                        // teeters at the limit: the last chance to steer back
+        {
+            Lean = Mathf.Sign(Lean) * s.toppleLean;
+            if (Rate * Lean > 0) Rate = 0;
+            return true;
+        }
+        return false;
+    }
+
+    /// The approved Phase 05 formula, kept as it was so that ride stays the same to the last digit.
+    bool Phase05(RideSettings s, float steer, float speed, float dt)
+    {
+        float t = (speed - s.brakeSpeed) / (s.cruiseSpeed - s.brakeSpeed);
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        float stability = s.slowTopple - (s.righting + s.slowTopple) * t;
+        Rate += (steer * s.steerTorque + stability * Lean - s.leanDamping * Rate) * dt;
+        Lean += Rate * dt;
+        return Lean < s.toppleLean && Lean > -s.toppleLean;
     }
 }

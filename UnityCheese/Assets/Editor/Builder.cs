@@ -93,6 +93,8 @@ public static class Builder
         rider.transform.position = new Vector3(0, .6f, -course[0].L / 200 + 2);
         var cc = rider.GetComponent<CharacterController>();
         cc.radius = .48f; cc.skinWidth = .02f; cc.height = .96f; cc.stepOffset = .15f; cc.minMoveDistance = 0;
+        rider.gameObject.AddComponent<KeyboardInput>();
+        rider.presets = new[] { "Casual", "Balanced", "Challenge", "Phase05" }.Select(Preset).ToArray(); rider.settings = rider.presets[1];
         rider.leanPivot = Child("LeanPivot", rider.transform, Vector3.down * .5f);
         rider.wheel = Child("Wheel", rider.leanPivot, Vector3.up * .5f);
         rider.mouse = Child("Mouse", rider.leanPivot, Vector3.up * .985f);
@@ -120,6 +122,31 @@ public static class Builder
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         AssetDatabase.SaveAssets();
         Debug.Log("CHEESE level built");
+    }
+
+    /// Made once, then yours to tune: a rebuild never overwrites a preset.
+    static RideSettings Preset(string name)
+    {
+        string path = $"Assets/Settings/Ride_{name}.asset";
+        if (AssetDatabase.LoadAssetAtPath<RideSettings>(path) is { } made) return made;
+        var s = ScriptableObject.CreateInstance<RideSettings>();                  // Balanced
+        if (name == "Casual")
+        {
+            s.steerTorque = 6.2f; s.steerRise = 30; s.turnPerLean = 3.8f; s.leanDamping = 3.6f; s.slowTopple = 0; s.righting = 11; s.criticalTip = 1; s.counterSteer = 1.8f; s.graceAtStart = .7f; s.graceAtFinish = .45f;
+            s.coyoteTime = s.jumpBuffer = .18f; s.landingKick = .3f; s.respawnShield = 1.5f;
+        }
+        if (name == "Challenge")
+        {
+            s.steerTorque = 6.2f; s.leanDamping = 2.8f; s.slowTopple = 2; s.righting = 9.7f; s.criticalTip = 4; s.counterSteer = 1.35f; s.graceAtStart = .25f; s.graceAtFinish = .1f; s.sprintSteer = 1;
+            s.coyoteTime = .08f; s.jumpBuffer = .1f; s.landingKick = 2; s.respawnShield = .7f;
+        }
+        if (name == "Phase05")                                                    // the approved Phase 05 ride, frame for frame
+        {
+            s.sprintAccel = 14; s.braking = s.coasting = 7; s.steerTorque = 5.5f; s.turnPerLean = 3.2f; s.leanDamping = 2.6f; s.slowTopple = 1.5f; s.righting = 11; s.toppleLean = .85f;
+            s.stableLean = 9; s.criticalLean = 10; s.landingKick = s.edgeHelp = s.fallDepth = s.respawnShield = 0; s.toppleTime = .8f; s.stepRate = 0;                 // the rest is not used at step rate 0
+        }
+        AssetDatabase.CreateAsset(s, path);
+        return s;
     }
 
     /// Boxes round the arch's legs and top that only the camera notices: triggers on the Ignore Raycast layer, so the ride and its physics never do.

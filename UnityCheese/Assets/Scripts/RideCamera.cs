@@ -81,7 +81,7 @@ public class RideCamera : MonoBehaviour
         float now = rider.transform.eulerAngles.y;
         turnRate.Step(Mathf.DeltaAngle(heading, now) / dt, s.turnSmoothing, dt); heading = now;
         speed.Step(rider.speed, .3f, dt);
-        float fast = Mathf.InverseLerp(Tuning.CruiseSpeed, Tuning.SprintSpeed, speed.x), turn = Mathf.Clamp01(Mathf.Abs(turnRate.x) / 90);
+        float fast = Mathf.InverseLerp(rider.settings.cruiseSpeed, rider.settings.sprintSpeed, speed.x), turn = Mathf.Clamp01(Mathf.Abs(turnRate.x) / 90);
         mode = rider.finished ? Mode.Finished : falling ? Mode.Falling : air && airTime > .1f ? Mode.Airborne : sinceCut < 1 && falls > 0 ? Mode.Respawning : turn > .4f ? Mode.Turning : fast > .3f ? Mode.Fast : Mode.Rolling;
 
         // position: carried along at the ride's own speed, so steady riding has no lag and only changes are softened

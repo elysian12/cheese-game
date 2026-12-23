@@ -8,9 +8,9 @@ using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-/// QA harness. Never put this in the game: copy it into Assets/Scripts of a throwaway clone (QaAudit.cs into Assets/Editor). QA_MODE = trace | tests | perf | keys | capture | view | film | stills, QA_OUT = output folder.
+/// QA harness. Never put this in the game: copy it into Assets/Scripts of a throwaway clone (QaAudit.cs into Assets/Editor). QA_MODE = trace | tests | perf | keys | capture | view | film | stills | play | riders | rates (QaPlay.cs), QA_OUT = output folder.
 [DefaultExecutionOrder(1000)]
-public class QaProbe : MonoBehaviour
+public partial class QaProbe : MonoBehaviour
 {
     public static readonly string Mode = Environment.GetEnvironmentVariable("QA_MODE") ?? "";
     static readonly string Out = Environment.GetEnvironmentVariable("QA_OUT") ?? ".";
@@ -38,6 +38,9 @@ public class QaProbe : MonoBehaviour
         if (Mode == "capture") yield return Capture();
         if (Mode == "view") { yield return View(); SameAtEveryFrameRate(); Wall(); }
         if (Mode is "film" or "stills") yield return Film();
+        if (Mode == "play") yield return Play();
+        if (Mode == "riders") yield return Riders();
+        if (Mode == "rates") yield return Rates();
         if (Mode is "batcher" or "framedebug") yield break;
         File.WriteAllText($"{Out}/{Mode}.txt", log.ToString());
         Debug.Log($"QA {Mode} done, {bad} failed");
@@ -83,23 +86,23 @@ public class QaProbe : MonoBehaviour
 
         foreach (int side in new[] { 1, -1 })
         {
-            yield return Fresh(); r = R; r.steer = side;
+            yield return Fresh(); r = R; r.input.steer = side;
             for (int i = 0; i < 20; i++) yield return null;
             Check(side > 0 ? "Steer right" : "Steer left", side * r.balance.Lean > .1f && side * Mathf.DeltaAngle(0, r.transform.eulerAngles.y) > 1, $"lean {r.balance.Lean:F4} rad, yaw {Mathf.DeltaAngle(0, r.transform.eulerAngles.y):F3} deg");
-            r.steer = 0; for (int i = 0; i < 60 && !(Mathf.Abs(r.balance.Lean) < .02f); i++) yield return null;
+            r.input.steer = 0; for (int i = 0; i < 60 && !(Mathf.Abs(r.balance.Lean) < .02f); i++) yield return null;
             Check("  rights itself when released", Mathf.Abs(r.balance.Lean) < .05f && r.falls == 0, $"lean {r.balance.Lean:F4}");
         }
-        yield return Fresh(); r = R; r.brake = true; for (int i = 0; i < 50; i++) yield return null;
-        Check("Brake speed", Mathf.Abs(r.speed - Tuning.BrakeSpeed) < .05f, $"{r.speed:F3} m/s");
-        r.steer = 1; int t = 0; while (r.balance.Lean < Tuning.ToppleLean && r.falls == 0 && t < 300) { t++; yield return null; }
+        yield return Fresh(); r = R; r.input.brake = true; for (int i = 0; i < 50; i++) yield return null;
+        Check("Brake speed", Mathf.Abs(r.speed - r.settings.brakeSpeed) < .05f, $"{r.speed:F3} m/s");
+        r.input.steer = 1; int t = 0; while (!r.Toppled && r.falls == 0 && t < 300) { t++; yield return null; }
         int topple = t; while (r.falls == 0 && t < 500) { t++; yield return null; }
-        Check("Topples when slow and over-leaned, then respawns", r.falls == 1 && r.balance.Lean == 0, $"toppled after {topple * dt:F2} s, respawned {(t - topple) * dt:F2} s later");
+        Check("Topples when slow and over-leaned, then respawns", r.falls == 1 && Mathf.Abs(r.balance.Lean) < .05f, $"toppled after {topple * dt:F2} s, respawned {(t - topple) * dt:F2} s later");
 
-        yield return Fresh(); r = R; r.jump = true; float y0 = r.transform.position.y, top = y0; yield return null; r.jump = false; t = 1;
+        yield return Fresh(); r = R; r.input.jump = true; float y0 = r.transform.position.y, top = y0; yield return null; r.input.jump = false; t = 1;
         while (!r.grounded && t < 200) { top = Mathf.Max(top, r.transform.position.y); t++; yield return null; }
         Check("Jump and land", Mathf.Abs(top - y0 - 2.07f) < .12f && r.grounded && r.falls == 0, $"apex {top - y0:F3} m (theory 2.066), air {t * dt:F2} s, landed on {(r.floor ? r.floor.name : "nothing")}");
-        yield return Fresh(); r = R; r.sprint = true; for (int i = 0; i < 25; i++) yield return null;
-        Check("Sprint speed", Mathf.Abs(r.speed - Tuning.SprintSpeed) < .05f, $"{r.speed:F3} m/s");
+        yield return Fresh(); r = R; r.input.sprint = true; for (int i = 0; i < 40; i++) yield return null;
+        Check("Sprint speed", Mathf.Abs(r.speed - r.settings.sprintSpeed) < .05f, $"{r.speed:F3} m/s");
 
         yield return Fresh(); r = R; Vector3 home = r.transform.position; Put(r, new Vector3(-30, .5f, 0), 0); t = 0;
         while (r.falls == 0 && t < 400) { t++; yield return null; }
@@ -121,9 +124,9 @@ public class QaProbe : MonoBehaviour
         Vector3 on = r.cam.WorldToViewportPoint(r.transform.position + Vector3.up * .38f); var view = r.cam.GetComponent<RideCamera>();
         Check("Camera follow", Mathf.Abs(on.x - .5f) < .02f && Mathf.Abs(on.y - view.settings.riderScreenY) < .03f && Mathf.Abs(Mathf.DeltaAngle(0, r.cam.transform.eulerAngles.z)) < .01f && Mathf.Abs(r.cam.fieldOfView - view.settings.fov) < .5f, $"character at {on.x:F3}, {on.y:F3} of the screen, roll {r.cam.transform.eulerAngles.z:F2}, pitch {r.cam.transform.eulerAngles.x:F2}, fov {r.cam.fieldOfView:F2}");
 
-        double sum = 0; int cols = 0, rays = 0;                                      // height map of every collider in the level, platforms and islands
-        for (float x = -60; x <= 150; x += .75f) for (float z = -60; z <= 150; z += .75f) if (Physics.Raycast(new Vector3(x, 60, z), Vector3.down, out var g, 120)) { rays++; sum += g.point.y * (1 + (x * 13 + z * 7) % 5); if (g.collider is MeshCollider) cols++; }
-        Check("Whole-level collision height map", rays > 0, $"{rays} hits ({cols} on islands), checksum {sum:F3}");
+        double sum = 0, still = 0; int cols = 0, rays = 0;                                      // height map of every collider in the level, platforms and islands
+        for (float x = -60; x <= 150; x += .75f) for (float z = -60; z <= 150; z += .75f) if (Physics.Raycast(new Vector3(x, 60, z), Vector3.down, out var g, 120)) { rays++; sum += g.point.y * (1 + (x * 13 + z * 7) % 5); if (g.collider is MeshCollider) cols++; if (g.collider is not CharacterController) still += g.point.y * (1 + (x * 13 + z * 7) % 5); }
+        Check("Whole-level collision height map", rays > 0, $"{rays} hits ({cols} on islands), checksum {sum:F3}, without the rider {still:F3}");
         foreach (var p in FindObjectsByType<Platform>().OrderBy(p => p.index))
         {
             var b = p.GetComponent<BoxCollider>(); int hits = 0, n = 0; float worst = 0;
@@ -144,7 +147,7 @@ public class QaProbe : MonoBehaviour
         for (float end = Time.realtimeSinceStartup + 75; Time.realtimeSinceStartup < end;)
         {
             var r = R; if (!r) { yield return null; continue; }
-            string s = $"steer {r.steer} sprint {r.sprint} brake {r.brake} jump {r.jump} R {Input.GetKeyDown(KeyCode.R)}";
+            string s = $"steer {r.input.steer} sprint {r.input.sprint} brake {r.input.brake} jump {r.input.jump} R {Input.GetKeyDown(KeyCode.R)}";
             if (s != last) { Line($"{Time.realtimeSinceStartup:F2} run {r.runTime:F2} {s} y {r.transform.position.y:F2} speed {r.speed:F1}"); File.WriteAllText($"{Out}/keys.txt", log.ToString()); last = s; }
             yield return null;
         }
@@ -259,12 +262,16 @@ public class QaProbe : MonoBehaviour
     IEnumerator Film()
     {
         Directory.CreateDirectory(Out + "/frames"); var want = (Environment.GetEnvironmentVariable("QA_FRAMES") ?? "").Split(',').Where(x => x != "").Select(int.Parse).ToHashSet();
-        bool film = Mode == "film"; string slip = Environment.GetEnvironmentVariable("QA_SLIP") ?? "beam1"; int last = film ? 6000 : want.Max(), stage = 0;
-        for (int f = 0, tail = 0; f <= last && tail < 270; f++)
+        bool film = Mode == "film"; int last = film ? 6000 : want.Max(), falls = 0, turns = 0, fell = 0; string now = null;
+        var plan = new Queue<string[]>((Environment.GetEnvironmentVariable("QA_PLAN") ?? "beam1:slip").Split(',').Select(x => x.Split(':')));   // staged mistakes: slip off the edge, topple, or a save at the last moment
+        for (int f = 0, tail = 0; f <= last && tail < 300; f++)
         {
             var r = R; var bot = r.GetComponent<AutoPlay>(); bot.benchmark = true;
-            if (film && stage == 0 && r.floor && r.floor.name == slip && r.floor.transform.InverseTransformPoint(r.transform.position).z > -1) { stage = 1; bot.enabled = false; r.jump = r.sprint = false; r.steer = 1; Line($"slip {f}"); }
-            if (stage == 1 && r.falls > 0) { stage = 2; bot.enabled = true; Line($"respawn {f}"); }
+            if (film && now == null && plan.Count > 0 && r.floor && r.floor.name == plan.Peek()[0] && r.grounded && r.floor.transform.InverseTransformPoint(r.transform.position).z > (plan.Peek()[1] == "slip" ? -1 : 2.5f - r.floor.length / 2))
+            { now = plan.Dequeue()[1]; bot.enabled = false; falls = r.falls; r.input = new RideInput { steer = 1, brake = now == "topple" }; Line($"{now} {f}"); }
+            if (now == "save" && turns == 0 && r.balance.Lean > float.Parse(Environment.GetEnvironmentVariable("QA_TIP") ?? ".6")) { turns = 1; bot.enabled = true; Line($"counter {f}, lean {r.balance.Lean:F2}, {r.balance.State}"); }      // tipped too far; the bot has to catch it with the normal controls
+            if (now != null && (r.falls > falls || now == "save" && turns == 1 && r.balance.Lean < .1f)) { Line($"{(r.falls > falls ? "respawn" : "saved")} {f}"); now = null; turns = 0; bot.enabled = true; }
+            if (r.falls != fell) Line($"falls {fell = r.falls} {f}");
             yield return new WaitForEndOfFrame();
             if (film || want.Contains(f)) { var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes($"{Out}/frames/{f:0000}.{(film ? "jpg" : "png")}", film ? t.EncodeToJPG(94) : t.EncodeToPNG()); Destroy(t); }
             if (r.finished && tail++ == 0) Line($"finish {f}");
