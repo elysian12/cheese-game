@@ -1,6 +1,6 @@
 # Phase 04: Character and Cheese Wheel Redesign
 
-Starts from tag `phase03-approved` · 23 December 2026 · waiting for director approval, Phase 05 not started
+Starts from tag `phase03-approved` · 23 December 2026 · approved by the director, Phase 05 not started
 
 ## Result
 
