@@ -8,7 +8,7 @@ public static class QaView
 {
     public static void Build()
     {
-        EditorSceneManager.OpenScene("Assets/Sky.unity"); int n = 0;
+        EditorSceneManager.OpenScene(QaAudit.ScenePath); int n = 0;
         foreach (var g in Object.FindObjectsByType<LODGroup>())
             foreach (var x in g.GetLODs()[0].renderers.OfType<MeshRenderer>())
             {

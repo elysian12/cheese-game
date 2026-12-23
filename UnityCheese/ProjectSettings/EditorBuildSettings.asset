@@ -6,6 +6,33 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Sky.unity
-    guid: 9dfd1a9c1bb0f4561b5f767bba31240e
+    path: Assets/Levels/Level_01.unity
+    guid: 6182045e2880e44658c7baf998f47488
+  - enabled: 1
+    path: Assets/Levels/Level_02.unity
+    guid: a5a475220a3f14bd398a32bd319bf521
+  - enabled: 1
+    path: Assets/Levels/Level_03.unity
+    guid: 6c40ec0b701ae42f794971184a48e2c0
+  - enabled: 1
+    path: Assets/Levels/Level_04.unity
+    guid: ffabe6ba73d9244378485f183af60844
+  - enabled: 1
+    path: Assets/Levels/Level_05.unity
+    guid: 9d886bef5cf9f4ec6aecf191140c5776
+  - enabled: 1
+    path: Assets/Levels/Level_06.unity
+    guid: dd741be1a61964db9a6046658b0b9e24
+  - enabled: 1
+    path: Assets/Levels/Level_07.unity
+    guid: 4d80bf7c536904a25866f1ca0ede0bdd
+  - enabled: 1
+    path: Assets/Levels/Level_08.unity
+    guid: 6061a5d58af5342eb8933dcded21f427
+  - enabled: 1
+    path: Assets/Levels/Level_09.unity
+    guid: 1efc5c00351b94b6289ffa6b68527549
+  - enabled: 1
+    path: Assets/Levels/Level_10.unity
+    guid: 37cf4518fed984250a8905ce4cddd3c1
   m_configObjects: {}

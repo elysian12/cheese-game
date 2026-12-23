@@ -9,10 +9,11 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using Object = UnityEngine.Object;
 
-/// Menu "Cheese": builds the sky scene from Assets/Art (made by Tools/make_art.py) and the Mac app.
+/// Menu "Cheese": builds one scene per level from Assets/Levels (what) and Assets/Art (made by Tools/make_art.py), and the Mac app.
+/// All scenes share the same baked meshes, materials, looks and sounds, so a new level costs only its own layout.
 public static class Builder
 {
-    const string Art = "Assets/Art/", ScenePath = "Assets/Sky.unity";
+    const string Art = "Assets/Art/", LevelDir = "Assets/Levels/";
 
     [Serializable] class P { public string name, tag, mesh; public float L, W, x, y, z, yaw, pitch, gap; }
     [Serializable] class D { public string mesh; public float x, y, z, yaw, scale; }
@@ -20,8 +21,15 @@ public static class Builder
 
     static readonly Color Horizon = new(1f, .62f, .40f); // sky, fog and cloud sea all meet at this colour
 
-    [MenuItem("Cheese/Rebuild level")]
-    public static void BuildLevel()
+    /// One deck ready to be put into the scene, whichever way it was designed.
+    class Stop
+    {
+        public string name, mesh, key; public Vector3 pos; public Quaternion turn; public float length, width, gap, sails, period = 6, phase; public Vector3 slide;
+        public int index, joins; public bool shortcut, checkpoint, finish; public D[] props;
+    }
+
+    [MenuItem("Cheese/Rebuild levels")]
+    public static void BuildLevels()
     {
         PlayerSettings.colorSpace = ColorSpace.Linear;
         PlayerSettings.productName = "Cheese Rider";
@@ -61,40 +69,90 @@ public static class Builder
         Baker.Clear();
         var water = Asset("Water", "Cheese/Waterfall"); water.SetColor("_Color", Hex("#7FC4D6")); water.SetColor("_Deep", Hex("#5BA3C4")); Asset("Cloud", "Cheese/Cloud").SetColor("_Horizon", Horizon.gamma);
 
-        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-        var level = JsonUtility.FromJson<Course>(File.ReadAllText(Art + "level.json"));
-        var course = level.platforms;
-        int dressed = 0;
-        for (int i = 0; i < course.Length; i++)
+        SeaMeshes(); Looks(); AudioBuilder.Build();
+
+        var catalog = LevelDesigns.Catalog();
+        string all = AssetDatabase.GetAssetPath(catalog); string[] levels = catalog.levels.Select(AssetDatabase.GetAssetPath).ToArray();
+        foreach (string file in levels)
         {
-            P p = course[i];
-            var go = new GameObject(p.name);
-            go.transform.SetPositionAndRotation(new Vector3(p.y, p.z, p.x) / 100, Quaternion.Euler(-p.pitch, p.yaw, 0));
-            var box = go.AddComponent<BoxCollider>();
-            box.size = new Vector3(p.W, 40, p.L) / 100; box.center = Vector3.down * .2f;
-            var plat = go.AddComponent<Platform>();
-            plat.index = i; plat.length = p.L / 100; plat.width = p.W / 100; plat.gap = p.gap / 100;
-            plat.checkpoint = p.tag == "Checkpoint"; plat.finish = p.tag == "Finish";
-            Bounds b = Model(p.mesh, go.transform, go.transform.position);
-            if (p.pitch == 0) Near(p.yaw == 0 ? b.size.z : b.size.x, plat.length, p.mesh);
-            Object.DestroyImmediate(go.transform.Find("Model").gameObject);
-            var toDeck = go.transform.worldToLocalMatrix;                         // lanterns, bunting and finish arch join their deck's draw
-            var on = level.scenery.Where(d => !Isle(d.mesh) && d.mesh != "SM_Balloon" && Mathf.Abs(d.z - p.z / 100) < .01f && box.bounds.SqrDistance(new Vector3(d.y, d.z, d.x)) < .25f).ToArray();
+            var level = AssetDatabase.LoadAssetAtPath<LevelData>(file);
+            var wrong = LevelLayout.Check(level); if (wrong.Count > 0) throw new Exception($"{level.title}: {string.Join("; ", wrong)}");
+            BuildScene(LevelDir + level.Scene + ".unity", LevelLayout.Place(level).Select(p => Ready(p)).ToArray(), Isles(level), all, file);
+        }
+        EditorBuildSettings.scenes = levels.Select(l => new EditorBuildSettingsScene(Path.ChangeExtension(l, ".unity"), true)).ToArray();
+        if (Environment.GetEnvironmentVariable("CHEESE_LEGACY") == "1") Legacy();    // test copies only: the approved Phase 06 course, to compare the ride with its reference
+        AssetDatabase.SaveAssets();
+        Debug.Log("CHEESE levels built");
+    }
+
+    /// Hangs up what tells the player where they are: arch, bunting, lanterns. Decks with the same dressing share one mesh in every level.
+    static Stop Ready(Placed p)
+    {
+        var d = p.deck; var props = new System.Collections.Generic.List<D>(); float l = d.length / 2, w = d.width / 2 + .12f; string kind = "";
+        void Lamps(float z) { foreach (int side in new[] { -1, 1 }) props.Add(new D { mesh = "SM_Lantern", x = z, y = side * w, yaw = side < 0 ? 0 : 180, scale = 1 }); }
+        if (d.role != LevelData.Role.Plain)
+        {
+            kind = d.role == LevelData.Role.Finish ? "_finish" : "_checkpoint"; Lamps(-l + .5f); Lamps(l - .5f);
+            props.Add(d.role == LevelData.Role.Finish ? new D { mesh = "SM_Finish", scale = 1 } : new D { mesh = $"SM_Bunting_{d.width * 100:0}", x = -l + 1, scale = 1 });
+        }
+        if (d.takeoff) { kind += "_takeoff"; if (d.role == LevelData.Role.Plain) Lamps(l - .5f); Lamps(l - 1.7f); Lamps(l - 2.9f); }
+        else if (d.width < 3 && d.role == LevelData.Role.Plain) { kind = "_narrow"; Lamps(-l + .4f); }
+        return new Stop { name = d.name, mesh = p.mesh, key = p.mesh + kind, pos = p.pos, turn = Quaternion.Euler(-p.pitch, p.yaw, 0), length = d.length, width = d.width, gap = p.gap, index = p.index, joins = p.joins, shortcut = p.shortcut,
+            checkpoint = d.role == LevelData.Role.Checkpoint, finish = d.role == LevelData.Role.Finish, slide = d.slide, period = d.period, phase = d.phase, sails = d.sails, props = props.ToArray() };
+    }
+
+    /// Islands in world space (x forward and y right, as in level.json).
+    static D[] Isles(LevelData level)
+    {
+        var decks = LevelLayout.Place(level);
+        return level.isles.Select(i =>
+        {
+            var p = decks.FirstOrDefault(d => d.deck.name == i.deck) ?? throw new Exception($"{level.title}: island {i.mesh} stands at unknown deck {i.deck}");
+            Vector3 at = p.pos + Quaternion.Euler(0, p.yaw, 0) * new Vector3(i.right, i.up, i.forward);
+            return new D { mesh = i.mesh, x = at.z, y = at.x, z = at.y, yaw = p.yaw + i.yaw, scale = i.scale };
+        }).ToArray();
+    }
+
+    static void Legacy()
+    {
+        var level = JsonUtility.FromJson<Course>(File.ReadAllText(Art + "level.json")); int dressed = 0;
+        var stops = level.platforms.Select((p, i) =>
+        {
+            Vector3 pos = new Vector3(p.y, p.z, p.x) / 100; var turn = Quaternion.Euler(-p.pitch, p.yaw, 0); var toDeck = Matrix4x4.TRS(pos, turn, Vector3.one).inverse;
+            var on = level.scenery.Where(d => !Isle(d.mesh) && d.mesh != "SM_Balloon" && Mathf.Abs(d.z - p.z / 100) < .01f).Select(d => (d, at: toDeck.MultiplyPoint3x4(new Vector3(d.y, d.z, d.x))))
+                .Where(o => Mathf.Abs(o.at.x) < p.W / 200 + .5f && Mathf.Abs(o.at.z) < p.L / 200 + .5f).Select(o => new D { mesh = o.d.mesh, x = o.at.z, y = o.at.x, z = o.at.y, yaw = o.d.yaw - p.yaw, scale = o.d.scale }).ToArray();
             dressed += on.Length;
-            foreach (var d in on.Where(d => d.mesh == "SM_Finish")) CameraBlockers(d, go.transform);
-            Baker.Lods(go.transform, p.mesh + "_" + p.name, lod => Baker.Parts(p.mesh, lod).Concat(on.SelectMany(d => Baker.Parts(d.mesh, lod,
-                toDeck * Matrix4x4.TRS(new Vector3(d.y, d.z, d.x), Quaternion.Euler(0, d.yaw, 0), Vector3.one * d.scale)))).ToList(), .12f);                 // decks switch far away, never where the player lands
+            return new Stop { name = p.name, mesh = p.mesh, key = p.mesh + "_" + p.name, pos = pos, turn = turn, length = p.L / 100, width = p.W / 100, gap = p.gap / 100, index = i, checkpoint = p.tag == "Checkpoint", finish = p.tag == "Finish", props = on };
+        }).ToArray();
+        int loose = level.scenery.Count(d => !Isle(d.mesh) && d.mesh != "SM_Balloon"); if (dressed != loose) throw new Exception($"{dressed} of {loose} course props found a deck");
+        BuildScene("Assets/Sky.unity", stops, level.scenery, null, null);
+    }
+
+    static void BuildScene(string path, Stop[] course, D[] scenery, string catalogPath, string levelPath)
+    {
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var level = levelPath == null ? null : AssetDatabase.LoadAssetAtPath<LevelData>(levelPath);              // only now: opening a scene unloads assets nobody holds
+        foreach (var p in course)
+        {
+            var go = new GameObject(p.name);
+            go.transform.SetPositionAndRotation(p.pos, p.turn);
+            var box = go.AddComponent<BoxCollider>();
+            box.size = new Vector3(p.width, .4f, p.length); box.center = Vector3.down * .2f;
+            var plat = go.AddComponent<Platform>();
+            plat.index = p.index; plat.length = p.length; plat.width = p.width; plat.gap = p.gap; plat.checkpoint = p.checkpoint; plat.finish = p.finish; plat.shortcut = p.shortcut; plat.joins = p.joins;
+            foreach (var d in p.props.Where(d => d.mesh == "SM_Finish")) CameraBlockers(d, go.transform);
+            Baker.Lods(go.transform, p.key, lod => Baker.Parts(p.mesh, lod).Concat(p.props.SelectMany(d => Baker.Parts(d.mesh, lod,
+                Matrix4x4.TRS(new Vector3(d.y, d.z, d.x), Quaternion.Euler(0, d.yaw, 0), Vector3.one * d.scale)))).ToList(), .12f);                 // decks switch far away, never where the player lands
+            if (p.slide != Vector3.zero) { plat.slider = go.AddComponent<SlidingDeck>(); plat.slider.slide = p.slide; plat.slider.period = p.period; plat.slider.phase = p.phase; }
+            if (p.sails != 0) plat.gate = Gate(go.transform, p.sails);
         }
 
-        int loose = level.scenery.Count(d => !Isle(d.mesh) && d.mesh != "SM_Balloon");
-        if (dressed != loose) throw new Exception($"{dressed} of {loose} course props found a deck");
-
         var rider = new GameObject("Rider").AddComponent<CheeseRider>();
-        rider.transform.position = new Vector3(0, .6f, -course[0].L / 200 + 2);
+        rider.transform.position = new Vector3(0, .6f, -course[0].length / 2 + 2);
         var cc = rider.GetComponent<CharacterController>();
         cc.radius = .48f; cc.skinWidth = .02f; cc.height = .96f; cc.stepOffset = .15f; cc.minMoveDistance = 0;
         rider.gameObject.AddComponent<KeyboardInput>();
-        rider.presets = new[] { "Casual", "Balanced", "Challenge", "Phase05" }.Select(Preset).ToArray(); rider.settings = rider.presets[1];
+        rider.presets = new[] { "Casual", "Balanced", "Challenge", "Phase05" }.Select(Preset).ToArray(); rider.settings = rider.presets[level ? 0 : 1];      // Casual for new players; the old reference course keeps Balanced
         rider.leanPivot = Child("LeanPivot", rider.transform, Vector3.down * .5f);
         rider.wheel = Child("Wheel", rider.leanPivot, Vector3.up * .5f);
         rider.mouse = Child("Mouse", rider.leanPivot, Vector3.up * .985f);
@@ -115,13 +173,28 @@ public static class Builder
         if (!AssetDatabase.LoadAssetAtPath<CameraSettings>(framing)) AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<CameraSettings>(), framing);
         var view = rider.cam.gameObject.AddComponent<RideCamera>(); view.rider = rider; view.settings = AssetDatabase.LoadAssetAtPath<CameraSettings>(framing); view.Cut();
 
-        Scenery(level.scenery);
+        var all = new Bounds(new Vector3(45, 3, 40), Vector3.zero); float clear = 75;                         // the old course's middle
+        if (level)
+        {
+            all = new Bounds(course[0].pos, Vector3.zero); foreach (var p in course) all.Encapsulate(p.pos);
+            clear = Mathf.Max(75, new Vector2(all.extents.x, all.extents.z).magnitude + 28);
+            var flow = new GameObject("Level").AddComponent<LevelFlow>(); flow.catalog = AssetDatabase.LoadAssetAtPath<LevelCatalog>(catalogPath); flow.level = level; flow.rider = rider;
+        }
+        Scenery(scenery, new Vector3(all.center.x, Mathf.Min(-17, all.min.y - 15), all.center.z), clear);
         Atmosphere(rider.cam);
+        EditorSceneManager.SaveScene(scene, path);
+    }
 
-        EditorSceneManager.SaveScene(scene, ScenePath);
-        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
-        AssetDatabase.SaveAssets();
-        Debug.Log("CHEESE level built");
+    /// The frame with turning sails over a deck.
+    static SailGate Gate(Transform deck, float speed)
+    {
+        var frame = Child("Frame", deck, Vector3.zero); frame.localRotation = Quaternion.Euler(0, 180, 0);     // axle towards the rider
+        Baker.Lods(frame, "SM_SailGate", lod => Baker.Parts("SM_SailGate", lod), .12f);
+        var gate = deck.gameObject.AddComponent<SailGate>(); gate.speed = speed; gate.sails = Child("Sails", deck, new Vector3(0, 4.6f, -.25f));
+        Baker.Lods(gate.sails, "SM_Sails", lod => Baker.Parts("SM_Sails", lod), .25f);
+        var up = Baker.Parts("SM_Sails", 0).SelectMany(p => p.mesh.vertices.Select(p.at.MultiplyPoint3x4)).Where(v => v.y > 1.5f && v.y > Mathf.Abs(v.x)).ToArray();     // the hit test in SailGate must match the model
+        if (up.Max(v => v.y) is < 3.6f or > 4.3f || up.Min(v => v.x) is < -1.15f or > -.8f || up.Max(v => v.x) > .3f) throw new Exception($"sails: tip {up.Max(v => v.y)}, cloth {up.Min(v => v.x)} to {up.Max(v => v.x)}");
+        return gate;
     }
 
     /// Made once, then yours to tune: a rebuild never overwrites a preset.
@@ -153,7 +226,7 @@ public static class Builder
     static void CameraBlockers(D d, Transform deck)
     {
         var at = Matrix4x4.TRS(new Vector3(d.y, d.z, d.x), Quaternion.Euler(0, d.yaw, 0), Vector3.one * d.scale);
-        var points = Baker.Parts(d.mesh, 0, at).SelectMany(p => p.mesh.vertices.Select(v => deck.InverseTransformPoint(p.at.MultiplyPoint3x4(v)))).ToArray();
+        var points = Baker.Parts(d.mesh, 0, at).SelectMany(p => p.mesh.vertices.Select(p.at.MultiplyPoint3x4)).ToArray();
         float leg = points.Max(p => p.y) * .3f, top = leg * 1.8f;
         foreach (var part in new[] { points.Where(p => p.y < leg && p.x < 0), points.Where(p => p.y < leg && p.x > 0), points.Where(p => p.y >= top) })
         {
@@ -175,17 +248,17 @@ public static class Builder
         PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLES3 });
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.enableFrameTimingStats = true;                            // GPU times in the report
-        BuildLevel();
+        BuildLevels();
         EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC;
-        var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = "Build/CheeseRider-benchmark.apk", target = BuildTarget.Android, extraScriptingDefines = new[] { "CHEESE_BENCHMARK" } });
+        var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = EditorBuildSettings.scenes.Select(x => x.path).ToArray(), locationPathName = "Build/CheeseRider-benchmark.apk", target = BuildTarget.Android, extraScriptingDefines = new[] { "CHEESE_BENCHMARK" } });
         if (r.summary.result != BuildResult.Succeeded) throw new Exception($"apk build {r.summary.result}, {r.summary.totalErrors} errors");
         Debug.Log("CHEESE apk built");
     }
 
     public static void BuildApp()
     {
-        BuildLevel();
-        var r = BuildPipeline.BuildPlayer(new[] { ScenePath }, "Build/CheeseRider.app", BuildTarget.StandaloneOSX, BuildOptions.None);
+        BuildLevels();
+        var r = BuildPipeline.BuildPlayer(EditorBuildSettings.scenes, "Build/CheeseRider.app", BuildTarget.StandaloneOSX, BuildOptions.None);
         if (r.summary.result != BuildResult.Succeeded) throw new Exception($"app build {r.summary.result}, {r.summary.totalErrors} errors");
         Debug.Log("CHEESE app built");
     }
@@ -272,7 +345,7 @@ public static class Builder
         q.ApplyModifiedPropertiesWithoutUndo(); QualitySettings.SetQualityLevel(want.Length - 1, true); AssetDatabase.SaveAssets();
     }
 
-    static void Scenery(D[] items)
+    static void Scenery(D[] items, Vector3 middle, float clear)
     {
         var root = Child("Scenery", null, Vector3.zero);
         foreach (D d in items.Where(d => Isle(d.mesh) || d.mesh == "SM_Balloon"))
@@ -283,15 +356,15 @@ public static class Builder
             if (d.mesh == "SM_Balloon") { var drift = t.gameObject.AddComponent<Decor>(); drift.sway = new Vector3(3, 1.1f, 3); drift.period = 14; }
             else Solid(d.mesh, t, distant);
             Baker.Lods(t, d.mesh, lod => Baker.Parts(d.mesh, lod), .45f, !distant, distant);
-            if (Isle(d.mesh)) Baker.Water(t, d.mesh);
+            if (Isle(d.mesh) && Baker.Water(t, d.mesh) && !distant) AudioBuilder.Waterfall(t);
         }
 
         var rng = new System.Random(11);
         float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
         for (int i = 0; i < 34; i++)
         {
-            float a = R(0, 2 * Mathf.PI), far = R(75, 260);                      // ring around the course, never across it
-            var c = Child("Cloud", root, new Vector3(45 + Mathf.Cos(a) * far, R(-4, 40), 40 + Mathf.Sin(a) * far));
+            float a = R(0, 2 * Mathf.PI), far = R(clear, clear + 185);                      // ring around the course, never across it
+            var c = Child("Cloud", root, new Vector3(middle.x + Mathf.Cos(a) * far, middle.y + 17 + R(-4, 40), middle.z + Mathf.Sin(a) * far));
             c.localRotation = Quaternion.Euler(0, R(0, 360), 0); c.localScale = Vector3.one * R(1.4f, 2.2f) * (far / 90);
             Model("SM_Cloud" + i % 3, c, c.position);
             foreach (var r in c.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
@@ -300,10 +373,22 @@ public static class Builder
             c.GetComponent<Decor>().period = 60;
         }
 
-        var sea = Child("CloudSea", root, new Vector3(45, -17, 40));             // the sea of clouds: full grid, and a light one that is finest near the course
+        var sea = Child("CloudSea", root, middle);             // the sea of clouds: full grid, and a light one that is finest near the course
+        Renderer Sea(string name)
+        {
+            var go = Child(name, sea, Vector3.zero).gameObject;
+            go.AddComponent<MeshFilter>().sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>($"Assets/Settings/{name}.asset");
+            var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/CloudSea.mat"); r.shadowCastingMode = ShadowCastingMode.Off; return r;
+        }
+        var g = sea.gameObject.AddComponent<LODGroup>();
+        g.SetLODs(new[] { new LOD(.01f, new[] { Sea("CloudSea") }), new LOD(.0001f, new[] { Sea("CloudSea_LOD1") }) }); g.RecalculateBounds();
+    }
+
+    static void SeaMeshes()
+    {
         var seaMat = Asset("CloudSea", "Cheese/Cloud Sea"); seaMat.SetColor("_Horizon", Horizon.gamma);
         seaMat.SetColor("_Lit", Hex("#FFF3E4")); seaMat.SetColor("_Shade", Hex("#8E9BD2"));
-        Renderer Sea(string name, int n, float ease)
+        void Sea(string name, int n, float ease)
         {
             const float size = 1100;
             float At(int i) { float u = 2f * i / n - 1; return Mathf.Sign(u) * Mathf.Pow(Mathf.Abs(u), ease) * size / 2; }
@@ -316,12 +401,8 @@ public static class Builder
             }
             var mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32, vertices = v, triangles = tri, bounds = new Bounds(Vector3.zero, new Vector3(size, 40, size)) };
             AssetDatabase.CreateAsset(mesh, $"Assets/Settings/{name}.asset");
-            var go = Child(name, sea, Vector3.zero).gameObject;
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = seaMat; r.shadowCastingMode = ShadowCastingMode.Off; return r;
         }
-        var g = sea.gameObject.AddComponent<LODGroup>();
-        g.SetLODs(new[] { new LOD(.01f, new[] { Sea("CloudSea", 360, 1) }), new LOD(.0001f, new[] { Sea("CloudSea_LOD1", 120, 1.5f) }) }); g.RecalculateBounds();
+        Sea("CloudSea", 360, 1); Sea("CloudSea_LOD1", 120, 1.5f);
     }
 
     static bool Isle(string mesh) => mesh.StartsWith("SM_Isle");
@@ -345,6 +426,31 @@ public static class Builder
         }
     }
 
+    static VolumeProfile Look(string name) => AssetDatabase.LoadAssetAtPath<VolumeProfile>($"Assets/Settings/Look{name}.asset");
+
+    /// Bloom and colour grading, shared by all levels.
+    static void Looks()
+    {
+        var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+        AssetDatabase.CreateAsset(profile, "Assets/Settings/Look.asset");
+        T Add<T>() where T : VolumeComponent { var c = profile.Add<T>(true); AssetDatabase.AddObjectToAsset(c, profile); return c; }
+        Add<Tonemapping>().mode.value = TonemappingMode.ACES;
+        var bloom = Add<Bloom>(); bloom.threshold.value = 1.1f; bloom.intensity.value = .4f; bloom.scatter.value = .68f; bloom.tint.value = new Color(1, .90f, .78f);
+        var grade = Add<ColorAdjustments>(); grade.postExposure.value = .30f; grade.contrast.value = 6; grade.saturation.value = 18; grade.colorFilter.value = Color.white; grade.hueShift.value = 0;
+        var tint = Add<SplitToning>(); tint.shadows.value = Hex("#7C808C"); tint.highlights.value = Hex("#887F75"); tint.balance.value = 0;   // part of the colour table: free
+        var vig = Add<Vignette>(); vig.intensity.value = .22f; vig.smoothness.value = .5f; vig.color.value = new Color(.15f, .06f, .10f); vig.rounded.value = false; vig.center.value = Vector2.one / 2;
+        EditorUtility.SetDirty(profile);
+        void Phone(string name, BloomDownscaleMode size, int steps)     // same grade, cheaper glow
+        {
+            string path = $"Assets/Settings/Look_{name}.asset"; AssetDatabase.DeleteAsset(path); AssetDatabase.SaveAssets();
+            AssetDatabase.CopyAsset("Assets/Settings/Look.asset", path);
+            var look = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path); look.TryGet(out Bloom b);
+            b.downscale.overrideState = b.maxIterations.overrideState = true; b.downscale.value = size; b.maxIterations.value = steps; EditorUtility.SetDirty(b);
+        }
+        Phone("Low", BloomDownscaleMode.Quarter, 3); Phone("Medium", BloomDownscaleMode.Quarter, 4); Phone("High", BloomDownscaleMode.Half, 5);
+        AssetDatabase.SaveAssets();
+    }
+
     /// Golden hour: low warm sun, cool shadows, haze, bloom and colour grading.
     static void Atmosphere(Camera cam)
     {
@@ -365,25 +471,9 @@ public static class Builder
         var data = cam.GetUniversalAdditionalCameraData();
         data.renderPostProcessing = true; data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
 
-        var profile = ScriptableObject.CreateInstance<VolumeProfile>();
-        AssetDatabase.CreateAsset(profile, "Assets/Settings/Look.asset");
-        T Add<T>() where T : VolumeComponent { var c = profile.Add<T>(true); AssetDatabase.AddObjectToAsset(c, profile); return c; }
-        Add<Tonemapping>().mode.value = TonemappingMode.ACES;
-        var bloom = Add<Bloom>(); bloom.threshold.value = 1.1f; bloom.intensity.value = .4f; bloom.scatter.value = .68f; bloom.tint.value = new Color(1, .90f, .78f);
-        var grade = Add<ColorAdjustments>(); grade.postExposure.value = .30f; grade.contrast.value = 6; grade.saturation.value = 18; grade.colorFilter.value = Color.white; grade.hueShift.value = 0;
-        var tint = Add<SplitToning>(); tint.shadows.value = Hex("#7C808C"); tint.highlights.value = Hex("#887F75"); tint.balance.value = 0;   // part of the colour table: free
-        var vig = Add<Vignette>(); vig.intensity.value = .22f; vig.smoothness.value = .5f; vig.color.value = new Color(.15f, .06f, .10f); vig.rounded.value = false; vig.center.value = Vector2.one / 2;
-        EditorUtility.SetDirty(profile);
         var vol = new GameObject("Look").AddComponent<Volume>();
-        vol.isGlobal = true; vol.sharedProfile = profile;
-        VolumeProfile Phone(string name, BloomDownscaleMode size, int steps)     // same grade, cheaper glow
-        {
-            string path = $"Assets/Settings/Look_{name}.asset"; AssetDatabase.DeleteAsset(path); AssetDatabase.SaveAssets();
-            AssetDatabase.CopyAsset("Assets/Settings/Look.asset", path);
-            var look = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path); look.TryGet(out Bloom b);
-            b.downscale.overrideState = b.maxIterations.overrideState = true; b.downscale.value = size; b.maxIterations.value = steps; EditorUtility.SetDirty(b); return look;
-        }
-        var quality = vol.gameObject.AddComponent<Quality>(); quality.wheel = Object.FindAnyObjectByType<CheeseRider>().wheel; quality.looks = new[] { Phone("Low", BloomDownscaleMode.Quarter, 3), Phone("Medium", BloomDownscaleMode.Quarter, 4), Phone("High", BloomDownscaleMode.Half, 5), profile };
+        vol.isGlobal = true; vol.sharedProfile = Look("");
+        var quality = vol.gameObject.AddComponent<Quality>(); quality.wheel = Object.FindAnyObjectByType<CheeseRider>().wheel; quality.looks = new[] { Look("_Low"), Look("_Medium"), Look("_High"), Look("") };
 
         // blossom petals drifting past the camera
         var p = Particles("Petals", cam.transform, new Vector3(0, 3, 14), "Blossom3", .05f, .10f, 9, .5f, .02f);

@@ -15,7 +15,7 @@ public class Benchmark : MonoBehaviour
     bool done;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-    static void Boot() => DontDestroyOnLoad(new GameObject("Benchmark").AddComponent<Benchmark>().gameObject);
+    static void Boot() { LevelFlow.automated = true; DontDestroyOnLoad(new GameObject("Benchmark").AddComponent<Benchmark>().gameObject); }
 
     IEnumerator Start()
     {
@@ -23,7 +23,7 @@ public class Benchmark : MonoBehaviour
         Say($"{SystemInfo.deviceModel}, {SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsDeviceType}, {Screen.width}x{Screen.height}, target {Application.targetFrameRate} fps");
         foreach (string level in new[] { "Low", "Medium", "High" })
         {
-            Quality.Set(level); SceneManager.LoadScene(0);
+            Quality.Set(level); SceneManager.LoadScene("Level_05");           // the course every earlier measurement was made on
             yield return null; yield return null;
             var rider = FindAnyObjectByType<CheeseRider>();
             var bot = rider.gameObject.AddComponent<AutoPlay>(); bot.benchmark = true;

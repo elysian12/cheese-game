@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 /// What the player wants. Whatever fills it in (keys, bot, later touch) knows nothing about the physics, and the physics nothing about it.
 public struct RideInput
@@ -22,7 +21,7 @@ public class KeyboardInput : MonoBehaviour
     void Update()
     {
         // ponytail: keys polled directly; move to the Input System package when rebinding or gamepads are needed
-        if (Input.GetKeyDown(KeyCode.R)) SceneManager.LoadScene(0);
+        if (Input.GetKeyDown(KeyCode.R)) LevelFlow.Restart();
         if (rider.autopilot) return;
         rider.input = new RideInput
         {

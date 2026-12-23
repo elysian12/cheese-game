@@ -149,6 +149,16 @@ for p in P:
     dice = random.getstate(); meshes[level.mesh_name(p)] = platform(p); after = random.getstate()
     for lod in (1, 2): random.setstate(dice); o = platform(p, lod); meshes[o.name] = o      # same dice: the same planks
     random.setstate(after)
+dice = random.getstate()                                   # Phase 06.1 pieces have their own dice, so everything approved stays the same
+for i, (l, w) in enumerate(level.EXTRA):
+    for lod in (0, 1, 2): random.seed(610+i); o = platform(dict(L=l, W=w), lod); meshes[o.name] = o
+random.setstate(dice)
+def gate(lod):                                             # frame that carries the windmill sails over an 8 m deck: axle 4.6 m up, sails sweep to .5 m above the planks
+    bs = [(-.16, .16, y-.16, y+.16, -.4, 6.2) for y in (-5, 5)]+[(-.14, .14, -5.3, 5.3, 5.9, 6.2), (-.1, .1, -.12, .12, 4.4, 5.95)]
+    bs += [(-.5, .5, y-.12, y+.12, -.4, -.12) for y in (-5, 5)]
+    bs += [(-.05, .3, -.07, .07, 4.53, 4.67, "Iron")]
+    return box_mesh("SM_SailGate"+(f"_LOD{lod}" if lod else ""), bs, (.03, .03, 0)[lod], 2-lod)
+for lod in (0, 1, 2): o = gate(lod); meshes[o.name] = o
 
 for o in meshes.values(): export(o)
 

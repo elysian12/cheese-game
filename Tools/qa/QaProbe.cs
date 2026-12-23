@@ -8,12 +8,13 @@ using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-/// QA harness. Never put this in the game: copy it into Assets/Scripts of a throwaway clone (QaAudit.cs into Assets/Editor). QA_MODE = trace | tests | perf | keys | capture | view | film | stills | play | riders | rates (QaPlay.cs), QA_OUT = output folder.
+/// QA harness. Never put this in the game: copy it into Assets/Scripts of a throwaway clone (QaAudit.cs into Assets/Editor). QA_MODE = trace | tests | perf | keys | capture | view | film | stills | play | riders | rates (QaPlay.cs) | levels | flow (QaLevels.cs), QA_OUT = output folder, QA_SCENE = scene name (Sky, the approved old course, if not given).
 [DefaultExecutionOrder(1000)]
 public partial class QaProbe : MonoBehaviour
 {
     public static readonly string Mode = Environment.GetEnvironmentVariable("QA_MODE") ?? "";
     static readonly string Out = Environment.GetEnvironmentVariable("QA_OUT") ?? ".";
+    static readonly string Level = Environment.GetEnvironmentVariable("QA_SCENE") ?? "Sky";
     static CheeseRider R => FindAnyObjectByType<CheeseRider>();
     readonly StringBuilder log = new();
     int bad;
@@ -22,7 +23,7 @@ public partial class QaProbe : MonoBehaviour
     static void Boot()
     {
         if (Mode == "") return;
-        Application.runInBackground = true;
+        Application.runInBackground = true; LevelFlow.automated = Mode != "flow"; if (Mode == "flow") Guard();
         if (Mode is "trace" or "tests" or "capture" or "view" or "film" or "stills") Time.captureFramerate = 60;      // fixed step: both versions get identical frames
         if (Mode == "perf" && Environment.GetEnvironmentVariable("QA_VSYNC") == null) { QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; }
         DontDestroyOnLoad(new GameObject("QaProbe").AddComponent<QaProbe>().gameObject);
@@ -31,6 +32,9 @@ public partial class QaProbe : MonoBehaviour
     IEnumerator Start()
     {
         yield return null;
+        if (Mode != "flow" && SceneManager.GetActiveScene().name != Level) { SceneManager.LoadScene(Level); yield return null; yield return null; }     // two updates later, exactly as when it was the app's first scene
+        if (Mode == "levels") yield return Levels();
+        if (Mode == "flow") yield return Flow();
         if (Mode == "trace") yield return Trace();
         if (Mode == "tests") yield return Tests();
         if (Mode == "perf") yield return Perf();
@@ -69,7 +73,7 @@ public partial class QaProbe : MonoBehaviour
     }
 
     // ---- scripted checks, driving the same fields the keyboard writes ----
-    IEnumerator Fresh() { SceneManager.LoadScene(0); yield return null; yield return null; R.autopilot = true; for (int i = 0; i < 40; i++) yield return null; }
+    IEnumerator Fresh() { SceneManager.LoadScene(Level); yield return null; yield return null; R.autopilot = true; for (int i = 0; i < 40; i++) yield return null; }
     static void Put(CheeseRider r, Vector3 p, float yaw) { var b = r.GetComponent<CharacterController>(); b.enabled = false; r.transform.SetPositionAndRotation(p, Quaternion.Euler(0, yaw, 0)); b.enabled = true; }
     static Platform P(string n) => FindObjectsByType<Platform>().First(p => p.name == n);
 
@@ -116,7 +120,7 @@ public partial class QaProbe : MonoBehaviour
         Physics.Raycast(isle.bounds.center + Vector3.up * 40, Vector3.down, out var hit, 100); Put(r, hit.point + Vector3.up * 1.2f, 0); t = 0; while (r.falls == 0 && t < 200) { t++; yield return null; }
         Check("Landing on an island respawns", r.falls == 1 && t < 60, $"after {t * dt:F2} s");
 
-        yield return Fresh(); r = R; var fin = P("finish"); Put(r, fin.transform.position + Vector3.up * .55f, 0); for (int i = 0; i < 20; i++) yield return null;
+        yield return Fresh(); r = R; var fin = FindObjectsByType<Platform>().First(p => p.finish); Put(r, fin.transform.position + Vector3.up * .55f, 0); for (int i = 0; i < 20; i++) yield return null;
         float ft = r.runTime; for (int i = 0; i < 120; i++) yield return null;
         Check("Finish ends the run", r.finished && r.speed == 0 && r.runTime == ft, $"clock stopped at {r.runTime:F3} s, speed {r.speed}");
         yield return Fresh(); r = R; Check("Scene reload resets state", !r.finished && r.falls == 0 && r.runTime < 1, $"falls {r.falls}, clock {r.runTime:F2} s");
@@ -165,7 +169,7 @@ public partial class QaProbe : MonoBehaviour
         float t0 = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup < t0 + 2) yield return null;
         var ms = new List<double>(); var val = rec.ToDictionary(x => x.n, _ => new List<double>());
         var tim = new[] { "CPU frame", "CPU main thread", "CPU render thread", "GPU frame" }.ToDictionary(x => x, _ => new List<double>()); var ft = new FrameTiming[1];
-        while (!R.finished && Time.realtimeSinceStartup < t0 + 90)
+        while (!R.finished && Time.realtimeSinceStartup < t0 + Num("QA_SECS", 90))
         {
             yield return null; ms.Add(Time.unscaledDeltaTime * 1000);
             FrameTimingManager.CaptureFrameTimings();
@@ -189,12 +193,12 @@ public partial class QaProbe : MonoBehaviour
             if (f == 45) Save(Out + "/01_start_1920x1080.png", false);
             if (f == 800) Save(Out + "/03_midlevel_1920x1080.png", false);
         }
-        SceneManager.LoadScene(0); yield return null; yield return null; for (int i = 0; i < 40; i++) yield return null;
+        SceneManager.LoadScene(Level); yield return null; yield return null; for (int i = 0; i < 40; i++) yield return null;
         var r = R; r.enabled = false; var bot = r.GetComponent<AutoPlay>(); if (bot) bot.enabled = false;
         var c = r.cam.transform; c.position = r.transform.position + new Vector3(-1.45f, .75f, 1.75f); c.LookAt(r.transform.position + Vector3.up * .3f);
         for (int i = 0; i < 5; i++) yield return new WaitForEndOfFrame();
         Save(Out + "/02_character_closeup_1920x1080.png", false);
-        Time.captureFramerate = 0; SceneManager.LoadScene(0);
+        Time.captureFramerate = 0; SceneManager.LoadScene(Level);
     }
 
     // ---- framing numbers of the bot ride. Needs QaView.Build: exact colliders of everything drawn, on layer 30, touching nothing ----
@@ -262,19 +266,28 @@ public partial class QaProbe : MonoBehaviour
     IEnumerator Film()
     {
         Directory.CreateDirectory(Out + "/frames"); var want = (Environment.GetEnvironmentVariable("QA_FRAMES") ?? "").Split(',').Where(x => x != "").Select(int.Parse).ToHashSet();
-        bool film = Mode == "film"; int last = film ? 6000 : want.Max(), falls = 0, turns = 0, fell = 0; string now = null;
-        var plan = new Queue<string[]>((Environment.GetEnvironmentVariable("QA_PLAN") ?? "beam1:slip").Split(',').Select(x => x.Split(':')));   // staged mistakes: slip off the edge, topple, or a save at the last moment
-        for (int f = 0, tail = 0; f <= last && tail < 300; f++)
+        // For levels: QA_FROM starts at that deck (a name, or #place on the bot's route), QA_SKIP seconds ride unrecorded first, QA_SECS ends the take, QA_MUSIC sets where the music is, QA_SHOT = deck:metres past its middle takes one picture and stops. QA_MIX = "SFX=0,Ambience=0" changes the mix to measure one part of it. Every film take also writes sound.wav, mixed by the game in step with the pictures.
+        float skip = Num("QA_SKIP", 0), secs = Num("QA_SECS", 0); var shot = Environment.GetEnvironmentVariable("QA_SHOT")?.Split(':'); if (shot != null) want.Add(99999);
+        if (Environment.GetEnvironmentVariable("QA_FROM") is { } from) { var b0 = R.GetComponent<AutoPlay>(); var d = Find(b0, from); Put(R, d.transform.position - d.transform.forward * (d.length / 2 - 1.5f) + Vector3.up * .53f, d.transform.eulerAngles.y); R.speed = R.settings.cruiseSpeed; b0.at = b0.Where(d); R.cam.GetComponent<RideCamera>().Cut(); }
+        Mix();
+        using var tape = Mode == "film" ? new Tape() : null;
+        bool film = Mode == "film"; int last = secs > 0 ? (int)(secs * 60) - 1 : film ? 6000 : want.Max(), falls = 0, turns = 0, fell = 0; string now = null;
+        var plan = new Queue<string[]>((Environment.GetEnvironmentVariable("QA_PLAN") ?? (Level == "Sky" ? "beam1:slip" : "")).Split(',').Where(x => x != "").Select(x => x.Split(':')));   // staged mistakes: slip off the edge, topple, or a save at the last moment
+        for (int f = -(int)(skip * 60), tail = 0; f <= last && tail < 300; f++)
         {
             var r = R; var bot = r.GetComponent<AutoPlay>(); bot.benchmark = true;
-            if (film && now == null && plan.Count > 0 && r.floor && r.floor.name == plan.Peek()[0] && r.grounded && r.floor.transform.InverseTransformPoint(r.transform.position).z > (plan.Peek()[1] == "slip" ? -1 : 2.5f - r.floor.length / 2))
+            if (f == 0 && Environment.GetEnvironmentVariable("QA_MUSIC") != null) MusicAt(Num("QA_MUSIC", 0));
+            if (film && now == null && plan.Count > 0 && r.floor && r.floor == Find(bot, plan.Peek()[0]) && r.grounded && r.floor.transform.InverseTransformPoint(r.transform.position).z > (plan.Peek()[1] == "slip" ? -1 : 2.5f - r.floor.length / 2))
             { now = plan.Dequeue()[1]; bot.enabled = false; falls = r.falls; r.input = new RideInput { steer = 1, brake = now == "topple" }; Line($"{now} {f}"); }
             if (now == "save" && turns == 0 && r.balance.Lean > float.Parse(Environment.GetEnvironmentVariable("QA_TIP") ?? ".6")) { turns = 1; bot.enabled = true; Line($"counter {f}, lean {r.balance.Lean:F2}, {r.balance.State}"); }      // tipped too far; the bot has to catch it with the normal controls
             if (now != null && (r.falls > falls || now == "save" && turns == 1 && r.balance.Lean < .1f)) { Line($"{(r.falls > falls ? "respawn" : "saved")} {f}"); now = null; turns = 0; bot.enabled = true; }
             if (r.falls != fell) Line($"falls {fell = r.falls} {f}");
             yield return new WaitForEndOfFrame();
-            if (film || want.Contains(f)) { var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes($"{Out}/frames/{f:0000}.{(film ? "jpg" : "png")}", film ? t.EncodeToJPG(94) : t.EncodeToPNG()); Destroy(t); }
+            tape?.Frame(f >= 0);
+            if (shot != null) { var d = Find(bot, shot[0]); if (r.floor == d && d.transform.InverseTransformPoint(r.transform.position).z >= float.Parse(shot[1])) { File.WriteAllBytes($"{Out}/still.png", ScreenCapture.CaptureScreenshotAsTexture().EncodeToPNG()); Line($"still {f}"); break; } }
+            if (film && f >= 0 || want.Contains(f)) { var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes($"{Out}/frames/{f:0000}.{(film ? "jpg" : "png")}", film ? t.EncodeToJPG(94) : t.EncodeToPNG()); Destroy(t); }
             if (r.finished && tail++ == 0) Line($"finish {f}");
         }
+        tape?.Save($"{Out}/sound.wav");
     }
 }

@@ -1,0 +1,216 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b78450d91f0be421dbb902074b17978b, type: 3}
+  m_Name: SoundBank
+  m_EditorClassIdentifier: Assembly-CSharp::SoundBank
+  mixer: {fileID: 24100000, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+  music: {fileID: -3058122097225139960, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+  sfx: {fileID: -5129039655277022680, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+  ambience: {fileID: -2412343271467366945, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+  ui: {fileID: -68705424798767945, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+  tracks:
+  - {fileID: 8300000, guid: abd4181ed179c4edcbc6423513488628, type: 3}
+  - {fileID: 8300000, guid: 7410513a196da4fc68d51d926e586df4, type: 3}
+  - {fileID: 8300000, guid: 3c130dfec6b5b4c99a8e63e3f1bfc8bf, type: 3}
+  musicVolume: 0.5
+  roll: {fileID: 8300000, guid: 86a3b1568cb0e42a694860f2b95ac424, type: 3}
+  wobble: {fileID: 8300000, guid: 44f552471c4d74d28875b3846443782c, type: 3}
+  air: {fileID: 8300000, guid: 32adf219bf7b84713bb9268a1f1c1070, type: 3}
+  birds: {fileID: 8300000, guid: f37a8fef1b9af492fa9c1f5c99809cc4, type: 3}
+  rollVolume: 0.32
+  wobbleVolume: 0.35
+  airVolume: 0.4
+  birdVolume: 0.5
+  cues:
+  - cue: 0
+    clips:
+    - {fileID: 8300000, guid: 898dd7f8532734a48be15e0f5c1b5159, type: 3}
+    - {fileID: 8300000, guid: 497a77e5f7f0c4fc9a15ef8751ee8e1d, type: 3}
+    - {fileID: 8300000, guid: 9bf1b5415acde434bb4cda408b511959, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -5129039655277022680, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.42
+    volumeSpread: 0.096
+    pitchSpread: 0.06
+    rest: 0.08
+    most: 2
+    priority: 90
+  - cue: 1
+    clips:
+    - {fileID: 8300000, guid: 7fbf81772bcc24a8c9b4ef1b213ef6df, type: 3}
+    - {fileID: 8300000, guid: 60719aa22c068427685f98918829b9f8, type: 3}
+    - {fileID: 8300000, guid: b84763969c3294bf590b97ce78c4467a, type: 3}
+    - {fileID: 8300000, guid: 7c0e191fa8f284e4db81bbf4825aa6b8, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -5129039655277022680, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.6
+    volumeSpread: 0.096
+    pitchSpread: 0.06
+    rest: 0.08
+    most: 2
+    priority: 100
+  - cue: 2
+    clips:
+    - {fileID: 8300000, guid: 30c344ff2450644f3bda97263706d13b, type: 3}
+    - {fileID: 8300000, guid: 5cb63c05c1f5c47a4a212c4c08cbc64e, type: 3}
+    layer: {fileID: 8300000, guid: c9c393776d83945fcbad665452fee2c6, type: 3}
+    group: {fileID: -5129039655277022680, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.8
+    volumeSpread: 0.096
+    pitchSpread: 0.06
+    rest: 0.08
+    most: 2
+    priority: 60
+  - cue: 3
+    clips:
+    - {fileID: 8300000, guid: e63ea2f23262e48f88c2e90b9df49049, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -5129039655277022680, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.42
+    volumeSpread: 0.032
+    pitchSpread: 0.02
+    rest: 1.2
+    most: 1
+    priority: 80
+  - cue: 4
+    clips:
+    - {fileID: 8300000, guid: 3b920a396eb5b4972b0c71596d06556d, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -5129039655277022680, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.42
+    volumeSpread: 0.032
+    pitchSpread: 0.02
+    rest: 1
+    most: 1
+    priority: 80
+  - cue: 5
+    clips:
+    - {fileID: 8300000, guid: dd356b7be4dbe4855b0113e76c711f26, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -5129039655277022680, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.7
+    volumeSpread: 0.096
+    pitchSpread: 0.06
+    rest: 0.08
+    most: 1
+    priority: 50
+  - cue: 6
+    clips:
+    - {fileID: 8300000, guid: 6897cfa41277c44c9a328b375ff7f5d1, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -5129039655277022680, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.36
+    volumeSpread: 0.064
+    pitchSpread: 0.04
+    rest: 0.08
+    most: 1
+    priority: 50
+  - cue: 15
+    clips:
+    - {fileID: 8300000, guid: f6e8bb807c31145c4a7586f179535a0d, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -5129039655277022680, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.75
+    volumeSpread: 0.096
+    pitchSpread: 0.06
+    rest: 0.3
+    most: 1
+    priority: 50
+  - cue: 7
+    clips:
+    - {fileID: 8300000, guid: cb6e406d972eb468386b92495d968053, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -5129039655277022680, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.5
+    volumeSpread: 0.032
+    pitchSpread: 0.02
+    rest: 0.08
+    most: 1
+    priority: 60
+  - cue: 8
+    clips:
+    - {fileID: 8300000, guid: 7e0705587600041bfba47028f3bdb77b, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -5129039655277022680, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.55
+    volumeSpread: 0
+    pitchSpread: 0
+    rest: 0.08
+    most: 1
+    priority: 30
+  - cue: 9
+    clips:
+    - {fileID: 8300000, guid: a35f33fb904f04cd6a5d45f19d35b3e8, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -5129039655277022680, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.6
+    volumeSpread: 0
+    pitchSpread: 0
+    rest: 0.08
+    most: 1
+    priority: 10
+  - cue: 10
+    clips:
+    - {fileID: 8300000, guid: f0aceea1aeff1407e8754815461d9b62, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -5129039655277022680, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.6
+    volumeSpread: 0
+    pitchSpread: 0
+    rest: 0.08
+    most: 1
+    priority: 20
+  - cue: 11
+    clips:
+    - {fileID: 8300000, guid: 698c71df3d9f04378917e7d63d7b13b1, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -68705424798767945, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.5
+    volumeSpread: 0.048
+    pitchSpread: 0.03
+    rest: 0.04
+    most: 2
+    priority: 20
+  - cue: 12
+    clips:
+    - {fileID: 8300000, guid: ee87ba833a9f745f69b26d98384e1313, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -68705424798767945, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.6
+    volumeSpread: 0.048
+    pitchSpread: 0.03
+    rest: 0.08
+    most: 2
+    priority: 20
+  - cue: 13
+    clips:
+    - {fileID: 8300000, guid: 410dd7d9e598240a1b2c38ba1f4aac4f, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -68705424798767945, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.5
+    volumeSpread: 0
+    pitchSpread: 0
+    rest: 0.08
+    most: 2
+    priority: 20
+  - cue: 14
+    clips:
+    - {fileID: 8300000, guid: edcf06204a2e9433c8931f3a78df6d98, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -68705424798767945, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.6
+    volumeSpread: 0
+    pitchSpread: 0
+    rest: 0.08
+    most: 2
+    priority: 20
+  voices: 12

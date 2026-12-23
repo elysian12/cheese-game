@@ -20,6 +20,7 @@ _L = [
     ("finish",    1200, 900, 400,   0,    0,  0,   0),
 ]
 THICK = 40
+EXTRA = [(1600, 240), (1600, 300), (1200, 500), (1200, 160), (800, 300), (400, 400)]   # Phase 06.1: more deck sizes for the ten levels, cm
 CHECKPOINTS = {"start", "turn1", "rest", "bigjump", "turn2"}
 
 def platforms():

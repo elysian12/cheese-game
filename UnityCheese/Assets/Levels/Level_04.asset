@@ -1,0 +1,587 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c25eb9fab48e4e319b1c29dcd9aa28e, type: 3}
+  m_Name: Level_04
+  m_EditorClassIdentifier: Assembly-CSharp::LevelData
+  id: cloud-crossing
+  number: 4
+  title: Cloud Crossing
+  challenge: Cross the narrow bridges
+  par: 56
+  music: 2
+  decks:
+  - name: start
+    length: 16
+    width: 8
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 1
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: four1
+    length: 12
+    width: 4
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: four2
+    length: 12
+    width: 4
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 15
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: isle1
+    length: 9
+    width: 9
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 1
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: three1
+    length: 16
+    width: 3
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: rest1
+    length: 8
+    width: 6
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: four3
+    length: 12
+    width: 4
+    gap: 0
+    rise: 0
+    side: 0
+    turn: -30
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: four4
+    length: 12
+    width: 4
+    gap: 0
+    rise: 0
+    side: 0
+    turn: -30
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: isle2
+    length: 12
+    width: 7
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 1
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: two1
+    length: 16
+    width: 2.4
+    gap: 1.5
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: fork
+    length: 9
+    width: 9
+    gap: 1.5
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 1
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: way1
+    length: 12
+    width: 5
+    gap: 2
+    rise: 0
+    side: 0
+    turn: -90
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: elbow1
+    length: 9
+    width: 9
+    gap: 2
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: way2
+    length: 12
+    width: 5
+    gap: 2
+    rise: 0
+    side: 0
+    turn: 90
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: elbow2
+    length: 9
+    width: 9
+    gap: 2
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: way3
+    length: 12
+    width: 5
+    gap: 2
+    rise: 0
+    side: 0
+    turn: 90
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: isle3
+    length: 9
+    width: 9
+    gap: 2
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 1
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: lead
+    length: 8
+    width: 5
+    gap: 0
+    rise: 0
+    side: 0
+    turn: -90
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: three2
+    length: 16
+    width: 3
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: rest2
+    length: 8
+    width: 6
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: two2
+    length: 16
+    width: 2.4
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: isle4
+    length: 10
+    width: 6
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 1
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: two3
+    length: 14
+    width: 2.4
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 5
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: finish
+    length: 12
+    width: 9
+    gap: 2
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 2
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: beam
+    length: 12
+    width: 1.6
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: fork
+    to: isle3
+    leap: 0
+  isles:
+  - mesh: SM_IsleBase_start
+    deck: start
+    forward: 0
+    right: 0
+    up: -2.1
+    yaw: 20
+    scale: 1.05
+  - mesh: SM_IsleBase_turn1
+    deck: isle1
+    forward: 0
+    right: 0
+    up: -2.1
+    yaw: 130
+    scale: 1.05
+  - mesh: SM_IsleBase_rest
+    deck: isle2
+    forward: 0
+    right: 0
+    up: -2.1
+    yaw: 200
+    scale: 1.05
+  - mesh: SM_IsleBase_turn2
+    deck: fork
+    forward: 0
+    right: 0
+    up: -2.1
+    yaw: 300
+    scale: 1.05
+  - mesh: SM_IsleBase_bigjump
+    deck: isle3
+    forward: 0
+    right: 0
+    up: -2.1
+    yaw: 60
+    scale: 1.05
+  - mesh: SM_IsleBase_finish
+    deck: finish
+    forward: 0
+    right: 0
+    up: -2.1
+    yaw: 10
+    scale: 1.05
+  - mesh: SM_IsleOrchard
+    deck: four1
+    forward: 0
+    right: 18
+    up: -3
+    yaw: 225
+    scale: 1
+  - mesh: SM_IsleGrove
+    deck: three1
+    forward: 0
+    right: -17
+    up: -4
+    yaw: 135
+    scale: 1
+  - mesh: SM_IsleMarket
+    deck: four3
+    forward: 0
+    right: 21
+    up: -2.5
+    yaw: 225
+    scale: 1
+  - mesh: SM_IsleFete
+    deck: two1
+    forward: 0
+    right: 18
+    up: -2
+    yaw: 225
+    scale: 1
+  - mesh: SM_IsleGreatWheel
+    deck: elbow1
+    forward: 14
+    right: 6
+    up: -2
+    yaw: 180
+    scale: 1.1
+  - mesh: SM_IsleWorks
+    deck: three2
+    forward: 4
+    right: 20
+    up: -2
+    yaw: 225
+    scale: 1
+  - mesh: SM_IsleHall
+    deck: finish
+    forward: 28
+    right: 0
+    up: -2
+    yaw: 180
+    scale: 1.3
+  - mesh: SM_IsleGrove
+    deck: start
+    forward: 262.4375
+    right: -49.966618
+    up: 3.9633005
+    yaw: 159.9324
+    scale: 2.2776642
+  - mesh: SM_IsleGrove
+    deck: start
+    forward: 78.50641
+    right: 91.59346
+    up: 6.742912
+    yaw: 328.27722
+    scale: 2.3704133
+  - mesh: SM_IsleGrove
+    deck: start
+    forward: -73.67856
+    right: -80.01877
+    up: 7.6753516
+    yaw: 352.99448
+    scale: 2.0765414
+  - mesh: SM_IsleGrove
+    deck: start
+    forward: 110.671455
+    right: -174.51884
+    up: 6.5033975
+    yaw: 228.7598
+    scale: 2.2851663
+  - mesh: SM_Balloon
+    deck: start
+    forward: 37.866997
+    right: 32.55992
+    up: 10.473904
+    yaw: 45.66531
+    scale: 1.0091867
+  - mesh: SM_Balloon
+    deck: start
+    forward: 58.72101
+    right: -35.257023
+    up: 11.643286
+    yaw: 266.27026
+    scale: 1.0525275
+  - mesh: SM_Balloon
+    deck: start
+    forward: 124.02524
+    right: -92.773735
+    up: 11.963402
+    yaw: 250.34674
+    scale: 1.2057753

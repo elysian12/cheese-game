@@ -17,14 +17,18 @@ public static class QaAudit
 {
     static readonly StringBuilder log = new();
     static string Out => Environment.GetEnvironmentVariable("QA_OUT") ?? ".";
+    static string Level => Environment.GetEnvironmentVariable("QA_SCENE") ?? "Sky";
+    public static string ScenePath => Level == "Sky" ? "Assets/Sky.unity" : $"Assets/Levels/{Level}.unity";
     static void Line(string s) => log.AppendLine(s);
 
     public static void Build()
     {
         PlayerSettings.enableFrameTimingStats = true;
+        PlayerSettings.companyName = "CheeseQa"; PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, "com.cheeserider.qa");        // its own saved progress, never the player's
+        var scenes = (Directory.Exists("Assets/Levels") ? Directory.GetFiles("Assets/Levels", "Level_*.unity").OrderBy(x => x) : Enumerable.Empty<string>()).Append("Assets/Sky.unity").Where(File.Exists).ToArray();
         foreach (bool dev in Environment.GetEnvironmentVariable("QA_DEV") == "0" ? new[] { false } : new[] { false, true })
         {
-            var r = BuildPipeline.BuildPlayer(new[] { "Assets/Sky.unity" }, dev ? "Build/QaDev.app" : "Build/Qa.app", BuildTarget.StandaloneOSX, dev ? BuildOptions.Development : BuildOptions.None);
+            var r = BuildPipeline.BuildPlayer(scenes, dev ? "Build/QaDev.app" : "Build/Qa.app", BuildTarget.StandaloneOSX, dev ? BuildOptions.Development : BuildOptions.None);
             if (r.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) throw new Exception("build " + r.summary.result);
         }
     }
@@ -33,7 +37,7 @@ public static class QaAudit
 
     public static void Run()
     {
-        EditorSceneManager.OpenScene("Assets/Sky.unity"); ShaderUtil.allowAsyncCompilation = false;
+        EditorSceneManager.OpenScene(ScenePath); ShaderUtil.allowAsyncCompilation = false;
         var rs = UnityEngine.Object.FindObjectsByType<Renderer>();
         var mats = rs.SelectMany(r => r.sharedMaterials).ToList();
         Line($"renderers {rs.Length}, null material slots {mats.Count(m => !m)}, error-shader slots {mats.Count(m => m && (m.shader.name.Contains("Error") || !m.shader.isSupported))}, unique materials {mats.Where(m => m).Distinct().Count()}, shaders {string.Join(" / ", mats.Where(m => m).Select(m => m.shader.name).Distinct())}");
@@ -120,7 +124,8 @@ public static class QaAudit
         }
         foreach (var g in UnityEngine.Object.FindObjectsByType<LODGroup>()) g.fadeMode = LODFadeMode.None;         // no half-finished dissolves
         RenderSettings.skybox = null; cam.clearFlags = CameraClearFlags.SolidColor;
-        foreach (var (name, pos, yaw) in new[] { ("start", new Vector3(0, .5f, -4), 0f), ("ramp", new Vector3(0, 1.1f, 28), 0), ("turn", new Vector3(0, 2.8f, 47), 50), ("beam", new Vector3(12, 2.8f, 47.8f), 90), ("steps", new Vector3(60, .2f, 47.8f), 90), ("finish", new Vector3(90.7f, 1.3f, 60), 0) })
+        var decks = UnityEngine.Object.FindObjectsByType<Platform>().Where(p => !p.shortcut).OrderBy(p => p.index).ToArray();
+        foreach (var (name, pos, yaw) in Level != "Sky" ? Enumerable.Range(0, 6).Select(i => decks[i * (decks.Length - 1) / 5]).Select(p => (p.name, p.transform.position + Vector3.up * .5f, p.transform.eulerAngles.y)).ToArray() : new[] { ("start", new Vector3(0, .5f, -4), 0f), ("ramp", new Vector3(0, 1.1f, 28), 0), ("turn", new Vector3(0, 2.8f, 47), 50), ("beam", new Vector3(12, 2.8f, 47.8f), 90), ("steps", new Vector3(60, .2f, 47.8f), 90), ("finish", new Vector3(90.7f, 1.3f, 60), 0) })
         {
             rider.transform.SetPositionAndRotation(pos, Quaternion.Euler(0, yaw, 0)); var q = Quaternion.Euler(16, yaw, 0);
             cam.transform.SetPositionAndRotation(pos + Vector3.up * .9f + Quaternion.Euler(18, yaw, 0) * Vector3.back * 5.2f, q);
@@ -217,7 +222,7 @@ public static class QaAudit
     /// Opens Play mode in a 1920x1080 Game View for the capture mode.
     public static void Play()
     {
-        EditorSceneManager.OpenScene("Assets/Sky.unity");
+        EditorSceneManager.OpenScene(ScenePath);
         var gv = typeof(Editor).Assembly.GetType("UnityEditor.GameView"); var w = EditorWindow.GetWindow(gv); w.Focus();
         PlayModeWindow.SetCustomRenderingResolution(1920, 1080, "QA 1080p");
         EditorApplication.isPlaying = true;

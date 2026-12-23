@@ -33,7 +33,7 @@ public static class Shots
         string[] args = Environment.GetCommandLineArgs();
         string root = args[Array.IndexOf(args, "-shots") + 1], dir = root;
         ShaderUtil.allowAsyncCompilation = false;
-        EditorSceneManager.OpenScene("Assets/Sky.unity");
+        EditorSceneManager.OpenScene("Assets/Sky.unity");                      // the reference course: Builder.BuildLevels with CHEESE_LEGACY=1 makes it
         var rider = UnityEngine.Object.FindAnyObjectByType<CheeseRider>();
         var cam = rider.cam;
         var quality = UnityEngine.Object.FindAnyObjectByType<Quality>();

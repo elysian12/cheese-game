@@ -1,6 +1,8 @@
 using System;
 using UnityEngine;
 
+public enum RideEvent { Jump, Land, Critical, Recover, Topple, Fall, Respawn, Checkpoint, Finish, Bump }
+
 /// Mouse on a cheese wheel. Rolls by itself; the player leans, brakes, sprints and jumps. Reads RideInput, never the keyboard.
 [RequireComponent(typeof(CharacterController))]
 public class CheeseRider : MonoBehaviour
@@ -18,6 +20,12 @@ public class CheeseRider : MonoBehaviour
     [NonSerialized] public bool grounded, finished;
     [NonSerialized] public int falls;
     [NonSerialized] public float runTime, speed;
+    [NonSerialized] public bool hold;          // waiting for the countdown
+    [NonSerialized] public float clock;        // drives everything that moves; goes on through falls
+    [NonSerialized] public bool keys = true;   // show which keys to press
+    [NonSerialized] public string finishText = "You made it!  Press R to ride again";
+    /// What just happened and how strongly (a landing: metres a second downwards). Sound and level flow listen; the ride itself does not care.
+    public event Action<RideEvent, float> Happened;
 
     CharacterController body;
     Platform lastFloor;
@@ -26,7 +34,10 @@ public class CheeseRider : MonoBehaviour
     float vy, wheelAngle, turnRate, sinceGrounded = 1, sinceJump = 1, toppleTime = -1, shield;
     float airTime, groundY, shortBy;
     int lastDeck;
-    bool offCourse, scrambled;
+    bool offCourse, scrambled, lost, tipping;
+    Platform reached;                          // last checkpoint
+    Moving[] moving = Array.Empty<Moving>();
+    float shove, sinceBump = 9;
     GUIStyle text;
 
     public bool Toppled => toppleTime >= 0;
@@ -46,12 +57,13 @@ public class CheeseRider : MonoBehaviour
         spawnRot = transform.rotation;
         groundY = spawnPos.y;
         foreach (var p in FindObjectsByType<Platform>()) lastDeck = Mathf.Max(lastDeck, p.index);
+        moving = FindObjectsByType<Moving>();
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autotest") >= 0) gameObject.AddComponent<AutoPlay>();
     }
 
     void Update()
     {
-        Advance(Mathf.Min(Time.deltaTime, 1 / 30f));
+        if (!hold) Advance(Mathf.Min(Time.deltaTime, 1 / 30f));
         Pose();
     }
 
@@ -65,6 +77,9 @@ public class CheeseRider : MonoBehaviour
     void Tick(float dt, bool jump)
     {
         var s = settings;
+        clock += dt; sinceBump += dt;
+        foreach (var m in moving) m.At(clock);
+        if (moving.Length > 0) Physics.SyncTransforms();
         if (finished)
         {
             speed = Mathf.MoveTowards(speed, 0, s.coasting * dt);
@@ -82,6 +97,7 @@ public class CheeseRider : MonoBehaviour
             if (toppleTime > s.toppleTime) Respawn();
             return;
         }
+        if (!lost && !grounded && transform.position.y < groundY - 2.5f) { lost = true; Happened?.Invoke(RideEvent.Fall, 0); }
         if (offCourse) { puff.Emit(24); Respawn(); return; }   // landed on an island instead of the course
         if (transform.position.y < (s.fallDepth > 0 ? groundY - s.fallDepth : spawnPos.y - 12)) { Respawn(); return; }
 
@@ -98,11 +114,15 @@ public class CheeseRider : MonoBehaviour
                 spawnRot = Quaternion.Euler(0, floor.transform.eulerAngles.y, 0);
                 spawnPos = floor.transform.position - spawnRot * Vector3.forward * (floor.length / 2 - 2) + Vector3.up * (Tuning.WheelRadius + .1f);
             }
-            if (floor && floor.finish) { finished = true; if (s.stepRate == 0) balance = default; return; }
+            if (floor && floor.checkpoint && floor != reached) { if (floor.index > 0 && (!reached || floor.index > reached.index)) Happened?.Invoke(RideEvent.Checkpoint, 0); reached = floor; }
+            if (floor && floor.finish) { finished = true; Happened?.Invoke(RideEvent.Finish, runTime); if (s.stepRate == 0) balance = default; return; }
         }
 
         float grace = shield > 0 ? 99 : Mathf.Lerp(s.graceAtStart, s.graceAtFinish, lastFloor && lastDeck > 0 ? lastFloor.index / (float)lastDeck : 0);
-        if (!balance.Step(s, input.steer, speed, !grounded, grace, dt)) { toppleTime = 0; return; }
+        if (!balance.Step(s, input.steer, speed, !grounded, grace, dt)) { toppleTime = 0; tipping = false; Happened?.Invoke(RideEvent.Topple, 0); return; }
+        if (!tipping && balance.State == BalanceState.Critical) { tipping = true; Happened?.Invoke(RideEvent.Critical, 0); }
+        else if (tipping && Mathf.Abs(balance.Lean) < s.stableLean * .7f) { tipping = false; Happened?.Invoke(RideEvent.Recover, 0); }
+        foreach (var m in moving) if (sinceBump > .7f && m is SailGate g && g.Hit(transform.position, clock) is var way && way != 0) Bump(way);
         if (s.stepRate == 0) transform.Rotate(0, balance.Lean * s.turnPerLean * dt * Mathf.Rad2Deg, 0);
         else
         {
@@ -117,8 +137,16 @@ public class CheeseRider : MonoBehaviour
             vy = s.jumpSpeed;
             grounded = false;
             sinceJump = sinceGrounded = 1;
+            Happened?.Invoke(RideEvent.Jump, speed);
         }
         Move(dt);
+    }
+
+    /// Knocked sideways by something on the course: slower, off line and leaning, but it can be saved.
+    void Bump(int way)
+    {
+        sinceBump = 0; shove = way * 4; speed = Mathf.Min(speed, settings.brakeSpeed); balance.Rate += way * 2.2f;
+        puff.Emit(14); Happened?.Invoke(RideEvent.Bump, way);
     }
 
     void Move(float dt)
@@ -129,9 +157,12 @@ public class CheeseRider : MonoBehaviour
         if (grounded) drop = vy = -3;                                            // keeps the wheel on downhill ramps
         else if (s.stepRate == 0) drop = vy -= s.gravity * dt;
         else { drop = vy - s.gravity * dt / 2; vy = Mathf.Max(vy - s.gravity * dt, -s.maxFallSpeed); }   // exact, so the jump is the same at any step length
+        Vector3 extra = grounded && floor && floor.slider ? floor.slider.step : Vector3.zero;   // carried along by a moving deck
+        if (shove != 0) { extra += transform.right * shove * dt; shove = Mathf.Abs(shove) < .05f ? 0 : shove * Mathf.Exp(-6 * dt); }
         floor = null; shortBy = 0;
-        Vector3 from = transform.position;
-        grounded = (body.Move((transform.forward * speed + Vector3.up * drop) * dt) & CollisionFlags.Below) != 0 && vy <= 0;
+        Vector3 from = transform.position; float fell = -vy;
+        grounded = (body.Move((transform.forward * speed + Vector3.up * drop) * dt + extra) & CollisionFlags.Below) != 0 && vy <= 0;
+        if (!was && grounded && airTime > .06f) Happened?.Invoke(RideEvent.Land, fell);
         if (was && !grounded) vy = 0;          // rolled off an edge
         if (!was && grounded && airTime > .25f) { puff.Emit(14); balance.Rate += balance.Lean * s.landingKick; }
         if (grounded) { groundY = transform.position.y; if (floor) lastFloor = floor; }
@@ -158,7 +189,7 @@ public class CheeseRider : MonoBehaviour
     void Respawn()
     {
         falls++;
-        offCourse = scrambled = false;
+        offCourse = scrambled = lost = tipping = false; shove = 0;
         balance = default;
         toppleTime = -1;
         speed = vy = turnRate = 0;
@@ -169,6 +200,7 @@ public class CheeseRider : MonoBehaviour
         transform.SetPositionAndRotation(spawnPos, spawnRot);
         body.enabled = true;
         groundY = spawnPos.y;
+        Happened?.Invoke(RideEvent.Respawn, 0);
     }
 
     void Pose()
@@ -195,8 +227,8 @@ public class CheeseRider : MonoBehaviour
             GUI.Label(new Rect(cx - d.x / 2, y, d.x, d.y), msg, text);
         }
         Line($"{runTime:0.0} s    Falls: {falls}", 16 * s, 20);
-        if (finished) { Line("You made it!  Press R to ride again", Screen.height * .4f, 34); return; }
-        if (runTime < 8) Line("A / D lean and steer    W faster    S slower    Space jump    R restart", Screen.height * .18f, 20);
+        if (finished) { Line(finishText, Screen.height * .4f, 34); return; }
+        if (runTime < 8 && keys) Line("A / D lean and steer    W faster    S slower    Space jump    R restart", Screen.height * .18f, 20);
 
         // Balance bar: marker reaching either end means you topple.
         float half = 140 * s, by = Screen.height - 50 * s, t = Mathf.Clamp(balance.Lean / settings.toppleLean, -1, 1);

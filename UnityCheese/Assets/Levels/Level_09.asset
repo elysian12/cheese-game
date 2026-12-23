@@ -1,0 +1,690 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c25eb9fab48e4e319b1c29dcd9aa28e, type: 3}
+  m_Name: Level_09
+  m_EditorClassIdentifier: Assembly-CSharp::LevelData
+  id: wobbly-heights
+  number: 9
+  title: Wobbly Heights
+  challenge: Hold your balance on the thin beams
+  par: 62
+  music: 2
+  decks:
+  - name: start
+    length: 16
+    width: 8
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 1
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: beam1
+    length: 16
+    width: 3
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: pad1
+    length: 8
+    width: 6
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: beam2
+    length: 14
+    width: 2.4
+    gap: 1.5
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: rest1
+    length: 8
+    width: 6
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 1
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: beam3
+    length: 16
+    width: 2.4
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 5
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: rest2
+    length: 9
+    width: 9
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 1
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: lead1
+    length: 8
+    width: 6
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 90
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: thin1
+    length: 16
+    width: 2
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: pad2
+    length: 8
+    width: 6
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: zig1
+    length: 8
+    width: 3
+    gap: 0
+    rise: 0
+    side: 0
+    turn: -25
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: zig2
+    length: 8
+    width: 3
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 25
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: zig3
+    length: 8
+    width: 3
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 25
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: zig4
+    length: 8
+    width: 3
+    gap: 0
+    rise: 0
+    side: 0
+    turn: -25
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: rest3
+    length: 10
+    width: 6
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 1
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: thin2
+    length: 16
+    width: 2
+    gap: 1.5
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: rest4
+    length: 9
+    width: 9
+    gap: 1.5
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 1
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: lead2
+    length: 8
+    width: 6
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 90
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: wire1
+    length: 12
+    width: 1.6
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: rest5
+    length: 8
+    width: 6
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 1
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: wire2
+    length: 16
+    width: 2
+    gap: 1.8
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: rest6
+    length: 9
+    width: 9
+    gap: 1.8
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 1
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: tie1
+    length: 8
+    width: 5
+    gap: 2.4
+    rise: 0
+    side: 0
+    turn: -90
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: tie2
+    length: 14
+    width: 2.4
+    gap: 2.4
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: tie3
+    length: 8
+    width: 3
+    gap: 2.4
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: rest7
+    length: 10
+    width: 6
+    gap: 2
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 1
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: last1
+    length: 16
+    width: 2
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: last2
+    length: 14
+    width: 2.4
+    gap: 0
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 0
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  - name: finish
+    length: 12
+    width: 9
+    gap: 1.5
+    rise: 0
+    side: 0
+    turn: 0
+    pitch: 0
+    role: 2
+    takeoff: 0
+    slide: {x: 0, y: 0, z: 0}
+    period: 6
+    phase: 0
+    sails: 0
+    from: 
+    to: 
+    leap: 0
+  isles:
+  - mesh: SM_IsleBase_start
+    deck: start
+    forward: 0
+    right: 0
+    up: -2.1
+    yaw: 20
+    scale: 1.05
+  - mesh: SM_IsleBase_rest
+    deck: rest1
+    forward: 0
+    right: 0
+    up: -2.1
+    yaw: 200
+    scale: 1.05
+  - mesh: SM_IsleBase_turn1
+    deck: rest2
+    forward: 0
+    right: 0
+    up: -2.1
+    yaw: 130
+    scale: 1.05
+  - mesh: SM_IsleBase_bigjump
+    deck: rest3
+    forward: 0
+    right: 0
+    up: -2.1
+    yaw: 60
+    scale: 1.05
+  - mesh: SM_IsleBase_turn2
+    deck: rest4
+    forward: 0
+    right: 0
+    up: -2.1
+    yaw: 300
+    scale: 1.05
+  - mesh: SM_IsleBase_turn1
+    deck: rest6
+    forward: 0
+    right: 0
+    up: -2.1
+    yaw: 130
+    scale: 1.05
+  - mesh: SM_IsleBase_rest
+    deck: rest7
+    forward: 0
+    right: 0
+    up: -2.1
+    yaw: 200
+    scale: 1.05
+  - mesh: SM_IsleBase_finish
+    deck: finish
+    forward: 0
+    right: 0
+    up: -2.1
+    yaw: 10
+    scale: 1.05
+  - mesh: SM_IsleGrove
+    deck: beam1
+    forward: 0
+    right: 17
+    up: -3
+    yaw: 225
+    scale: 1
+  - mesh: SM_IsleWorks
+    deck: pad1
+    forward: 0
+    right: -21
+    up: -2.5
+    yaw: 135
+    scale: 1
+  - mesh: SM_IsleTreehouse
+    deck: rest2
+    forward: 23
+    right: -4
+    up: -2
+    yaw: 180
+    scale: 1.2
+  - mesh: SM_IsleOrchard
+    deck: pad2
+    forward: 0
+    right: 18
+    up: -3
+    yaw: 225
+    scale: 1
+  - mesh: SM_IsleHall
+    deck: zig3
+    forward: 0
+    right: -25
+    up: -3
+    yaw: 135
+    scale: 1.2
+  - mesh: SM_IsleGreatWheel
+    deck: rest4
+    forward: 25
+    right: 0
+    up: -2
+    yaw: 180
+    scale: 1
+  - mesh: SM_IsleWelcome
+    deck: wire1
+    forward: 6
+    right: 18
+    up: -2.5
+    yaw: 225
+    scale: 1
+  - mesh: SM_IsleMill
+    deck: tie2
+    forward: 0
+    right: 23
+    up: -2
+    yaw: 225
+    scale: 1
+  - mesh: SM_IsleVillage
+    deck: last1
+    forward: 0
+    right: -21
+    up: -2.5
+    yaw: 135
+    scale: 1
+  - mesh: SM_IsleMarket
+    deck: finish
+    forward: 26
+    right: 0
+    up: -2
+    yaw: 180
+    scale: 1
+  - mesh: SM_IsleGrove
+    deck: start
+    forward: 93.97587
+    right: 265.66138
+    up: 5.5078726
+    yaw: 292.94846
+    scale: 2.574628
+  - mesh: SM_IsleGrove
+    deck: start
+    forward: -68.31355
+    right: 133.22736
+    up: 5.8054447
+    yaw: 214.39218
+    scale: 2.0754666
+  - mesh: SM_IsleGrove
+    deck: start
+    forward: -30.038364
+    right: -41.886917
+    up: 4.6745076
+    yaw: 37.132088
+    scale: 2.3388946
+  - mesh: SM_IsleGrove
+    deck: start
+    forward: 149.57874
+    right: 48.906322
+    up: 6.119544
+    yaw: 107.92677
+    scale: 2.3451643
+  - mesh: SM_Balloon
+    deck: start
+    forward: 74.87955
+    right: -17.607174
+    up: 11.924192
+    yaw: 153.89943
+    scale: 0.9658683
+  - mesh: SM_Balloon
+    deck: start
+    forward: 97.32823
+    right: 41.543236
+    up: 14.34495
+    yaw: 249.91254
+    scale: 0.90797865
+  - mesh: SM_Balloon
+    deck: start
+    forward: 37.86617
+    right: 130.51599
+    up: 9.432027
+    yaw: 209.67195
+    scale: 1.0313079

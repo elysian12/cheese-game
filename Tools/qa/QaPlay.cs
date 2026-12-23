@@ -25,7 +25,7 @@ public partial class QaProbe
     IEnumerator Arena(float speed, Vector3 at)
     {
         foreach (var g in made) if (g) DestroyImmediate(g); made.Clear();
-        SceneManager.LoadScene(0); yield return null; yield return null;
+        SceneManager.LoadScene(Level); yield return null; yield return null;
         var r = R; Tweak(r); r.enabled = false; r.autopilot = true; r.cam.GetComponent<RideCamera>().enabled = false; Put(r, at + Vector3.up * .52f, 0); r.speed = speed;
     }
 
@@ -142,7 +142,7 @@ public partial class QaProbe
             float roll = 0; while (r.speed < s.cruiseSpeed - .01f && roll < 3) { r.Advance(dt); roll += dt; }
             float over = Lost(() => { r.input.brake = true; r.input.steer = 1; r.speed = s.brakeSpeed; });
             r.input.brake = false; int before = r.falls; float held = 0; while (held < .5f) { r.Advance(dt); held += dt; } bool safe = r.falls == before;            // key still held after respawning
-            float t = 0; r.input = default; bot.at = c.index; for (; !r.finished && t < 90; t += dt) { if (r.floor) bot.at = r.floor.index; bot.Drive(); r.Advance(dt); }
+            float t = 0; r.input = default; bot.at = bot.Where(c); for (; !r.finished && t < 90; t += dt) { if (r.floor) bot.at = bot.Where(r.floor); bot.Drive(); r.Advance(dt); }
             Line($"checkpoint {c.name}: off the side and back {off:F2} s, rolling again {roll:F2} s, braked and steering held until back {over:F2} s | key held 0.5 s after the respawn: {(safe ? "no fall" : "FELL AGAIN")} | bot then finishes {r.finished} with {r.falls - before} falls");
         }
     }
@@ -155,17 +155,22 @@ public partial class QaProbe
         float Gauss() => Mathf.Sqrt(-2 * Mathf.Log(1 - (float)rnd.NextDouble())) * Mathf.Cos(2 * Mathf.PI * (float)rnd.NextDouble());
         public void Drive(float dt)
         {
-            if (r.floor) bot.at = r.floor.index;
+            if (r.floor) bot.at = bot.Where(r.floor);
             seen.Enqueue((bot.Error(3 + r.speed * react), r.balance.Lean, r.balance.Rate)); var (e, l, w) = seen.Count > react / dt ? seen.Dequeue() : seen.Peek();
             drift += (-drift * 1.5f + Gauss() * aim * Mathf.Sqrt(3 / dt)) * dt; next -= dt;
             float want = Mathf.Clamp((e + drift) * 1.1f, -.4f, .4f), off = want - (l + w * react * .7f);     // people judge where the lean is going
             if (next <= 0) { float k = off > .13f ? 1 : off < -.13f ? -1 : 0; if (k != key) { key = k; next = .07f; } }     // a key press lasts at least 70 ms
             r.input = new RideInput { steer = key, brake = Mathf.Abs(e) > .75f && r.speed > 4 };
-            var c = bot.course; int n = bot.at + 1; if (n >= c.Length || c[n].gap <= 0) return;
-            r.input.sprint = c[n].gap > 5; if (planned != n) { planned = n; late = Gauss() * jitter; }
+            if (bot.course[bot.at].gate)                                        // sails: judged react seconds late and a little wrongly, so some players roll into them
+            {
+                if (gate != bot.at) { gate = bot.at; misjudged = Gauss() * jitter * 3; blocked.Clear(); }
+                blocked.Enqueue(bot.Blocked(misjudged)); r.input.brake |= blocked.Count > react / dt ? blocked.Dequeue() : blocked.Peek();
+            }
+            var c = bot.course; int n = bot.at + 1; if (n >= c.Length || bot.Gap(n) <= 0) return;
+            r.input.sprint = bot.Gap(n) > 5; if (planned != n) { planned = n; late = Gauss() * jitter; }
             float edge = bot.ToEdge(); r.input.jump = !done && edge < r.speed * (.09f - late); done = r.input.jump || done && (edge < 1.5f || !r.grounded);
         }
-        bool done;
+        bool done; int gate = -1; float misjudged; readonly Queue<bool> blocked = new();
     }
 
     IEnumerator Riders()
@@ -173,12 +178,12 @@ public partial class QaProbe
         int rides = (int)Num("QA_RIDES", 30); const float dt = 1 / 60f; bool named = false;
         foreach (var (who, react, jitter, aim) in new[] { ("practised", .16f, .025f, .05f), ("average", .22f, .045f, .09f), ("newcomer", .3f, .07f, .14f) })
         {
-            int done = 0; var falls = new List<int>(); var clocks = new List<float>(); float[] at = new float[14], tilt = new float[3]; var tries = new float[14]; string[] names = null; int stuck = 0;
+            int done = 0; var falls = new List<int>(); var clocks = new List<float>(); int decks = FindObjectsByType<Platform>().Length; float[] at = new float[decks], tilt = new float[3]; var tries = new float[decks]; string[] names = null; int stuck = 0;
             for (int i = 0; i < rides; i++)
             {
-                SceneManager.LoadScene(0); yield return null; yield return null; var r = R; Tweak(r); r.enabled = false; r.cam.GetComponent<RideCamera>().enabled = false; if (!named) { Line($"# preset {r.settings.name}, {rides} rides each"); named = true; }
+                SceneManager.LoadScene(Level); yield return null; yield return null; var r = R; Tweak(r); r.enabled = false; r.cam.GetComponent<RideCamera>().enabled = false; if (!named) { Line($"# preset {r.settings.name}, {rides} rides each"); named = true; }
                 var bot = r.gameObject.AddComponent<AutoPlay>(); bot.enabled = false; bot.Setup(); names = bot.course.Select(p => p.name).ToArray(); var p = new Player(r, bot, 1000 + i, react, jitter, aim); int f = 0, same = 0, worst = 0, lastAt = -1, deck = -1; float t = 0;
-                for (; !r.finished && t < 180; t += dt)
+                for (; !r.finished && t < (Level == "Sky" ? 180 : 300); t += dt)
                 {
                     p.Drive(dt); r.Advance(dt); if (r.grounded) tilt[(int)r.balance.State] += dt; if (bot.at != deck) { deck = bot.at; tries[deck]++; }
                     if (r.falls > f) { f = r.falls; at[bot.at]++; same = bot.at == lastAt ? same + 1 : 1; lastAt = bot.at; worst = Mathf.Max(worst, same); p = new Player(r, bot, 1000 + i + f * 7919, react, jitter, aim); deck = -1; }
@@ -195,10 +200,10 @@ public partial class QaProbe
     /// Real frames at 30, 60 or 120 a second: a fixed key script, then a whole bot ride.
     IEnumerator Rates()
     {
-        int fps = (int)Num("QA_FPS", 60); Time.captureFramerate = fps; SceneManager.LoadScene(0); yield return null; yield return null; var r = R; r.autopilot = true; yield return new WaitForEndOfFrame(); Reset(r, 0, Vector3.back * 6);
+        int fps = (int)Num("QA_FPS", 60); Time.captureFramerate = fps; SceneManager.LoadScene(Level); yield return null; yield return null; var r = R; r.autopilot = true; yield return new WaitForEndOfFrame(); Reset(r, 0, Vector3.back * 6);
         float[] steer = { 0, 1, -1, 0, -.4f, .4f, 0 };
         for (int i = 0; i < fps * 3.5f; i++) { int half = i * 2 / fps; r.input = new RideInput { steer = i * 30 / fps % 15 >= 9 ? 0 : steer[half], sprint = half == 3, jump = i == fps * 57 / 30 }; yield return new WaitForEndOfFrame(); if ((i + 1) % (fps / 2) == 0) Line($"{(i + 1) / (float)fps:F1};{V(r.transform.position)};{r.transform.eulerAngles.y:F3};{r.balance.Lean:F4};{r.speed:F3};{r.falls}"); }
-        SceneManager.LoadScene(0); yield return null; yield return null; r = R; r.gameObject.AddComponent<AutoPlay>().benchmark = true; for (int i = 0; i < fps * 90 && !r.finished; i++) yield return null;
+        SceneManager.LoadScene(Level); yield return null; yield return null; r = R; r.gameObject.AddComponent<AutoPlay>().benchmark = true; for (int i = 0; i < fps * 90 && !r.finished; i++) yield return null;
         Line($"# bot ride at {fps} fps: finished {r.finished}, falls {r.falls}, clock {r.runTime:F2} s");
     }
 }
