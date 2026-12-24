@@ -184,7 +184,22 @@ public static class UiBuilder
         h.race = Fill(b, "Race"); var pl = Box(h.race, "Place", NW, 74, -118, 120, 70, Mid); Pic(pl, "hud"); h.place = Words(Fill(pl, "Words", 6, 6, 0, 2), "1st", 42, Hex("#FFD23F"), true, line: true, wrap: false); h.rivals = Rivals(h.race, -162, 3, true); h.closing = Closing(h.race, -84, out h.closes); h.race.gameObject.SetActive(false);
         // three, two, one
         var bn = Box(b, "Banner", Up, 0, -84, 560, 130); h.banner = bn.gameObject.AddComponent<CanvasGroup>(); h.banner.alpha = 0; Ribbon(bn, "Level", -40, 440, out var wt, 38); h.title = wt; h.challenge = Words(Box(bn, "Challenge", Up, 0, -80, 620, 40), "", 25, Cream, true, line: true);
-        h.count = Words(Box(b, "Count", Mid, 0, 70, 500, 300), "3", 170, Hex("#FFD23F"), true, line: true, wrap: false); h.count.enabled = false; return h;
+        h.count = Words(Box(b, "Count", Mid, 0, 70, 500, 300), "3", 170, Hex("#FFD23F"), true, line: true, wrap: false); h.count.enabled = false; h.powers = Powers(t); return h;
+    }
+
+    /// Cheese Chaos: the button (100 x 100, PowerHud sizes it), the message plate and what is acting on this rider.
+    static PowerHud Powers(Transform hud)
+    {
+        var c = Layer(hud, "Power", 3, false); c.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false; var h = c.gameObject.AddComponent<PowerHud>(); h.canvas = c; var a = Safe(c);
+        h.icons = new[] { "p_warn", "p_slippery", "p_wind", "p_shield", "p_turbo" }.Select(S).ToArray(); h.ready = S("power_on"); h.resting = S("power_wait"); h.bubble = S("bubble"); h.alarm = S("alarm");
+        h.button = Box(c.transform, "PowerButton", SW, 0, 0, 100, 100, Mid); var gl = Fill(h.button, "Ready", -6, -6, -6, -6); h.glow = gl.gameObject.AddComponent<CanvasGroup>(); Pic(gl, "ring", Hex("#FFD84A")); var fa = Fill(h.button, "Face"); h.face = fa.gameObject.AddComponent<CanvasGroup>(); h.back = Pic(Fill(fa, "Back"), "power_wait");
+        h.ring = Pic(Fill(fa, "Charge"), "power_ring", Hex("#FFC531")); h.ring.type = Image.Type.Filled; h.ring.fillMethod = Image.FillMethod.Radial360; h.ring.fillOrigin = (int)Image.Origin360.Top; h.ring.fillAmount = 0; h.icon = Pic(Box(fa, "Icon", Mid, 0, 2, 56, 56), "p_shield"); h.wait = Words(Box(fa, "Seconds", Mid, 0, 1, 64, 50), "10", 38, Cream, true, line: true, wrap: false);
+        var ai = Box(fa, "Target", NE, -2, -2, 32, 32); Pic(ai, "round_red"); Pic(Box(ai, "Icon", Mid, 0, 1, 20, 20), "i_target", Cream); h.aim = ai.gameObject; var ke = Box(fa, "Key", Low, 0, -8, 30, 30); Pic(ke, "round_cream"); Words(Fill(ke, "Letter", 0, 0, 0, 2), "E", 19, Ink, true, wrap: false); h.key = ke.gameObject;
+        // where the tips of a single ride are; at least as wide as the note about the finish closing, which it covers for a moment
+        h.plate = Box(a, "PowerMessage", Up, 0, -122, 340, 82, Mid); h.plateShown = h.plate.gameObject.AddComponent<CanvasGroup>(); h.plateBack = Pic(h.plate, "bubble"); h.plate.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize; var hz = h.plate.gameObject.AddComponent<HorizontalLayoutGroup>(); hz.padding = new RectOffset(18, 26, 6, 16); hz.spacing = 12; hz.childAlignment = TextAnchor.MiddleCenter; hz.childControlWidth = hz.childControlHeight = true; hz.childForceExpandWidth = hz.childForceExpandHeight = false;
+        var si = Box(h.plate, "Sign", West, 0, 0, 54, 54); var le = si.gameObject.AddComponent<LayoutElement>(); le.preferredWidth = le.preferredHeight = le.minWidth = 54; h.sign = Pic(si, "p_warn"); h.words = Words(Box(h.plate, "Words", Mid, 0, 0, 230, 60), "", 26, Ink, true, wrap: false); h.words.richText = false; h.words.gameObject.AddComponent<LayoutElement>().minWidth = 230;
+        PowerHud.Chip Chip(string name, string icon, int i) { var b = Box(a, name, NW, 556 + i * 98, -22, 90, 40); Pic(b, "hud"); Pic(Box(b, "Icon", West, 8, 0, 36, 36), icon); return new PowerHud.Chip { all = b.gameObject, left = Words(Box(b, "Seconds", East, -12, 0, 30, 40), "", 27, Cream, true, wrap: false) }; }
+        h.chips = new[] { Chip("ShieldLeft", "p_shield", 0), Chip("TurboLeft", "p_turbo", 1), Chip("SlipLeft", "p_slippery", 2) }; return h;
     }
 
     static Sprite[] Scarves => Cosmetics.All.Select(i => S("look_" + i.id)).ToArray();
@@ -347,9 +362,8 @@ public static class UiBuilder
             var st = Box(u, "State", East, -14, 1, 152, 56); var sp = Pic(st, "btn_grey"); var sw = Words(Fill(st, "Words", 8, 8, 2, 9), "", 23, Ink, true, wrap: false); Shrink(sw, 16); return new Lobby.SeatRow { filled = u.gameObject, empty = e.gameObject, look = look, name = nm, crown = crown, ping = pg, state = sp, words = sw };
         }).ToArray();
         var mo = Fill(l, "Mode"); mo.anchorMin = new Vector2(0, 1); mo.offsetMin = new Vector2(372, -500); mo.offsetMax = new Vector2(-38, -424); var ch = Fill(mo, "Choice"); y.modes = ch.gameObject;
-        UiButton Half(string name, string label, string icon, float from) { var x = Press(ch, name, "cream", label, icon, Mid, 0, 0, 300, 76, 27); x.sound = Cue.Toggle; var t = (RectTransform)x.transform; t.anchorMin = new Vector2(from, 0); t.anchorMax = new Vector2(from + .5f, 1); t.offsetMin = new Vector2(from > 0 ? 4 : 0, 0); t.offsetMax = new Vector2(from > 0 ? 0 : -4, 0); return x; }
-        y.ride = Half("RideTogether", "Just ride", "friends", 0); y.race = Half("Race", "Race", "flag", .5f); y.flag = S("i_flag"); y.friends = S("i_friends");
-        var mc = Fill(mo, "Card"); Pic(mc, "card"); y.modeCard = mc.gameObject; y.modeSign = Pic(Box(mc, "Icon", West, 20, 1, 40, 40), "i_friends", Brown); y.modeWords = Words(Fill(mc, "Words", 76, 16, 0, 4), "", 26, Ink, false, TextAlignmentOptions.Left, wrap: false); Shrink(y.modeWords, 18);
+        SideBySide(ch); y.ride = ModeCard(ch, "RideTogether", "Ride together", "mode_ride", 76); y.race = ModeCard(ch, "Race", "Classic Race", "mode_classic", 76); y.chaos = ModeCard(ch, "Chaos", "Cheese Chaos", "mode_chaos", 76); y.rideSign = S("mode_ride"); y.raceSign = S("mode_classic"); y.chaosSign = S("mode_chaos");
+        var mc = Fill(mo, "Card"); Pic(mc, "card"); y.modeCard = mc.gameObject; y.modeSign = Pic(Box(mc, "Icon", West, 14, 1, 58, 58), "mode_ride"); y.modeWords = Words(Fill(mc, "Words", 84, 16, 0, 4), "", 26, Ink, false, TextAlignmentOptions.Left, wrap: false); Shrink(y.modeWords, 18);
         y.main = Press(l, "Main", "gold", "Start", "play", SE, -38, 36, 290, 100, 38); y.hint = Words(Fill(l, "Hint", 378, 344, 0, 36), "", 24, Brown, false, TextAlignmentOptions.Left); y.hint.rectTransform.anchorMax = new Vector2(1, 0); y.hint.rectTransform.offsetMax = new Vector2(-344, 136); y.hint.lineSpacing = -30; Shrink(y.hint, 18);
 
         o.over = Page(root, "RideOver", 12); var v = o.over.gameObject.AddComponent<RideOver>(); var b = Box(Safe(o.over), "Card", East, -14, -14, 380, 560); Pic(b, "panel", null, true); o.over.body = b; v.scarves = scarves; Ribbon(b, "You made it!", -14, 384, out var h, 38); v.heading = h; v.title = Words(Box(b, "Level", Up, 0, -52, 310, 34), "", 24, Brown, true, wrap: false); Shrink(v.title, 16);
@@ -364,19 +378,28 @@ public static class UiBuilder
         var tl = Layer(root, "Names", -1, false); var nt = tl.gameObject.AddComponent<NameTags>(); nt.tags = Enumerable.Range(0, Room.Most - 1).Select(i => { var t = Box(tl.transform, "Name" + (i + 1), SW, 0, 0, 120, 36, Low); var g = t.gameObject.AddComponent<CanvasGroup>(); g.alpha = 0; Pic(t, "hud"); var w = Words(Fill(t, "Words", 4, 4, 0, 2), "", 22, Cream, true, wrap: false); w.richText = false; return new NameTags.Tag { at = t, shown = g, name = w }; }).ToArray();
     }
 
+    static void SideBySide(RectTransform t) { var h = t.gameObject.AddComponent<HorizontalLayoutGroup>(); h.spacing = 8; h.childControlWidth = h.childControlHeight = h.childForceExpandWidth = h.childForceExpandHeight = true; }
+    /// One of several ways to ride: a button with a coloured picture. Two short lines when there is little room.
+    static UiButton ModeCard(Transform row, string name, string label, string sprite, float high)
+    {
+        var b = Press(row, name, "cream", label, null, Mid, 0, 0, 200, high, 26); b.sound = Cue.Toggle; b.label.textWrappingMode = TextWrappingModes.Normal; b.label.lineSpacing = -30; b.label.rectTransform.offsetMin = new Vector2(sprite != null ? high - 4 : 12, 10); b.label.rectTransform.offsetMax = new Vector2(-10, -4); if (sprite == null) return b;
+        b.icon.gameObject.SetActive(true); b.icon.sprite = S(sprite); b.icon.color = Color.white; b.icon.rectTransform.sizeDelta = new Vector2(high - 20, high - 20); b.icon.rectTransform.anchoredPosition = new Vector2(high / 2, 4); return b;
+    }
+
     static void Contest(Rooms o, Transform root, Sprite[] scarves)
     {
         // looking for others
-        o.search = Page(root, "Search", 16, Dim); var a = Panel(o.search, 800, 600); var s = o.search.gameObject.AddComponent<Search>(); Ribbon(a, "Quick match", -12, 400, out _, 42); s.looks = scarves; s.plain = S("card"); s.chosen = S("card_on"); s.cheese = Box(a, "Cheese", Up, 0, -106, 104, 104, Mid); Pic(s.cheese, "cheese");
-        s.heading = Words(Box(a, "Heading", Up, 0, -162, 700, 46), "", 34, Ink, true, wrap: false); Shrink(s.heading, 22); s.detail = Words(Box(a, "Detail", Up, 0, -204, 700, 34), "", 24, Brown, false, wrap: false);
+        o.search = Page(root, "Search", 16, Dim); var a = Panel(o.search, 800, 650); var s = o.search.gameObject.AddComponent<Search>(); Ribbon(a, "Quick match", -12, 400, out _, 42); s.looks = scarves; s.plain = S("card"); s.chosen = S("card_on"); s.cheese = Box(a, "Cheese", Up, 0, -94, 84, 84, Mid); Pic(s.cheese, "cheese");
+        s.heading = Words(Box(a, "Heading", Up, 0, -138, 700, 46), "", 34, Ink, true, wrap: false); Shrink(s.heading, 22); s.detail = Words(Box(a, "Detail", Up, 0, -180, 700, 34), "", 24, Brown, false, wrap: false); Shrink(s.detail, 18);
         s.seats = Enumerable.Range(0, Room.Most).Select(i =>
         {
-            var t = Box(a, "Seat" + (i + 1), Up, (i - 1.5f) * 180, -246, 172, 164); var card = Pic(t, "card"); var f = Fill(t, "Rider"); var e = Fill(t, "Empty"); Pic(Box(e, "Icon", Up, 0, -30, 56, 56), "i_friends", new Color(Brown.r, Brown.g, Brown.b, .3f)); Words(Box(e, "Words", Up, 0, -104, 156, 32), "Free seat", 23, Brown, false, wrap: false).alpha = .75f;
+            var t = Box(a, "Seat" + (i + 1), Up, (i - 1.5f) * 180, -220, 172, 164); var card = Pic(t, "card"); var f = Fill(t, "Rider"); var e = Fill(t, "Empty"); Pic(Box(e, "Icon", Up, 0, -30, 56, 56), "i_friends", new Color(Brown.r, Brown.g, Brown.b, .3f)); Words(Box(e, "Words", Up, 0, -104, 156, 32), "Free seat", 23, Brown, false, wrap: false).alpha = .75f;
             var look = Pic(Box(f, "Look", Up, 0, -10, 86, 86), "look_scarf_cherry"); var nm = Words(Box(f, "Name", Up, 0, -98, 156, 32), "", 24, Ink, true, wrap: false); nm.richText = false; Shrink(nm, 16); var no = Words(Box(f, "Note", Up, 0, -126, 156, 28), "", 21, Brown, false, wrap: false); return new Search.Seat { at = t, filled = f.gameObject, empty = e.gameObject, card = card, look = look, name = nm, note = no };
         }).ToArray();
-        var ck = Box(a, "Time", Up, -177, -422, 136, 46); Pic(ck, "card"); Pic(Box(ck, "Icon", West, 14, 0, 28, 28), "i_clock", Brown); s.clock = Words(Fill(ck, "Words", 48, 12, 0, 2), "0:00", 25, Ink, true, TextAlignmentOptions.Left, wrap: false);
-        var li = Box(a, "Line", Up, 73, -422, 344, 46); Pic(li, "card"); s.bars = Enumerable.Range(0, 3).Select(i => Pic(Box(li, "Bar" + (i + 1), SW, 20 + i * 14, 12, 10, 10 + i * 7), "pill", Brown)).ToArray(); s.line = Words(Fill(li, "Words", 74, 12, 0, 2), "", 24, Ink, false, TextAlignmentOptions.Left, wrap: false); Shrink(s.line, 18);
-        s.cancel = Press(a, "Cancel", "cream", "Cancel", "close", Low, 0, 34, 250, 88, 30); s.keep = Press(a, "Keep", "gold", "Keep looking", "restart", Low, 84, 34, 330, 88, 31); s.stop = Press(a, "Stop", "cream", "Stop", "close", Low, -171, 34, 164, 88, 28);
+        var ck = Box(a, "Time", Up, -177, -394, 136, 46); Pic(ck, "card"); Pic(Box(ck, "Icon", West, 14, 0, 28, 28), "i_clock", Brown); s.clock = Words(Fill(ck, "Words", 48, 12, 0, 2), "0:00", 25, Ink, true, TextAlignmentOptions.Left, wrap: false);
+        var li = Box(a, "Line", Up, 73, -394, 344, 46); Pic(li, "card"); s.bars = Enumerable.Range(0, 3).Select(i => Pic(Box(li, "Bar" + (i + 1), SW, 20 + i * 14, 12, 10, 10 + i * 7), "pill", Brown)).ToArray(); s.line = Words(Fill(li, "Words", 74, 12, 0, 2), "", 24, Ink, false, TextAlignmentOptions.Left, wrap: false); Shrink(s.line, 18);
+        s.wishRow = Box(a, "Wish", Up, 0, -450, 712, 72); SideBySide(s.wishRow); s.on = S("btn_gold"); s.off = S("btn_cream"); s.wishes = new[] { ModeCard(s.wishRow, "WishEither", "Either one", null, 72), ModeCard(s.wishRow, "WishClassic", "Classic Race", "mode_classic", 72), ModeCard(s.wishRow, "WishChaos", "Cheese Chaos", "mode_chaos", 72) };
+        s.cancel = Press(a, "Cancel", "cream", "Cancel", "close", Low, 0, 30, 250, 88, 30); s.keep = Press(a, "Keep", "gold", "Keep looking", "restart", Low, 84, 30, 330, 88, 31); s.stop = Press(a, "Stop", "cream", "Stop", "close", Low, -171, 30, 164, 88, 28);
 
         // watching the others
         o.watch = Page(root, "Watch", 12); var b = Safe(o.watch); var w = o.watch.gameObject.AddComponent<Spectate>(); w.list = Rivals(b, -16, Room.Most, false); Ribbon(b, "You made it!", -52, 380, out var h, 40); w.heading = h; w.closing = Closing(b, -98, out w.closes); w.leave = Press(b, "Leave", "red", "Leave", null, NE, -18, -18, 130, 76, 25);

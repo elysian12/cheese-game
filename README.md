@@ -51,7 +51,9 @@ Two to four friends can ride the same level at the same time. One of them opens 
 
 The host can choose a **race** instead of just riding: live places, a podium and a vote for another race. **Quick match** finds other players without a code; the game gives everybody a friendly made-up name. Races bring no stars and no prizes, because each phone calculates its own rider.
 
-This is still being tested. Development builds show **Ride together** in the main menu; store builds show it only when `multiplayer_enabled` is switched on in Firebase, races and quick match only with `competitive_racing_enabled` and `quick_match_enabled` as well. It needs an internet connection. Everything else works offline.
+In **Cheese Chaos**, the second kind of race, every rider gets one power at a time and decides when to use it: Slippery Cheese (a trap), Wind Blast (a push from the side), Cheese Shield (5 seconds of protection) and Turbo Roll (25 % faster for 3 seconds). Key **E** or left Shift on a computer, a button on phones. Classic Race stays without powers.
+
+This is still being tested. Development builds show **Ride together** in the main menu; store builds show it only when `multiplayer_enabled` is switched on in Firebase, races and quick match only with `competitive_racing_enabled` and `quick_match_enabled` as well, and Cheese Chaos only with `chaos_mode_enabled` and `chaos_quick_match_enabled`. It needs an internet connection. Everything else works offline.
 
 ## Screenshots
 

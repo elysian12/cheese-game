@@ -1,6 +1,6 @@
 """Makes every audio file of the game from the originals listed in ThirdPartyAudioLicenses.md, plus the sounds drawn from scratch here.
 /Applications/Blender.app/Contents/Resources/5.3/python/bin/python3.* Tools/make_sounds.py <folder with the originals> : needs numpy and ffmpeg.
-With "race" instead of a folder: only the sounds of the races, no originals needed."""
+With "race" or "powers" instead of a folder: only the sounds of the races, or of Cheese Chaos, no originals needed."""
 import sys, subprocess, pathlib, wave
 import numpy as np
 SRC = pathlib.Path(sys.argv[1]); OUT = pathlib.Path(__file__).resolve().parent.parent/"UnityCheese/Assets/Audio"; OUT.mkdir(exist_ok=True)
@@ -66,8 +66,32 @@ def race():
     b = .25; tune = ((0, 72), (1, 69), (2, 67), (4, 69), (5, 71), (6, 72))                          # leans on F, comes home to C: a pat on the shoulder
     save("Defeat", fade(mix(*[(k*b, .9*marimba(n, .9, 2)) for k, n in tune], *[(k*b, .8*marimba(n, .8, 2)) for k, n in ((0, 53), (2, 48), (4, 55), (6, 48))], (0, .45*pad((65, 69, 72), .7)), (2*b, .45*pad((60, 64, 67), .7)), (4*b, .45*pad((62, 67, 71), .7)), (6*b, .55*pad((60, 64, 67), 1.6)), (6*b, .3*glock(84, 1.3))), .002, .25), .6)
     rng = keep
-race()
-if sys.argv[1] == "race": sys.exit()
+
+# ---------- Cheese Chaos ----------
+def powers():
+    """Own dice again. Good news rises, bad news falls; notes in C like everything else that may sound together."""
+    global rng; keep, rng = rng, np.random.default_rng(14)
+    def air(lo, hi, s, top=.4, sharp=2.):                      # a breath of wind that swells until `top` and dies away; the pitch of the breath goes along
+        x = t(s)/s; n = rng.standard_normal(len(x)); swell = np.where(x < top, x/top, (1-x)/(1-top))**sharp; return (band(n, lo, hi)*(1-swell)*.6+band(n, lo*1.8, hi*2)*swell)*swell
+    def blip(f, s=.07): return glide(f, f*1.9, s)*np.sin(np.pi*t(s)/s)**1.5                       # one bubble
+    def squelch(s, d): x = t(s); return band(rng.standard_normal(len(x)), 180, 1300)*np.exp(-x*d)*(.6+.4*np.sin(2*np.pi*(38-20*x/s)*x))
+    def unit(x): return x/np.abs(x).max()
+    save("PowerReady", mix((0, .5*blip(520, .09)), (.06, .8*marimba(79, .4)), (.13, .8*marimba(84, .5)), (.2, .55*glock(91, .8)), *[(.24+.045*k, .16*glock(n, .4)) for k, n in enumerate((96, 100, 103))]), .6)
+    save("PowerUse", mix((0, .8*knock(330, .16, .7)), (0, .7*marimba(67, .25, .7)), (.02, .45*unit(air(900, 4200, .22, .6)))), .6)
+    save("TrapDrop", fade(mix((0, .55*glide(520, 130, .16)*np.sin(np.pi*t(.16)/.16)), (.12, unit(squelch(.36, 11))), (.12, .8*glide(170, 62, .22)*np.exp(-t(.22)*14)), (.27, .3*blip(330)), (.35, .22*blip(450)), (.42, .16*blip(610)))), .7)
+    x = t(.5); save("TrapHit", fade(mix((0, .75*unit(squelch(.3, 13))), (.03, .55*np.sin(2*np.pi*np.cumsum(620+330*np.sin(np.pi*x/.5)+70*np.sin(2*np.pi*13*x))/R)*np.sin(np.pi*x/.5)**.7), (.03, .15*np.sin(4*np.pi*np.cumsum(620+330*np.sin(np.pi*x/.5)+70*np.sin(2*np.pi*13*x))/R)*np.sin(np.pi*x/.5)), (.3, .35*marimba(63, .35)))), .7)
+    save("WindBlast", fade(mix((0, unit(air(160, 900, .85, .3, 1.6))), (.03, .5*unit(air(900, 3200, .6, .35))), (.1, .4*knock(92, .3, .3)), *[(.22+.09*k, .13*blip(700-90*k, .1)) for k in range(4)]), .01, .1), .75)
+    def whistle(s): x = t(s); f = 660*(1+.16*np.sin(np.pi*x/s)); n = unit(band(rng.standard_normal(len(x)), 520, 980, .15)); return (.55*np.sin(2*np.pi*np.cumsum(f)/R)+.45*n)*np.sin(np.pi*x/s)**1.3
+    save("WindWarn", fade(mix((0, .75*whistle(.3)), (.3, whistle(.34))), .01, .03), .55)
+    save("ShieldUp", fade(mix((0, .55*glide(240, 760, .3)*np.sin(np.pi*t(.3)/.3)), (0, .25*unit(air(700, 2600, .4, .6))), *[(.12+.05*k, .5*marimba(n, .8, 1.8)) for k, n in enumerate((60, 67, 72))], (.28, .4*glock(88, .8)), (.34, .2*glock(95, .6)))), .65)
+    x = t(.45); save("ShieldBlock", mix((0, .6*knock(280, .2, .5)), (0, .8*glock(72, .9)), (0, .4*glock(79, .8)), (0, .6*np.sin(2*np.pi*np.cumsum(230+110*np.exp(-x*7)*np.cos(2*np.pi*11*x))/R)*np.exp(-x*8)), (.09, .22*glock(96, .5))), .7)
+    save("Turbo", fade(mix((0, .7*unit(squelch(.14, 20))), *[(.05*k+.05, (.55+.1*k)*marimba(n, .5)) for k, n in enumerate((60, 64, 67, 72))], (.05, .7*unit(air(500, 3600, .95, .3, 1.3))), (.05, .4*glide(95, 210, .8)*np.sin(np.pi*t(.8)/.8)), (.25, .3*glock(84, .7))), .002, .1), .75)
+    save("PowerEnd", fade(mix((0, .5*glide(640, 290, .14)*np.sin(np.pi*t(.14)/.14)), (.07, .7*marimba(67, .3, .8)), (.16, .6*marimba(60, .4)))), .5)
+    save("PowerNo", mix((0, .8*knock(175, .14, .4)), (.11, .7*knock(148, .18, .4)), (0, .3*marimba(55, .2, .6)), (.11, .3*marimba(54, .25, .6))), .5)
+    rng = keep
+if sys.argv[1] != "powers": race()
+if sys.argv[1] != "race": powers()
+if sys.argv[1] in ("race", "powers"): sys.exit()
 
 # ---------- the wheel ----------
 n = R*3; rumble = band(rng.standard_normal(n), 70, 420)*1.0+.22*band(rng.standard_normal(n), 500, 1500)

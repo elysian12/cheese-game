@@ -100,6 +100,37 @@ G = dict(
  target=f'<circle cx="64" cy="64" r="42" {P} stroke-width="12"/><circle cx="64" cy="64" r="12" fill="#fff"/><path d="M64 8 V28 M64 100 V120 M8 64 H28 M100 64 H120" {P} stroke-width="11"/>')
 for n, s in G.items(): add("i_"+n, 128, 128, s)
 
+# ---------- cheese powers: pictures in full colour, bold enough to be told apart at the size of a thumb ----------
+def ink(d, fill, w=11, more=""): return f'<path d="{d}" fill="{fill}" stroke="{INK}" stroke-width="{w}" {J} {more}/>'
+def line(d, c, w): return f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="{w+12}" stroke-linecap="round" {J}/><path d="{d}" fill="none" stroke="{c}" stroke-width="{w}" stroke-linecap="round" {J}/>'
+def holes(*q): return "".join(f'<ellipse cx="{x}" cy="{y}" rx="{r}" ry="{r*k:.1f}" fill="#E09A1C"/><ellipse cx="{x+r*.12:.1f}" cy="{y+r*k*.22:.1f}" rx="{r*.8:.1f}" ry="{r*k*.72:.1f}" fill="#F2B52E"/>' for x, y, r, k in q)
+BOLT = "M{0} {1} l-36 48 h20 l-14 42 l52 -58 h-22 l20 -32Z"
+def wheel(cx, cy, r): return f'<circle cx="{cx}" cy="{cy}" r="{r+6}" fill="{INK}"/><circle cx="{cx}" cy="{cy}" r="{r-1}" fill="#D98A12"/><circle cx="{cx}" cy="{cy-3}" r="{r-6}" fill="#FFCB3D"/><path d="M{cx-r*.62:.0f} {cy-r*.42:.0f} A{r*.76:.0f} {r*.76:.0f} 0 0 1 {cx+r*.3:.0f} {cy-r*.74:.0f}" stroke="#FFE99A" stroke-width="{r*.13:.0f}" stroke-linecap="round" fill="none"/>'+holes((cx-r*.3, cy-r*.02, r*.2, 1), (cx+r*.34, cy-r*.22, r*.15, 1), (cx+r*.2, cy+r*.42, r*.23, 1))
+add("p_slippery", 192, 192, ink("M18 128 Q8 100 42 98 Q52 74 88 82 Q124 66 146 92 Q188 94 178 126 Q180 154 140 152 Q114 176 82 158 Q30 166 18 128Z", "#E39A17")+'<path d="M28 122 Q24 106 48 106 Q60 84 90 91 Q122 77 141 100 Q172 102 169 119 Q168 139 136 137 Q112 158 84 142 Q38 150 28 122Z" fill="#FFCB3D"/><path d="M52 112 Q66 98 88 101" stroke="#FFF3C4" stroke-width="9" stroke-linecap="round" fill="none"/>'+holes((74, 124, 11, .62), (136, 118, 13, .62), (106, 138, 8, .62))
+    +ink("M92 16 Q124 54 116 72 Q108 90 88 84 Q66 76 74 52 Q78 36 92 16Z", "#FFD84F")+'<path d="M87 48 Q80 62 88 71" stroke="#FFF6D0" stroke-width="8" stroke-linecap="round" fill="none"/>'+line("M146 62 q12 -9 6 -24", "#FFF3D6", 7)+line("M42 74 q-13 -8 -9 -24", "#FFF3D6", 7))
+add("p_wind", 192, 192, line("M20 74 H112 A27 27 0 1 0 86 45", "#FFFFFF", 16)+line("M36 146 H92 A17 17 0 1 1 76 163", "#BFE9FF", 13)+line("M18 110 H142 A26 26 0 1 1 118 138", "#8FDCFF", 16))
+add("p_shield", 192, 192, ink("M96 14 Q128 38 168 38 Q174 126 96 178 Q18 126 24 38 Q64 38 96 14Z", "#C97A0C", 12)+'<path d="M96 28 Q126 50 156 50 Q158 118 96 162 Q34 118 36 50 Q66 50 96 28Z" fill="#FFC531"/><path d="M96 28 Q66 50 36 50 Q34 118 96 162Z" fill="#FFDD6B"/><path d="M50 62 Q52 92 66 112" stroke="#FFF6D0" stroke-width="9" stroke-linecap="round" fill="none"/>'
+    +ink("M62 112 L70 72 Q104 60 134 92 L132 116Z", "#FFF0B0", 9)+'<path d="M62 112 L65 96 L133 100 L132 116Z" fill="#F5B02B"/>'+f'<path d="M62 112 L70 72 Q104 60 134 92 L132 116Z" fill="none" stroke="{INK}" stroke-width="9" {J}/>'+f'<circle cx="86" cy="86" r="6" fill="#E09A1C"/><circle cx="108" cy="87" r="5" fill="#E09A1C"/>')
+add("p_turbo", 192, 192, line("M20 68 H56", "#FFF3D6", 12)+line("M16 104 H44", "#FF9A4D", 12)+line("M26 140 H58", "#FFF3D6", 12)+wheel(120, 100, 56))
+# the button: round like the others, but of its own colour; the ring lies in the dark groove and is filled round as the wait goes by
+def plate(c, l, d, groove): return f'<circle cx="112" cy="117" r="106" fill="#2a1406" opacity=".22"/><circle cx="112" cy="110" r="106" fill="{INK}"/><circle cx="112" cy="110" r="92" fill="none" stroke="{groove}" stroke-width="12"/><circle cx="112" cy="110" r="80" fill="{d}"/><ellipse cx="112" cy="105" rx="80" ry="74" fill="{c}"/><path d="M58 84 A62 56 0 0 1 166 84" stroke="{l}" stroke-width="11" stroke-linecap="round" fill="none" opacity=".8"/>'
+add("power_on", 224, 224, plate("#8C62D0", "#C3A6F2", "#573690", "#6B4327")); add("power_wait", 224, 224, plate("#A3957F", "#C2B49E", "#776A58", "#6B4327"))
+add("power_ring", 224, 224, '<circle cx="112" cy="110" r="92" fill="none" stroke="#fff" stroke-width="12"/>')
+add("alarm", 176, 176, rr(8, 8, 160, 136, 44, INK)+rr(16, 16, 144, 120, 36, "#A83524")+rr(16, 16, 144, 110, 36, "#E2513B")+rr(40, 21, 96, 9, 4, "#FFA795", 'opacity=".9"'), (60, 60, 60, 60))
+add("p_warn", 192, 192, f'<path d="M96 32 L170 158 H22Z" fill="{INK}" stroke="{INK}" stroke-width="34" {J}/><path d="M96 38 L164 154 H28Z" fill="#FFC531" stroke="#FFC531" stroke-width="13" {J}/><path d="M96 74 V112" stroke="{INK}" stroke-width="20" stroke-linecap="round"/><circle cx="96" cy="139" r="12" fill="{INK}"/>')
+# ways to ride together
+def mouse(x, y, k, scarf): return f'<g transform="translate({x} {y}) scale({k})"><circle cx="-27" cy="-31" r="24" fill="{INK}"/><circle cx="27" cy="-31" r="24" fill="{INK}"/><circle cx="-27" cy="-31" r="16" fill="#F4A9A0"/><circle cx="27" cy="-31" r="16" fill="#F4A9A0"/><ellipse cx="0" cy="33" rx="37" ry="17" fill="{INK}"/><ellipse cx="0" cy="32" rx="29" ry="10" fill="{scarf}"/><ellipse cx="0" cy="0" rx="42" ry="37" fill="{INK}"/><ellipse cx="0" cy="-1" rx="34" ry="29" fill="#C98F5C"/><ellipse cx="0" cy="11" rx="21" ry="15" fill="#FBE6C8"/><circle cx="-14" cy="-5" r="6" fill="{INK}"/><circle cx="14" cy="-5" r="6" fill="{INK}"/><ellipse cx="0" cy="6" rx="6" ry="4.5" fill="#E06A6A"/><path d="M-9 14 Q0 22 9 14" stroke="{INK}" stroke-width="4" stroke-linecap="round" fill="none"/></g>'
+add("mode_ride", 192, 192, wheel(54, 138, 40)+wheel(138, 138, 40)+mouse(54, 70, .94, "#EE6A52")+mouse(138, 70, .94, "#55B7EC"))
+def flagged():
+    s = ""; cols, rows, x0, y0, w, h = 5, 4, 52, 28, 24, 20; wave = lambda x: 9*math.sin((x-x0)/w/cols*2*math.pi)
+    top = " L".join(f"{x0+i*4} {y0+wave(x0+i*4):.1f}" for i in range(31)); low = " L".join(f"{x0+i*4} {y0+rows*h+wave(x0+i*4):.1f}" for i in range(30, -1, -1)); s += f'<path d="M{top} L{low}Z" fill="{CREAM}" stroke="{INK}" stroke-width="12" {J}/>'
+    for i in range(cols):
+        for j in range(rows):
+            if (i+j) % 2 == 0: a, b = x0+i*w, x0+(i+1)*w; s += f'<path d="M{a} {y0+j*h+wave(a):.1f} Q{(a+b)/2} {y0+j*h+2*wave((a+b)/2)-(wave(a)+wave(b))/2:.1f} {b} {y0+j*h+wave(b):.1f} V{y0+(j+1)*h+wave(b):.1f} Q{(a+b)/2} {y0+(j+1)*h+2*wave((a+b)/2)-(wave(a)+wave(b))/2:.1f} {a} {y0+(j+1)*h+wave(a):.1f}Z" fill="{INK}"/>'
+    return s
+add("mode_classic", 192, 192, line("M46 24 V172", WOODL, 11)+flagged()+f'<circle cx="46" cy="20" r="13" fill="{INK}"/><circle cx="46" cy="19" r="8" fill="#FFC531"/>')
+add("mode_chaos", 192, 192, line("M20 116 A78 78 0 0 1 62 34", "#B58CF0", 13)+line("M172 80 A78 78 0 0 1 128 160", "#B58CF0", 13)+line("M36 158 Q50 172 68 176", "#8FDCFF", 10)+line("M156 34 Q142 20 122 16", "#8FDCFF", 10)+wheel(94, 98, 50)+ink(BOLT.format(152, 10), "#FFF08A", 10)+ink(BOLT.format(50, 98), "#FFF08A", 10))
+
 # ---------- small illustrations for the choice of controls ----------
 def phone(turn, inside): return f'<g transform="rotate({turn} 160 110)">'+rr(26, 40, 268, 140, 26, INK)+rr(36, 50, 248, 120, 17, "#8FD3F5")+f'<path d="M36 130 Q90 106 150 128 T284 120 V153 Q284 170 267 170 H53 Q36 170 36 153Z" fill="#8CCB66"/><path d="M138 170 L152 112 H172 L190 170Z" fill="{WOODL}" stroke="{WOODD}" stroke-width="4"/>'+inside+'</g>'
 btn = lambda x, y, r, c, s: f'<circle cx="{x}" cy="{y}" r="{r}" fill="{INK}"/><circle cx="{x}" cy="{y}" r="{r-5}" fill="{c}"/><path d="{s}" stroke="{INK}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'

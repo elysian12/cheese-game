@@ -13,18 +13,18 @@ public class Effects : MonoBehaviour
     CheeseRider rider; float sinceFinish = -1, sinceDrop, sinceLine, sinceStar, sinceDust; int waves; bool sprint;
 
     static float Share => Controls.plain ? .3f : 1;                               // fewer effects: a third of the pieces, no speed lines, no confetti storm
-    static int Few(int n) => Mathf.CeilToInt(n * Share);
+    internal static int Few(int n) => Mathf.CeilToInt(n * Share);
 
     void Start() { rider = GetComponent<CheeseRider>(); rider.Happened += Ridden; }
 
     Vector3 Ground => transform.position - transform.up * (Tuning.WheelRadius - .03f);
-    static float R(float lo, float hi) => Random.Range(lo, hi);
+    internal static float R(float lo, float hi) => Random.Range(lo, hi);
 
-    static void Put(ParticleSystem p, Vector3 at, Vector3 v, float size, float life, Color32 c, Vector3 turn)
+    internal static void Put(ParticleSystem p, Vector3 at, Vector3 v, float size, float life, Color32 c, Vector3 turn)
     {
         p.Emit(new ParticleSystem.EmitParams { position = at, velocity = v, startSize = size, startLifetime = life, startColor = c, rotation3D = turn, applyShapeToPosition = false }, 1);
     }
-    static void Put(ParticleSystem p, Vector3 at, Vector3 v, float size, float life, Color32 c) => Put(p, at, v, size, life, c, new Vector3(0, 0, R(0, 360)));
+    internal static void Put(ParticleSystem p, Vector3 at, Vector3 v, float size, float life, Color32 c) => Put(p, at, v, size, life, c, new Vector3(0, 0, R(0, 360)));
 
     void Ridden(RideEvent what, float amount)
     {
@@ -73,24 +73,32 @@ public class Effects : MonoBehaviour
     void Update()
     {
         var r = rider; var s = r.settings; float dt = Time.deltaTime; bool rolling = r.grounded && !r.Toppled && !r.hold && !r.finished;
-        var trail = crumbs.emission; trail.rateOverTime = r.grounded ? r.speed * 1.3f * Share : 0;
+        var trail = crumbs.emission; trail.rateOverTime = r.grounded ? (r.speed * 1.3f + boost * 22) * Share : 0;
         float fast = rolling ? Mathf.InverseLerp(s.cruiseSpeed * 1.05f, s.sprintSpeed, r.speed) : 0;
         if (rolling && r.input.sprint && !sprint && r.speed < s.sprintSpeed * .8f) Puffs(Ground - transform.forward * .3f, Few(5), 1.1f, .24f, -transform.forward * 1.2f);       // kicks off
         sprint = r.input.sprint;
-        if (fast > 0 && !Controls.plain && (sinceLine += dt * (8 + 16 * fast)) > 1)
+        if (fast + boost > 0 && rolling && !Controls.plain && (sinceLine += dt * (8 + 16 * fast + 14 * boost)) > 1)
         {
             sinceLine = 0; float a = R(-105, 105) * Mathf.Deg2Rad, far = R(.75f, 1.35f);                          // around the mouse, never in front of it
-            Put(lines, transform.position + transform.right * Mathf.Sin(a) * far + Vector3.up * (.25f + Mathf.Cos(a) * far * .9f) + transform.forward * R(.8f, 2.4f), -transform.forward * R(5, 8), R(.06f, .09f), R(.24f, .36f), new Color32(255, 252, 242, (byte)(120 + 110 * fast)), Vector3.zero);
+            Put(lines, transform.position + transform.right * Mathf.Sin(a) * far + Vector3.up * (.25f + Mathf.Cos(a) * far * .9f) + transform.forward * R(.8f, 2.4f), -transform.forward * R(5, 8), R(.06f, .09f), R(.24f, .36f), boost > 0 ? new Color32(255, 232, 160, 235) : new Color32(255, 252, 242, (byte)(120 + 110 * fast)), Vector3.zero);
         }
         if (r.floor && rolling && Mathf.Abs(r.balance.Lean) > s.stableLean && (sinceDust += dt * 9 * Share) > 1) { sinceDust = 0; Put(dust, Ground, transform.right * -Mathf.Sign(r.balance.Lean) * 1.1f + Vector3.up * .4f, R(.12f, .2f), .35f, Dust); }   // scrapes round the bend
         bool scared = rolling && r.balance.State == BalanceState.Critical || !r.grounded && !r.finished && r.transform.position.y < lastGround - 2.5f;
         if (r.grounded) lastGround = r.transform.position.y;
         if (scared && (sinceDrop += dt * 7 * Mathf.Max(Share, .5f)) > 1) { sinceDrop = 0; Drops(1); }
         if (r.Toppled && (sinceStar += dt * 14 * Share) > 1) { sinceStar = 0; float a = Time.time * 9; Put(sparks, head.position + new Vector3(Mathf.Cos(a) * .3f, .3f, Mathf.Sin(a) * .3f), Vector3.up * .2f, .17f, .45f, Gold); }     // seeing stars
+        if (boost > 0 && rolling && (sinceGlow += dt * 14 * Share) > 1) { sinceGlow = 0; Put(sparks, Ground - transform.forward * .35f + transform.right * R(-.25f, .25f) + Vector3.up * R(.05f, .4f), -transform.forward * R(.5f, 2) + Vector3.up * R(.4f, 1.4f), R(.12f, .2f), R(.35f, .55f), Gold); }
         if (leads && rolling && !Controls.plain && !Controls.calm && (sinceSpark += dt * 7) > 1) { sinceSpark = 0; Put(sparks, transform.position - transform.forward * .45f + transform.right * R(-.35f, .35f) + Vector3.up * R(-.3f, .5f), Vector3.up * .35f, R(.1f, .17f), .7f, Gold); }
         if (sinceFinish >= 0) Celebrate(dt);
     }
     float lastGround;
+
+    // ---- Cheese Chaos: called by PowerFeel ----
+    [System.NonSerialized] public float boost; float sinceGlow;                   // 1 while Turbo Roll lasts: more lines, crumbs and golden sparks
+    public void Gift() => Stars(head.position + Vector3.up * .15f, Few(9), 1.5f, .2f, .6f, Gold, transform.forward * rider.speed * .9f);
+    public void Kick() { Vector3 back = -transform.forward; Puffs(Ground + back * .3f, Few(9), 1.6f, .3f, back * 1.5f); Bits(Ground, Few(12), 2.8f, back * 1.5f); if (!Controls.plain) Ring(Ground, 1.5f, .34f, Gold); }
+    public void Sigh() => Puffs(Ground, Few(6), 1.1f, .24f, transform.forward * rider.speed * .5f);
+    public void Shine(Vector3 at, int n, float speed) => Stars(at, Few(n), speed, .2f, .55f, Gold, transform.forward * rider.speed * .9f);
 
     /// First in a race: a few sparkles stay behind on the deck.
     [System.NonSerialized] public bool leads; float sinceSpark;

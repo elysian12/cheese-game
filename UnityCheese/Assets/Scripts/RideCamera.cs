@@ -151,7 +151,7 @@ public class RideCamera : MonoBehaviour
 
         distance.Step(rider.finished ? s.finishDistance : s.distance + fast * s.fastDistance + turn * s.turnDistance + (air ? s.jumpDistance : 0), rider.finished ? 1.2f : s.zoomTime, dt);
         rise.Step(rider.finished ? s.finishHeight : s.height, 1.2f, dt);
-        fov.Step(Controls.calm ? 0 : fast * s.fastFov, s.zoomTime, dt);
+        fov.Step(Controls.calm ? 0 : fast * s.fastFov + (Chaos.On && Chaos.TurboLeft(Chaos.Line(rider)) > 0 ? 3 : 0), s.zoomTime, dt);
 
         if (falling)                                                             // stay up there and watch the mouse go
         {

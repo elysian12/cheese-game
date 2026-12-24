@@ -19,7 +19,7 @@ public partial class Net : MonoBehaviour
     public static string Code { get; private set; } = "";
     public static bool In => Now is Phase.In or Phase.Back;
     /// Only games that ride alike may meet: count this up whenever levels, physics or messages change.
-    public const string Version = "13";
+    public const string Version = "14";
     const float Retry = 25;                                                                  // seconds the game keeps looking for a lost room
 
     /// Why it did not work, in the player's words, and in one word for the statistics.
@@ -33,7 +33,7 @@ public partial class Net : MonoBehaviour
     public static bool Offered => RoomsOffered || QuickOffered;
     public static bool RoomsOffered => (RemoteConfigService.Now.online || open) && RemoteConfigService.Now.rooms;
 
-    NetworkRunner runner; CancellationTokenSource stop; int attempt, wanted = Room.Most, level; bool leaving, race; float orphan;
+    NetworkRunner runner; CancellationTokenSource stop; int attempt, wanted = Room.Most, level; bool leaving, race, chaos; float orphan;
     readonly Dictionary<Link, string> known = new(); float quiet;             // names; until when nobody is announced: after coming back, the others have not come or gone
     public NetworkRunner Runner => runner;
 
@@ -45,7 +45,7 @@ public partial class Net : MonoBehaviour
     // ---------- in and out ----------
     public async void Create(int seats, int firstLevel)
     {
-        if (Now != Phase.Off) return; int me = ++attempt; leaving = false; Public = race = false; wanted = Mathf.Clamp(seats, 2, Mathf.Min(Room.Most, RemoteConfigService.Now.seats)); level = firstLevel; Set(Phase.Connecting);
+        if (Now != Phase.Off) return; int me = ++attempt; leaving = false; Public = race = chaos = false; wanted = Mathf.Clamp(seats, 2, Mathf.Min(Room.Most, RemoteConfigService.Now.seats)); level = firstLevel; Set(Phase.Connecting);
         string region; try { region = await Nearest(); } catch (Exception e) { Debug.Log("NET no regions: " + e.GetType().Name); if (me == attempt) Fail(Explain(ShutdownReason.PhotonCloudTimeout, false, true), false); return; }
         for (int i = 0; i < 3 && me == attempt; i++)
         {
@@ -57,7 +57,7 @@ public partial class Net : MonoBehaviour
 
     public async void Join(string code)
     {
-        if (Now != Phase.Off) return; int me = ++attempt; leaving = false; Public = race = false; Code = code; if (RoomCode.Region(code) == null) { Fail(Explain(ShutdownReason.GameNotFound, true), true); return; }
+        if (Now != Phase.Off) return; int me = ++attempt; leaving = false; Public = race = chaos = false; Code = code; if (RoomCode.Region(code) == null) { Fail(Explain(ShutdownReason.GameNotFound, true), true); return; }
         Set(Phase.Connecting); var r = await Connect(code, false); if (me != attempt) return; if (r != ShutdownReason.Ok) { Fail(Explain(r, true), true); return; }
         Set(Phase.In); AnalyticsService.Log("room_joined", ("players", runner.SessionInfo.PlayerCount));
     }
@@ -119,8 +119,8 @@ public partial class Net : MonoBehaviour
     {
         Tock(); Hunt(); if (Now != Phase.In || !runner || !runner.IsRunning) return;
         // the host's game brings the room object, and brings it again if it ever got lost
-        if (!Room.It && runner.IsSharedModeMasterClient) { orphan += Time.unscaledDeltaTime; if (orphan > (Link.All.Count > 1 ? 1.5f : 0)) { orphan = -5; int seats = Mathf.Clamp(runner.SessionInfo.MaxPlayers, 2, Room.Most); runner.Spawn(Resources.Load<GameObject>("Net/Room"), flags: NetworkSpawnFlags.SharedModeStateAuthMasterClient | NetworkSpawnFlags.DontDestroyOnLoad, onBeforeSpawned: (_, o) => { var x = o.GetComponent<Room>(); x.Seats = (byte)seats; x.Race = Public || race; Restore(x); }); } } else if (Room.It) orphan = 0;
-        if (Room.It) { level = Room.It.Level; wanted = Room.It.Seats; race = Room.It.Race; if (!Room.It.Mine && Link.Of(Room.It.Host) is { } h && h.Silent > 6 && Time.unscaledTime > ask) { ask = Time.unscaledTime + 3; runner.RequestMasterClientReassign(); } }              // the host's phone is in a pocket: somebody else keeps the room going
+        if (!Room.It && runner.IsSharedModeMasterClient) { orphan += Time.unscaledDeltaTime; if (orphan > (Link.All.Count > 1 ? 1.5f : 0)) { orphan = -5; int seats = Mathf.Clamp(runner.SessionInfo.MaxPlayers, 2, Room.Most); runner.Spawn(Resources.Load<GameObject>("Net/Room"), flags: NetworkSpawnFlags.SharedModeStateAuthMasterClient | NetworkSpawnFlags.DontDestroyOnLoad, onBeforeSpawned: (_, o) => { var x = o.GetComponent<Room>(); x.Seats = (byte)seats; x.Race = Public || race; x.Chaos = x.Race && chaos; Restore(x); }); } } else if (Room.It) orphan = 0;
+        if (Room.It) { level = Room.It.Level; wanted = Room.It.Seats; race = Room.It.Race; chaos = Room.It.Chaos; if (!Room.It.Mine && Link.Of(Room.It.Host) is { } h && h.Silent > 6 && Time.unscaledTime > ask) { ask = Time.unscaledTime + 3; runner.RequestMasterClientReassign(); } }              // the host's phone is in a pocket: somebody else keeps the room going
         foreach (var l in Link.All) if (l != Link.Mine && !known.ContainsKey(l) && l.Name != "Rider") { known[l] = l.Name; if (Time.realtimeSinceStartup > quiet) Said?.Invoke($"{l.Name} is here"); }
         foreach (var k in known.Keys.Where(k => !k).ToArray()) { if (Time.realtimeSinceStartup > quiet) Said?.Invoke($"{known[k]} left"); known.Remove(k); }
         Follow();

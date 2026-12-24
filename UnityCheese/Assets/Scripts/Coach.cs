@@ -7,7 +7,8 @@ public enum Tip { Steer, Balance, Jump, Sprint, Sails, Narrow }
 public class Coach : MonoBehaviour
 {
     static readonly int[] enough = { 1, 3, 3, 3, 2, 2 };
-    public static string[] Keys => System.Enum.GetNames(typeof(Tip)).Select(n => "tip." + n).ToArray();
+    /// Everything that is remembered about tips; those of the powers (PowerHud) at the end.
+    public static string[] Keys => System.Enum.GetNames(typeof(Tip)).Concat(System.Enum.GetNames(typeof(Power)).Skip(1)).Select(n => "tip." + n).ToArray();
     readonly int[] learned = new int[6];
     CheeseRider rider; Platform[] main; Platform last; float steered, over;
 

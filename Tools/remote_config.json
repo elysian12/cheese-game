@@ -104,6 +104,181 @@
       },
       "description": "How long the others may ride on after the first has finished a race. 10 to 120.",
       "valueType": "NUMBER"
+    },
+    "chaos_mode_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "description": "Cheese Chaos: races with powers. Only counts while multiplayer_enabled, competitive_racing_enabled and cheese_powers_enabled are true.",
+      "valueType": "BOOLEAN"
+    },
+    "chaos_quick_match_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "description": "Cheese Chaos in quick match too: riders say what they would like, the majority decides. Only counts while quick match and chaos_mode_enabled are on.",
+      "valueType": "BOOLEAN"
+    },
+    "cheese_powers_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "All powers. false hides Cheese Chaos in store builds.",
+      "valueType": "BOOLEAN"
+    },
+    "slippery_cheese_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Slippery Cheese may be handed out.",
+      "valueType": "BOOLEAN"
+    },
+    "wind_blast_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Wind Blast may be handed out.",
+      "valueType": "BOOLEAN"
+    },
+    "cheese_shield_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Cheese Shield may be handed out.",
+      "valueType": "BOOLEAN"
+    },
+    "turbo_roll_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Turbo Roll may be handed out.",
+      "valueType": "BOOLEAN"
+    },
+    "power_initial_delay_seconds": {
+      "defaultValue": {
+        "value": "10"
+      },
+      "description": "Seconds from the start of a race to the first power. 3 to 60.",
+      "valueType": "NUMBER"
+    },
+    "power_recharge_seconds": {
+      "defaultValue": {
+        "value": "15"
+      },
+      "description": "Seconds from using a power to the next one. 5 to 60.",
+      "valueType": "NUMBER"
+    },
+    "power_hit_immunity_seconds": {
+      "defaultValue": {
+        "value": "3"
+      },
+      "description": "Seconds without sabotage after a hit. 1 to 10.",
+      "valueType": "NUMBER"
+    },
+    "power_respawn_guard_seconds": {
+      "defaultValue": {
+        "value": "3"
+      },
+      "description": "Seconds without sabotage after a respawn. 1 to 10.",
+      "valueType": "NUMBER"
+    },
+    "shield_duration_seconds": {
+      "defaultValue": {
+        "value": "5"
+      },
+      "description": "Seconds a Cheese Shield lasts. 1 to 10.",
+      "valueType": "NUMBER"
+    },
+    "turbo_duration_seconds": {
+      "defaultValue": {
+        "value": "3"
+      },
+      "description": "Seconds a Turbo Roll lasts. 1 to 6.",
+      "valueType": "NUMBER"
+    },
+    "turbo_speed_multiplier": {
+      "defaultValue": {
+        "value": "1.25"
+      },
+      "description": "Times the speed on the ground during a Turbo Roll. 1 to 1.4.",
+      "valueType": "NUMBER"
+    },
+    "slippery_trap_lifetime_seconds": {
+      "defaultValue": {
+        "value": "8"
+      },
+      "description": "Seconds a cheese trap lies on the course. 2 to 20.",
+      "valueType": "NUMBER"
+    },
+    "slippery_effect_seconds": {
+      "defaultValue": {
+        "value": "2"
+      },
+      "description": "Seconds the cheese is slippery after a trap. 0.5 to 4.",
+      "valueType": "NUMBER"
+    },
+    "slippery_grip_multiplier": {
+      "defaultValue": {
+        "value": "0.55"
+      },
+      "description": "Share of the grip that is left on a trap. 1 is no effect. 0.4 to 1.",
+      "valueType": "NUMBER"
+    },
+    "wind_blast_range_metres": {
+      "defaultValue": {
+        "value": "10"
+      },
+      "description": "Farthest rider ahead that a Wind Blast can reach. 3 to 20.",
+      "valueType": "NUMBER"
+    },
+    "wind_blast_push": {
+      "defaultValue": {
+        "value": "1.8"
+      },
+      "description": "How hard the wind pushes the balance, in radians a second. 0.2 to 2.5.",
+      "valueType": "NUMBER"
+    },
+    "wind_blast_warning_seconds": {
+      "defaultValue": {
+        "value": "0.7"
+      },
+      "description": "Seconds of warning before the wind arrives. 0.4 to 2.",
+      "valueType": "NUMBER"
+    },
+    "power_weight_slippery": {
+      "defaultValue": {
+        "value": "1"
+      },
+      "description": "How often Slippery Cheese is drawn, compared with the others. 0 to 10.",
+      "valueType": "NUMBER"
+    },
+    "power_weight_wind": {
+      "defaultValue": {
+        "value": "1"
+      },
+      "description": "How often Wind Blast is drawn, compared with the others. 0 to 10.",
+      "valueType": "NUMBER"
+    },
+    "power_weight_shield": {
+      "defaultValue": {
+        "value": "1"
+      },
+      "description": "How often Cheese Shield is drawn, compared with the others. 0 to 10.",
+      "valueType": "NUMBER"
+    },
+    "power_weight_turbo": {
+      "defaultValue": {
+        "value": "1"
+      },
+      "description": "How often Turbo Roll is drawn, compared with the others. 0 to 10.",
+      "valueType": "NUMBER"
+    },
+    "power_weight_trailing_multiplier": {
+      "defaultValue": {
+        "value": "1.5"
+      },
+      "description": "Times the weight of Cheese Shield and Turbo Roll for riders at the back. 1 to 3.",
+      "valueType": "NUMBER"
     }
   }
 }

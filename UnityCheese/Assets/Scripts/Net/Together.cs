@@ -25,7 +25,7 @@ public partial class Net
         rider.fair = true; rider.settings = rider.presets.FirstOrDefault(p => p.name == "Ride_Balanced") ?? rider.settings;                                        // the same ride for everybody, no help for some
         decks = FindObjectsByType<SlidingDeck>().OrderBy(d => d.Home.z).ThenBy(d => d.Home.x).ToArray<Moving>(); foreach (var l in Link.All) l.Forget();
         var box = new GameObject("Others"); box.SetActive(false); model = Instantiate(rider, box.transform); model.name = "Other rider"; Bare(model);
-        int seat = Room.It ? Mathf.Max(0, Room.It.Seat(runner.LocalPlayer)) : 0; rider.Place(new Vector3((seat - 1.5f) * .95f, 0, 0)); Cosmetics.Dress(rider); Link.Take(rider, decks); if (Link.Mine) { Link.Mine.Finish = 0; Link.Mine.Flags = 0; Link.Mine.Ready = Link.Mine.Again = false; Link.Mine.Loaded = ridden; }
+        int seat = Room.It ? Mathf.Max(0, Room.It.Seat(runner.LocalPlayer)) : 0; rider.Place(new Vector3((seat - 1.5f) * .95f, 0, 0)); Cosmetics.Dress(rider); Link.Take(rider, decks); Link.Fresh(); if (Link.Mine) { Link.Mine.Finish = 0; Link.Mine.Flags = 0; Link.Mine.Ready = Link.Mine.Again = false; Link.Mine.Loaded = ridden; }
         counting = StartCoroutine(Countdown());
     }
 
@@ -43,7 +43,7 @@ public partial class Net
         while (Curtain.Busy) yield return null; bool told = false; while (!Room.It || Room.It.State == RoomState.Loading) { if (!told && Ui.It) { told = true; Ui.It.rooms.Say("Waiting for the others...", true); } yield return null; } if (told) Ui.It.rooms.Hush();
         while (Clock < 0) { int n = Mathf.CeilToInt(-Clock / .55f); if (n < said && n is >= 1 and <= 3) { said = n; Sound.Play(Race.On ? Cue.RaceCount : Cue.Count); hud?.Count(n); } yield return null; }
         going = true; rider.clock = Clock; rider.hold = Race.Settled; Sound.Play(Race.On ? Cue.RaceGo : Cue.Go); hud?.Count(0); Debug.Log($"NET go at {System.DateTime.UtcNow:HH:mm:ss.fff}, clock {Clock:0.000}");
-        AnalyticsService.Log("multiplayer_session_started", ("level", flow.level.number), ("players", Link.All.Count)); if (Race.On) AnalyticsService.Log("race_started", ("level", flow.level.number), ("players", Race.Rows.Count));
+        AnalyticsService.Log("multiplayer_session_started", ("level", flow.level.number), ("players", Link.All.Count)); if (Race.On) AnalyticsService.Log("race_started", ("level", flow.level.number), ("players", Race.Rows.Count), ("mode", Net.Mode));
     }
 
     readonly System.Collections.Generic.List<(double at, double ahead, float trip)> ticks = new(); readonly System.Collections.Generic.List<float> trips = new(); int heard; NetworkRunner heardFrom;
@@ -75,15 +75,15 @@ public partial class Net
             if (!started || Mathf.Abs(off) > .4f) { if (started) snaps++; Clock += off; started = true; } else { if (going) drift = Mathf.Max(drift, Mathf.Abs(off)); Clock += Mathf.Clamp(off, -dt * .05f, dt * .05f); }
         }
         else if (!started) Clock = -9;
-        if (!going || !rider) return; float behind = Clock - rider.clock; if (Mathf.Abs(behind) > .4f) { rider.clock = Clock; rider.slip = 0; } else rider.slip = Mathf.Clamp(behind * 3, -.06f, .06f);          // the decks catch up, the ride itself never changes speed
+        if (!going || !rider) return; float behind = Clock - rider.clock; if (Mathf.Abs(behind) > .4f) { rider.clock = Clock; rider.slip = 0; } else rider.slip = Mathf.Clamp(behind * 3, -.06f, .06f); Chaos.Ride(rider);          // the decks catch up, the ride itself never changes speed
     }
 
     /// Keeps the game where the room is, and shows whoever is on the course.
     void Follow()
     {
         var room = Room.It; if (!room) return;
-        if (Race.Tick(room, rider)) Settle();
-        if (room.State != RoomState.Lobby && room.Ride != ridden && !Curtain.Busy && (!Riding || Race.Settled) && (room.Riders & 1 << room.Seat(runner.LocalPlayer)) != 0 && room.State == RoomState.Loading) { if (Riding) { AnalyticsService.Log("rematch", ("level", room.Level + 1), ("players", Race.Votes)); Out(); } Race.Fresh(); ridden = room.Ride; Riding = true; started = going = false; go = 0; Clock = -9; LevelFlow.Ride(room.Level); }
+        Chaos.Look(room); if (Race.Tick(room, rider)) Settle();
+        if (room.State != RoomState.Lobby && room.Ride != ridden && !Curtain.Busy && (!Riding || Race.Settled) && (room.Riders & 1 << room.Seat(runner.LocalPlayer)) != 0 && room.State == RoomState.Loading) { if (Riding) { AnalyticsService.Log("rematch", ("level", room.Level + 1), ("players", Race.Votes), ("mode", Net.Mode)); Out(); } Race.Fresh(); ridden = room.Ride; Riding = true; started = going = false; go = 0; Clock = -9; LevelFlow.Ride(room.Level); }
         if (!Riding || !rider || !model) return;
         if (Link.Mine && Link.Mine.Loaded == ridden && Link.Mine.Flags != flags) Link.Mine.Flags = (byte)flags;
         if (room.Ride != ridden || room.State == RoomState.Lobby && (done <= 0 || Race.On || Race.Settled) && going) { if (!room.Mine && !Race.Settled) Said?.Invoke(Ended); ToLobby(); return; }                                                  // the host has ended it
@@ -93,6 +93,7 @@ public partial class Net
     void Mine(RideEvent what, float amount)
     {
         if (Link.Mine) { Link.Mine.Tell(what, amount); if (what == RideEvent.Checkpoint) flags++; }
+        if (what is RideEvent.Topple or RideEvent.Fall) Chaos.Fell();
         // In a race the time is the common clock: from the tick of "Go!" by the server's ticks, the same measure for everybody. The rider's own runTime stands still while its game stutters or sleeps
         // (a drawn frame counts for at most 1/30 s), so it would reward a slow phone. Alone and in rides without places it stays the time.
         if (what != RideEvent.Finish) return; done = Race.On ? Clock : rider.runTime; if (Link.Mine) Link.Mine.Finish = done; AnalyticsService.Log("multiplayer_session_completed", ("level", flow.level.number), ("seconds", done), ("falls", rider.falls)); Finished?.Invoke();
@@ -103,12 +104,12 @@ public partial class Net
     void Settle()
     {
         if (!rider.finished) { rider.hold = true; rider.speed = 0; rider.balance = default; }
-        AnalyticsService.Log("race_finished", ("level", flow.level.number), ("players", Race.Rows.Count), ("place", Race.Place)); Race.End();
+        AnalyticsService.Log("race_finished", ("level", flow.level.number), ("players", Race.Rows.Count), ("place", Race.Place), ("mode", Net.Mode)); Chaos.Over(); rider.turbo = rider.grip = 1; Race.End();
     }
 
     /// Out of the level, still in the room.
     public void ToLobby() { if (!Curtain.Busy) Out(); }                                         // Rooms sees it and changes the scene
-    void Out() { if (going && done <= 0 && Race.On && !Race.Settled && flow) AnalyticsService.Log("race_abandoned", ("level", flow.level.number), ("players", Race.Rows.Count)); Race.StopWatching(); going = false; Riding = false; if (counting != null) StopCoroutine(counting); counting = null; Link.rider = null; rider = model = null; if (Link.Mine) { Link.Mine.Loaded = 0; Link.Mine.Ready = false; } }
+    void Out() { if (going && done <= 0 && Race.On && !Race.Settled && flow) { AnalyticsService.Log("race_abandoned", ("level", flow.level.number), ("players", Race.Rows.Count), ("mode", Net.Mode)); Chaos.Abandon(); } if (rider) rider.turbo = rider.grip = 1; Race.StopWatching(); going = false; Riding = false; if (counting != null) StopCoroutine(counting); counting = null; Link.rider = null; rider = model = null; if (Link.Mine) { Link.Mine.Loaded = 0; Link.Mine.Ready = false; } }
 
     /// The connection was lost and everybody was thrown out: whoever is back first opens the room as it was.
     void Restore(Room r)

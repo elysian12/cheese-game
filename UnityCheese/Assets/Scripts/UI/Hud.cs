@@ -14,7 +14,7 @@ public class Hud : MonoBehaviour
     [Header("Tips")] public CanvasGroup note; public TMP_Text words; public Image sign, tick; public Sprite[] signs; public RectTransform halo;
     [Header("Countdown")] public TMP_Text count; public CanvasGroup banner; public TMP_Text title, challenge;
 
-    [Header("Race")] public RectTransform race, closing; public TMP_Text place, closes; public RaceList rivals;
+    [Header("Race")] public RectTransform race, closing; public TMP_Text place, closes; public RaceList rivals; public PowerHud powers;
 
     const float Half = 38, Radius = 200, Z1 = .42f, Z2 = .74f;                    // the same numbers as the drawing in Tools/make_ui.py
     CheeseRider rider; LevelData data; RectTransform root; CanvasGroup fingers;
@@ -26,7 +26,7 @@ public class Hud : MonoBehaviour
 
     public void Bind(CheeseRider r, LevelData l)
     {
-        rider = r; data = l; number.text = l.number.ToString(); title.text = l.title; challenge.text = l.challenge; at = shown = 0; tenths = fell = -1; counting = 9; noting = false; noted = ticked = 0;
+        rider = r; data = l; number.text = l.number.ToString(); title.text = l.title; challenge.text = l.challenge; at = shown = 0; tenths = fell = -1; counting = 9; noting = false; noted = ticked = 0; powers.Fresh();
         course = FindObjectsByType<Platform>().Where(p => !p.shortcut).OrderBy(p => p.index).ToArray(); from = new float[course.Length]; total = 0;
         for (int i = 0; i < course.Length; i++) { total += course[i].gap; from[i] = total; total += course[i].length; }
         foreach (var f in flags) f.gameObject.SetActive(false);
@@ -42,7 +42,7 @@ public class Hud : MonoBehaviour
     void LateUpdate()
     {
         bool on = rider && !LevelFlow.Paused && !rider.finished && !(Race.On && Race.Settled); if (still.enabled != on) still.enabled = live.enabled = on; bool touch = on && TouchInput.Shown && TouchInput.It && (!LevelFlow.automated || TouchInput.It.Fed); if (thumbs.enabled != touch) thumbs.enabled = touch;
-        if (!on) return; float dt = Mathf.Min(Time.deltaTime, .05f), scale = root.lossyScale.x;
+        if (!on) { if (powers.canvas.enabled) powers.canvas.enabled = false; return; } float dt = Mathf.Min(Time.deltaTime, .05f), scale = root.lossyScale.x;
         int now = (int)(rider.runTime * 10); if (now != tenths) { tenths = now; time.SetText("{0}:{1:00}.{2}", now / 600, now / 10 % 60, now % 10); }
         if (rider.falls != fell) { fell = rider.falls; falls.SetText("{0}", fell); }
 
@@ -50,7 +50,7 @@ public class Hud : MonoBehaviour
         float was = shown; shown = Mathf.Lerp(at, shown, Mathf.Exp(-dt * 6)); if (Mathf.Abs(shown - was) > .0002f) { runner.anchorMin = runner.anchorMax = new Vector2(shown, .5f); runner.localRotation = Quaternion.Euler(0, 0, -shown * track.rect.width / 17 * Mathf.Rad2Deg); done.rectTransform.anchorMax = new Vector2(shown, 1); }
 
         var a = TouchInput.Shown && TouchInput.It ? TouchInput.It.at : TouchLayout.For(SafeArea.Now, 0, Scheme.Buttons, false); Put((RectTransform)pause.transform, a.pause, 72 * a.u / scale);
-        Bowl(a, dt, scale, touch); if (touch) Fingers(a, scale); Note(a, dt, scale, touch); Big(dt); Contest(dt);
+        Bowl(a, dt, scale, touch); if (touch) Fingers(a, scale); Note(a, dt, scale, touch); Big(dt); Contest(dt); powers.Draw(rider, on, touch, a, dt, scale);
     }
 
     static void Put(RectTransform t, Vector2 pixel, float size = 0) { if ((Vector2)t.position != pixel) t.position = pixel; if (size > 0 && Mathf.Abs(t.sizeDelta.x - size) > .1f) t.sizeDelta = new Vector2(size, size); }

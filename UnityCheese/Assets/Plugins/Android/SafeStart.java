@@ -61,6 +61,9 @@ public class SafeStart extends UnityPlayerGameActivity
     /// Unity's has the higher priority; this one is only asked when that is gone.
     @Override protected void onCreate(Bundle state)
     {
+        // Unity warns when a phone has no OpenGL ES 3.1. Its game thread then waits for an answer, and Android's main thread waits for the game thread as soon as the player leaves: "not responding".
+        // This is what Unity's own box "Disable this warning" + "Continue" stores. Before super: Unity reads it while it starts.
+        if (!getPreferences(MODE_PRIVATE).getBoolean("gles-api-check", false)) getPreferences(MODE_PRIVATE).edit().putBoolean("gles-api-check", true).apply();
         super.onCreate(state); if (Build.VERSION.SDK_INT < 33) return;                       // older: the key reaches the game directly
         getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, () ->
         {

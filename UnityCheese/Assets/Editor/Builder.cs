@@ -71,7 +71,7 @@ public static class Builder
         Baker.Clear();
         var water = Asset("Water", "Cheese/Waterfall"); water.SetColor("_Color", Hex("#7FC4D6")); water.SetColor("_Deep", Hex("#5BA3C4")); Asset("Cloud", "Cheese/Cloud").SetColor("_Horizon", Horizon.gamma);
 
-        SeaMeshes(); Looks(); AudioBuilder.Build();
+        SeaMeshes(); Looks(); AudioBuilder.Build(); PowerKit();
 
         var catalog = LevelDesigns.Catalog();
         string all = AssetDatabase.GetAssetPath(catalog); string[] levels = catalog.levels.Select(AssetDatabase.GetAssetPath).ToArray();
@@ -547,23 +547,74 @@ public static class Builder
         AnimationCurve grow = new(new Keyframe(0, .35f), new Keyframe(.25f, 1), new Keyframe(1, 1.25f)), spread = new(new Keyframe(0, .15f, 0, 3), new Keyframe(1, 1, .3f, 0)), pop = new(new Keyframe(0, .2f), new Keyframe(.18f, 1.25f), new Keyframe(.35f, .95f), new Keyframe(.8f, 1), new Keyframe(1, 0)), away = AnimationCurve.EaseInOut(0, 1, 1, 0), stay = new(new Keyframe(0, 1), new Keyframe(.8f, 1), new Keyframe(1, 0));
         fx.head = mouse.GetComponentsInChildren<Transform>().First(p => p.name == "Head");
         fx.crumbs = Particles("Crumbs", fx.transform, new Vector3(0, -.42f, -.25f), "Cheese", .03f, .08f, .65f, 1.6f, 1); var main = fx.crumbs.main; main.maxParticles = 48;
-        fx.dust = Sprites("Dust", 0, 4, 48, -.05f, grow, true); fx.sparks = Sprites("Sparks", 4, 2, 64, .35f, away, false); fx.drops = Sprites("Drops", 12, 1, 16, 1.1f, away, false);
-        fx.lines = Sprites("Lines", 15, 1, 12, 0, stay, true); var r = fx.lines.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Stretch; r.lengthScale = 14; r.velocityScale = 0;
-        fx.alert = Sprites("Alert", 13, 1, 1, 0, pop, false); main = fx.alert.main; main.simulationSpace = ParticleSystemSimulationSpace.Local;
-        fx.rings = Sprites("Rings", 14, 1, 4, 0, spread, true); Flat(fx.rings);
-        fx.confetti = Sprites("Confetti", 8, 4, 96, .32f, stay, false); Flat(fx.confetti);
+        fx.dust = Sprites(fx.transform, "Dust", 0, 4, 48, -.05f, grow, true); fx.sparks = Sprites(fx.transform, "Sparks", 4, 2, 64, .35f, away, false); fx.drops = Sprites(fx.transform, "Drops", 12, 1, 16, 1.1f, away, false);
+        fx.lines = Sprites(fx.transform, "Lines", 15, 1, 12, 0, stay, true); var r = fx.lines.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Stretch; r.lengthScale = 14; r.velocityScale = 0;
+        fx.alert = Sprites(fx.transform, "Alert", 13, 1, 1, 0, pop, false); main = fx.alert.main; main.simulationSpace = ParticleSystemSimulationSpace.Local;
+        fx.rings = Sprites(fx.transform, "Rings", 14, 1, 4, 0, spread, true); Flat(fx.rings);
+        fx.confetti = Sprites(fx.transform, "Confetti", 8, 4, 96, .32f, stay, false); Flat(fx.confetti);
         var air = fx.confetti.limitVelocityOverLifetime; air.enabled = true; air.limit = .9f; air.dampen = .07f; var spin = fx.confetti.rotationOverLifetime; spin.enabled = true; spin.separateAxes = true; var any = new ParticleSystem.MinMaxCurve(-5, 5); spin.x = any; spin.y = any; spin.z = any;
         var drag = fx.sparks.limitVelocityOverLifetime; drag.enabled = true; drag.limit = .6f; drag.dampen = .06f;
+    }
 
-        ParticleSystem Sprites(string name, int first, int kinds, int most, float gravity, AnimationCurve size, bool fade)
+    /// One kind of effect: pictures `first` and on of T_Fx, never more than `most` at a time.
+    static ParticleSystem Sprites(Transform parent, string name, int first, int kinds, int most, float gravity, AnimationCurve size, bool fade)
+    {
+        var p = Child(name, parent, Vector3.zero).gameObject.AddComponent<ParticleSystem>(); var m = p.main; m.simulationSpace = ParticleSystemSimulationSpace.World; m.maxParticles = most; m.gravityModifier = gravity; m.startRotation3D = true;
+        var em = p.emission; em.rateOverTime = 0; var shape = p.shape; shape.enabled = false; var s = p.sizeOverLifetime; s.enabled = true; s.size = new ParticleSystem.MinMaxCurve(1, size);
+        var sheet = p.textureSheetAnimation; sheet.enabled = true; sheet.numTilesX = sheet.numTilesY = 4; sheet.frameOverTime = 0; sheet.startFrame = kinds == 1 ? new ParticleSystem.MinMaxCurve(first / 16f) : new ParticleSystem.MinMaxCurve(first / 16f, (first + kinds - .01f) / 16f);
+        if (fade) { var c = p.colorOverLifetime; c.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(.8f, .4f), new GradientAlphaKey(0, 1) }); c.color = g; }
+        var r = p.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Fx.mat"); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; return p;
+    }
+    static void Flat(ParticleSystem p) { var r = p.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Mesh; r.mesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx"); r.alignment = ParticleSystemRenderSpace.World; }
+
+    /// Without the levels: the sounds and the effects of Cheese Chaos only.
+    [MenuItem("Cheese/Rebuild powers")]
+    public static void BuildPowers() { AssetDatabase.Refresh(); AudioBuilder.Build(); PowerKit(); AssetDatabase.SaveAssets(); Debug.Log("CHEESE powers built"); }
+
+    /// What Cheese Chaos shows, for all riders together: one prefab in Resources, so no level has to know of it and its shaders are in every build.
+    /// At most 136 pieces, 10 puddles, 4 bubbles and 4 glowing rims, and only in a race with powers.
+    static void PowerKit()
+    {
+        var root = new GameObject("PowerFeel"); var feel = root.AddComponent<PowerFeel>(); var kit = Child("Kit", root.transform, Vector3.zero); feel.kit = kit.gameObject;
+        const int round = 32; var v = new List<Vector3> { Vector3.up * .075f }; var tri = new List<int>(); float[] rings = { .35f, .62f, .82f, .94f, 1 };       // the puddle: a flat dome of radius 1
+        foreach (float r in rings) for (int j = 0; j < round; j++) { float a = j * 2 * Mathf.PI / round; v.Add(new Vector3(Mathf.Cos(a) * r, .075f * (1 - r * r * r * r), Mathf.Sin(a) * r)); }
+        for (int j = 0; j < round; j++)
         {
-            var p = Child(name, fx.transform, Vector3.zero).gameObject.AddComponent<ParticleSystem>(); var m = p.main; m.simulationSpace = ParticleSystemSimulationSpace.World; m.maxParticles = most; m.gravityModifier = gravity; m.startRotation3D = true;
-            var em = p.emission; em.rateOverTime = 0; var shape = p.shape; shape.enabled = false; var s = p.sizeOverLifetime; s.enabled = true; s.size = new ParticleSystem.MinMaxCurve(1, size);
-            var sheet = p.textureSheetAnimation; sheet.enabled = true; sheet.numTilesX = sheet.numTilesY = 4; sheet.frameOverTime = 0; sheet.startFrame = kinds == 1 ? new ParticleSystem.MinMaxCurve(first / 16f) : new ParticleSystem.MinMaxCurve(first / 16f, (first + kinds - .01f) / 16f);
-            if (fade) { var c = p.colorOverLifetime; c.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(.8f, .4f), new GradientAlphaKey(0, 1) }); c.color = g; }
-            var r = p.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = sprites; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; return p;
+            int k = (j + 1) % round; tri.AddRange(new[] { 0, 1 + k, 1 + j });
+            for (int i = 0; i < rings.Length - 1; i++) { int p = 1 + i * round, q = p + round; tri.AddRange(new[] { p + j, p + k, q + k, p + j, q + k, q + j }); }
         }
-        static void Flat(ParticleSystem p) { var r = p.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Mesh; r.mesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx"); r.alignment = ParticleSystemRenderSpace.World; }
+        var puddle = Keep("Puddle", v, tri, null);
+        v = new(); tri = new(); var shine = new List<Color>(); var edge = new (float x, float r, float b)[] { (-.217f, .36f, 0), (-.228f, .515f, 1), (-.11f, .522f, .28f), (.11f, .522f, .28f), (.228f, .515f, 1), (.217f, .36f, 0) };       // round the wheel (radius .5, .42 wide): bright on both edges
+        for (int i = 0; i < edge.Length; i++) for (int j = 0; j < round; j++)
+        {
+            float a = j * 2 * Mathf.PI / round; v.Add(new Vector3(edge[i].x, Mathf.Cos(a) * edge[i].r, Mathf.Sin(a) * edge[i].r)); shine.Add(new Color(edge[i].b, 0, 0));
+            if (i > 0) { int p = (i - 1) * round, q = p + round, k = (j + 1) % round; tri.AddRange(new[] { p + j, q + k, q + j, p + j, p + k, q + k }); }
+        }
+        var rim = Keep("Rim", v, tri, shine);
+        var borrowed = GameObject.CreatePrimitive(PrimitiveType.Sphere); var ball = borrowed.GetComponent<MeshFilter>().sharedMesh; Object.DestroyImmediate(borrowed);
+        var icon = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/UI/Sprites/p_slippery.png"); if (!icon) throw new System.Exception("No icon for the traps");
+        feel.signs = Enumerable.Range(0, Room.Traps + 2).Select(i => { var o = Child("Sign", kit, Vector3.zero).gameObject.AddComponent<SpriteRenderer>(); o.sprite = icon; o.enabled = false; return o; }).ToArray();
+        feel.puddles = Many("Puddle", puddle, Room.Traps + 2); feel.bubbles = Many("Bubble", ball, Room.Most); feel.rims = Many("Rim", rim, Room.Most);
+
+        AnimationCurve away = AnimationCurve.EaseInOut(0, 1, 1, 0), stay = new(new Keyframe(0, 1), new Keyframe(.7f, 1), new Keyframe(1, 0));
+        feel.gust = Sprites(kit, "Gust", 15, 1, 64, 0, stay, true); var streak = feel.gust.GetComponent<ParticleSystemRenderer>(); streak.renderMode = ParticleSystemRenderMode.Stretch; streak.lengthScale = 9; streak.velocityScale = 0;
+        feel.leaves = Sprites(kit, "Leaves", 12, 1, 24, .25f, stay, false); Flat(feel.leaves); var spin = feel.leaves.rotationOverLifetime; spin.enabled = true; spin.separateAxes = true; var any = new ParticleSystem.MinMaxCurve(-6, 6); spin.x = any; spin.y = any; spin.z = any;
+        feel.splash = Sprites(kit, "Splash", 12, 1, 48, 1.1f, away, false);
+        PrefabUtility.SaveAsPrefabAsset(root, "Assets/Resources/PowerFeel.prefab"); Object.DestroyImmediate(root);
+
+        Renderer[] Many(string name, Mesh mesh, int n)
+        {
+            var look = Asset(name, "Cheese/" + name); return Enumerable.Range(0, n).Select(_ =>
+            {
+                var go = Child(name, kit, Vector3.zero).gameObject; go.AddComponent<MeshFilter>().sharedMesh = mesh; var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = look; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
+                r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off; r.enabled = false; return (Renderer)r;
+            }).ToArray();
+        }
+        static Mesh Keep(string name, List<Vector3> v, List<int> tri, List<Color> c)
+        {
+            string path = $"Assets/Settings/{name}.asset"; var m = AssetDatabase.LoadAssetAtPath<Mesh>(path); if (!m) { m = new Mesh(); AssetDatabase.CreateAsset(m, path); }
+            m.Clear(); m.SetVertices(v); if (c != null) m.SetColors(c); m.SetTriangles(tri, 0); m.RecalculateNormals(); m.RecalculateBounds(); EditorUtility.SetDirty(m); return m;
+        }
     }
 
     static ParticleSystem Particles(string name, Transform parent, Vector3 pos, string material, float small, float big, float life, float speed, float gravity)

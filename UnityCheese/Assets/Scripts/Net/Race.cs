@@ -66,17 +66,20 @@ public static class Race
     public static float Metres(Vector3 p) => course?.Along(p, -1, out _) ?? 0;
     public static float Share(float metres) => course is { goal: > 0 } ? Mathf.Clamp01(metres / course.goal) : 0;
 
+    /// How something lies on the deck at this place.
+    internal static Quaternion Turn(Vector3 p, int mover) { if (course == null) return Quaternion.identity; ref readonly var b = ref course[course.On(p, mover)]; return Quaternion.LookRotation(b.ahead, b.up); }
+
     /// The level stands. Its decks are written down.
     internal static void Enter() { course = Course.Read(); courseRide = Net.It.Ridden; courseRoom = Net.Code; }
     /// Before the next race.
-    internal static void Fresh() { Rows.Clear(); Place = 0; Left = VoteLeft = -1; Settled = Voted = keptFinal = false; Votes = Voters = 0; next = 0; StopWatching(); }
+    internal static void Fresh() { Rows.Clear(); Place = 0; Left = VoteLeft = -1; Settled = Voted = keptFinal = false; Votes = Voters = 0; next = 0; StopWatching(); Chaos.Fresh(); }
 
     /// Every frame in a room. True once: the results have just become final.
     internal static bool Tick(Room room, CheeseRider own)
     {
         kept = room.Race; if (!room.Race) return false;
         if (trailRide != room.Ride || trailRoom != Net.Code) { trailRide = room.Ride; trailRoom = Net.Code; trails = New(); }
-        if (room.State == RoomState.Riding && CourseOf(room) is { } c) for (int i = 0; i < Room.Most; i++) if (room.RiderOf(i) is { } l && l.Loaded == room.Ride && l.Raw(out var m)) trails[i].Feed(c, m.at, m.place, m.Deck, m.Falls, Net.It.Since(room.Go));
+        if (room.State == RoomState.Riding && CourseOf(room) is { } c) for (int i = 0; i < Room.Most; i++) if (room.RiderOf(i) is { } l && l.Loaded == room.Ride && l.Raw(out var m)) trails[i].Feed(c, m.at, m.place, m.Deck, m.Falls, Net.It.Since(room.Go), room.Chaos ? Chaos.Fast(room.Hands[i], room.Rules, m.at) : 1);
         if (!Net.Riding || !own || room.Ride != Net.It.Ridden) return false;
         keptCloses = room.State == RoomState.Riding && room.Closes > 0 ? (room.Closes - room.Go) * room.Runner.DeltaTime : 0; Left = keptCloses > 0 ? Mathf.Max(0, -Net.It.Since(room.Closes)) : -1;
         VoteLeft = room.State == RoomState.Results ? Mathf.Max(0, -Net.It.Since(room.Closes)) : -1; Votes = Voters = 0; if (Settled) Voted = Link.Mine && Link.Mine.Again; if (room.State == RoomState.Results) foreach (var l in Link.All) if (l.Loaded == room.Ride) { Voters++; if (l.Again) Votes++; }
@@ -104,7 +107,7 @@ public static class Race
 
     /// Everybody was thrown out and the room is new: the race goes on from what this game knows. Players have new numbers, so the lines are matched by token.
     static void Lines(Room r) { for (int i = 0; i < Room.Most; i++) { var s = keptTable[i]; s.who = PlayerRef.None; r.Table.Set(i, s); } }
-    internal static void Restore(Room r) { if (!r.Race) return; Lines(r); r.Closes = keptCloses > 0 ? r.Go + Mathf.CeilToInt(keptCloses / Net.It.Runner.DeltaTime) : 0; }
+    internal static void Restore(Room r) { if (!r.Race) return; Lines(r); Chaos.Restore(r); r.Closes = keptCloses > 0 ? r.Go + Mathf.CeilToInt(keptCloses / Net.It.Runner.DeltaTime) : 0; }
     internal static bool Results(Room r, int votesUntil) { if (!r.Race || !keptFinal) return false; Lines(r); r.State = RoomState.Results; r.Closes = votesUntil; return true; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

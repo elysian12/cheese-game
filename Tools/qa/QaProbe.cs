@@ -24,6 +24,7 @@ public partial class QaProbe : MonoBehaviour
     {
         if (Mode == "") return;
         Application.runInBackground = true; LevelFlow.automated = !Online && Mode is not ("flow" or "pages" or "ui" or "journey" or "money") && Level != "Menu"; if (Mode is "flow" or "ui" or "money") Guard(); Dressed();
+        if (Online) { PlayerPrefs.DeleteKey("ads.config"); RemoteConfigService.Recall(); }               // what config2 set in an earlier run must not count in the next
         if (Mode is "trace" or "tests" or "capture" or "view" or "film" or "stills" or "thumbs") Time.captureFramerate = 60;      // fixed step: both versions get identical frames
         if (Mode == "perf" && Environment.GetEnvironmentVariable("QA_VSYNC") == null) { QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; }
         DontDestroyOnLoad(new GameObject("QaProbe").AddComponent<QaProbe>().gameObject);
@@ -46,6 +47,14 @@ public partial class QaProbe : MonoBehaviour
         if (Mode == "netalone") yield return NetAlone();
         if (Mode == "netwalk") yield return NetWalk();
         if (Mode == "netfilm") yield return NetFilm();
+        if (Mode == "power") PowerRulesAlone();
+        if (Mode == "puddle") yield return Puddle();
+        if (Mode == "powerlevel") yield return PowerLevel();
+        if (Mode == "balance") yield return BalanceRaces();
+        if (Mode == "netchaos") yield return NetChaos();
+        if (Mode == "netwish") yield return NetWish();
+        if (Mode == "netwalk14") yield return NetWalk14();
+        if (Mode == "netfilm14") yield return NetFilm14();
         if (Mode == "rooms") yield return RoomWalk();
         if (Mode == "party") yield return Party();
         if (Mode == "trace") yield return Trace();

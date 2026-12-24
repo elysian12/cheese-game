@@ -42,6 +42,15 @@ public class Link : NetworkBehaviour
     /// Drawn anew at every start of the game: says that somebody who comes back after a lost connection is the same rider. Nothing personal.
     [Networked] public int Token { get; private set; }
     static readonly int token = System.Guid.NewGuid().GetHashCode() | 1;
+    /// What this player would like in a quick match: 0 either, 1 classic, 2 chaos.
+    [Networked] public byte Wish { get; set; }
+    /// The last press of the power button: its number, counted up within a ride, and the power that was meant. The referee answers in Room.
+    [Networked] public int Press { get; set; }
+    [Networked] public Power Presses { get; set; }
+    /// The same, kept by this game: after a lost connection there is a new Link, and no press may be lost or counted twice.
+    internal static int pressed; static Power meant;
+    public void Ask(Power p) { Press = ++pressed; Presses = meant = p; }
+    internal static void Fresh() { pressed = 0; meant = Power.None; if (Mine) { Mine.Press = 0; Mine.Presses = Power.None; } }
     [Networked] public short Ping { get; set; }
     [Networked] int Beat { get; set; }
     [Networked] Moment Now { get; set; }
@@ -72,7 +81,7 @@ public class Link : NetworkBehaviour
     public override void Spawned()
     {
         DontDestroyOnLoad(gameObject); All.Add(this); heard = Time.realtimeSinceStartup; for (int i = 0; i < 4; i++) deeds = Mathf.Max(deeds, Deeds[i].count); if (!Object.HasStateAuthority) return;
-        Mine = this; Token = token; Called = Net.Public ? RiderName.Public : RiderName.Mine; Scarf = (byte)Array.IndexOf(Cosmetics.All, Cosmetics.Worn(Cosmetics.Slot.Scarf)); Cheese = (byte)Array.IndexOf(Cosmetics.All, Cosmetics.Worn(Cosmetics.Slot.Cheese)); Net.It.Joined(this);
+        Mine = this; Token = token; Press = pressed; Presses = meant; Called = Net.Public ? RiderName.Public : RiderName.Mine; Scarf = (byte)Array.IndexOf(Cosmetics.All, Cosmetics.Worn(Cosmetics.Slot.Scarf)); Cheese = (byte)Array.IndexOf(Cosmetics.All, Cosmetics.Worn(Cosmetics.Slot.Cheese)); Net.It.Joined(this);
     }
     public override void Despawned(NetworkRunner runner, bool still) { All.Remove(this); if (Mine == this) Mine = null; }
 

@@ -8,8 +8,8 @@ public struct Finger { public int id; public Vector2 at; public TouchPhase phase
 public struct TouchLayout
 {
     public Rect area; public float u;                      // u: about a tenth of a millimetre
-    public Vector2 steerL, steerR, stick, jump, go, brake, pause;
-    public float small, big, reach;                        // radii of the drawn buttons; how far the stick goes
+    public Vector2 steerL, steerR, stick, jump, go, brake, pause, power;
+    public float small, big, reach, powerR;                // radii of the drawn buttons; how far the stick goes; radius of the power button
 
     public static TouchLayout For(Rect safe, float dpi, Scheme scheme, bool left)
     {
@@ -19,6 +19,7 @@ public struct TouchLayout
         l.steerL = P(104, 112); l.steerR = P(256, 112); if (left) (l.steerL, l.steerR) = (l.steerR, l.steerL);
         l.stick = P(180, 170); l.jump = P(-122, 122); l.go = P(-122, 304); l.brake = P(-304, 104);
         if (scheme == Scheme.Tilt) { l.go = P(118, 280); l.brake = P(118, 110); }              // the steering hand is free, so it gets the pedals
+        l.power = scheme == Scheme.Buttons ? P(-290, 270) : P(-270, 250); l.powerR = Mathf.Clamp(dpi > 80 ? dpi / 25.4f * 4.6f : 0, l.small, 80 * u);      // above and inside of JUMP, off the way of a thumb rolling between the others
         l.pause = new Vector2(safe.xMax - 54 * u, safe.yMax - 54 * u);
         return l;
     }
@@ -32,7 +33,7 @@ public class TouchInput : MonoBehaviour
     public static bool Shown { get; private set; }
     public static TouchInput It { get; private set; }
 
-    enum Job { Steer, Stick, Pedal, Pause }
+    enum Job { Steer, Stick, Pedal, Power }
     enum Pedal { None, Jump, Go, Brake }
     struct Held { public int id; public Job job; public Vector2 from, at; public Pedal on, speed; }
 
@@ -46,6 +47,9 @@ public class TouchInput : MonoBehaviour
     [NonSerialized] public Vector2 knob, ring; [NonSerialized] public bool stickHeld;
     [NonSerialized] public bool noTilt;                    // asked for tilt, but there is no working sensor
     [NonSerialized] public bool Fed;                       // tests move the fingers themselves, and want to see them
+    [NonSerialized] public bool powers;                    // tests: the power button works without a race
+    [NonSerialized] public int pressed;                    // how often the power button was pressed
+    public bool Powering { get; private set; }             // a finger is on it
     public Scheme Active => Controls.scheme == Scheme.Tilt && noTilt ? Scheme.Buttons : Controls.scheme;
     public bool Left { get; private set; } public bool Right { get; private set; } public bool Jumping { get; private set; }      // which buttons are down, for the picture
     public float Roll => roll;                             // degrees, + is right
@@ -74,7 +78,7 @@ public class TouchInput : MonoBehaviour
     public void Place() => at = TouchLayout.For(SafeArea.Now, Application.isMobilePlatform ? Screen.dpi : 0, Active, Controls.left);
 
     /// Lets go of everything. Fingers still on the glass count again only after they have been lifted.
-    public void Release() { count = 0; jumpLeft = goLeft = 0; stickHeld = Left = Right = Jumping = false; mine = default; }
+    public void Release() { count = 0; jumpLeft = goLeft = 0; stickHeld = Left = Right = Jumping = Powering = false; mine = default; }
 
     void OnApplicationPause(bool paused) => Release();
     void OnApplicationFocus(bool focus) { if (!focus) Release(); }
@@ -112,7 +116,7 @@ public class TouchInput : MonoBehaviour
         }
         for (int i = 0; i < n; i++) if (f[i].phase == TouchPhase.Began && count < held.Length) Begin(f[i]);
 
-        float steer = 0; bool go = false, brake = false; stickHeld = Left = Right = false; Jumping = jumpLeft > 0;
+        float steer = 0; bool go = false, brake = false; stickHeld = Left = Right = Powering = false; Jumping = jumpLeft > 0;
         for (int h = 0; h < count; h++)
         {
             ref var x = ref held[h];
@@ -122,6 +126,7 @@ public class TouchInput : MonoBehaviour
                 Vector2 v = (x.at - x.from) / at.reach; stickHeld = true; ring = x.from; knob = x.at;
                 steer += Controls.Shape(v.x, Controls.sense[1]); go |= v.y > .6f; brake |= v.y < -.6f;
             }
+            Powering |= x.job == Job.Power;
             if (x.job == Job.Pedal) { Jumping |= x.on == Pedal.Jump; go |= x.speed == Pedal.Go; brake |= x.speed == Pedal.Brake; if (x.speed == Pedal.Go) goLeft = Linger; }
         }
         if (Active == Scheme.Tilt && Tilted(gravity, out float r))
@@ -140,10 +145,18 @@ public class TouchInput : MonoBehaviour
         return best > slack * at.u ? Pedal.None : best == j ? Pedal.Jump : best == g ? Pedal.Go : Pedal.Brake;
     }
 
+    /// On the power button, and nearer to it than to any other.
+    bool OnPower(Vector2 p)
+    {
+        if (!(Chaos.On || powers) || LevelFlow.Paused || rider && rider.finished) return false; float d = (p - at.power).magnitude - at.powerR, other = (p - at.jump).magnitude - at.big;
+        if (Active != Scheme.Stick) other = Mathf.Min(other, Mathf.Min((p - at.go).magnitude, (p - at.brake).magnitude) - at.small); return d < other && d <= 40 * at.u;
+    }
+
     void Begin(Finger f)
     {
         var x = new Held { id = f.id, from = f.at, at = f.at };
         if (In(f.at, at.pause, 62 * at.u)) { LevelFlow.Pause(); return; }
+        if (OnPower(f.at)) { x.job = Job.Power; held[count++] = x; pressed++; PowerHud.Press(); return; }        // only where a finger comes down; until it is lifted it does nothing else
         bool stick = Active == Scheme.Stick, steers = Active != Scheme.Tilt; float mid = at.area.center.x; bool mySide = (f.at.x < mid) ^ Controls.left;
         x.on = stick ? In(f.at, at.jump, at.big + 40 * at.u) ? Pedal.Jump : Pedal.None : Under(f.at, 40);        // 4 mm of forgiveness around every button
         if (x.on != Pedal.None && !(steers && mySide)) { x.job = Job.Pedal; x.speed = x.on == Pedal.Jump ? Pedal.None : x.on; if (x.on == Pedal.Jump) jumpLeft = Again; }

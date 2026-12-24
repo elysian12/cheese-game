@@ -4,7 +4,7 @@ using UnityEngine;
 public enum RoomState : byte { Lobby, Loading, Riding, Results }           // Results: a race is over, its table stands, and there is a vote for another one
 
 /// What everybody in a room shares: who sits where, which level, and when the ride starts. Only the host's game can write it (Photon refuses the others); when the host leaves, Photon hands it to somebody who is still there.
-public class Room : NetworkBehaviour
+public partial class Room : NetworkBehaviour
 {
     public const int Most = 4;
     public static Room It { get; private set; }
@@ -21,6 +21,8 @@ public class Room : NetworkBehaviour
     [Networked, Capacity(Most)] NetworkArray<PlayerRef> Places => default;
     /// A race, or a ride together without places. The host chooses in the lobby; rooms of quick match always race.
     [Networked] public NetworkBool Race { get; set; }
+    /// A race with powers. Only together with Race.
+    [Networked] public NetworkBool Chaos { get; set; }
     /// The tick at which a race closes for those still riding, 0 while nobody has finished. In Results: the tick at which the vote ends.
     [Networked] public int Closes { get; set; }
     [Networked, Capacity(Most)] public NetworkArray<Standing> Table => default;
@@ -48,7 +50,7 @@ public class Room : NetworkBehaviour
         if (State == RoomState.Riding) for (int i = 0; i < Most; i++) if (Link.Of(Places[i]) is { } back && back.Loaded == Ride) Riders |= (byte)(1 << i);          // back after a lost connection: part of the ride again
         float waited = (Runner.Tick - Since) * Runner.DeltaTime;
         if (State == RoomState.Loading && (All(l => l.Loaded == Ride) || waited > Patience)) { Turn(RoomState.Riding); Since = Runner.Tick; Go = Runner.Tick + Mathf.CeilToInt(Lead / Runner.DeltaTime); }
-        else if (State == RoomState.Riding && Race) Judge();
+        else if (State == RoomState.Riding && Race) { if (Chaos) Deal(); Judge(); }
         else if (State == RoomState.Results) Count(waited);
         else if (State == RoomState.Riding && waited > Lead && All(l => l.Loaded != Ride || l.Finish > 0)) End();
     }
@@ -61,7 +63,7 @@ public class Room : NetworkBehaviour
     public void Choose(int level) { if (Mine && State == RoomState.Lobby) Level = (byte)level; }
 
     /// The host chooses between a race and a ride together.
-    public void Compete(bool race) { if (Mine && State == RoomState.Lobby) Race = race; }
+    public void Compete(bool race, bool chaos = false) { if (Mine && State == RoomState.Lobby) { Race = race; Chaos = race && chaos; } }
 
     public bool Begin()
     {
@@ -71,7 +73,7 @@ public class Room : NetworkBehaviour
 
     void Launch(byte who)
     {
-        Riders = who; Closes = 0; Ride++; Turn(RoomState.Loading);
+        if (Chaos) Shuffle(); Riders = who; Closes = 0; Ride++; Turn(RoomState.Loading);
         for (int i = 0; i < Most; i++) if (Race && (who & 1 << i) != 0 && Link.Of(Places[i]) is { } l) Table.Set(i, new Standing { who = Places[i], token = l.Token, scarf = l.Wears(Cosmetics.Slot.Scarf), cheese = l.Wears(Cosmetics.Slot.Cheese), how = Outcome.Racing, name = l.Name }); else if (Table[i].how != Outcome.None) Table.Set(i, default);
     }
 

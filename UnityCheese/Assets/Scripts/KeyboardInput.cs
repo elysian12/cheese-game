@@ -24,6 +24,7 @@ public class KeyboardInput : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.R)) LevelFlow.Restart();
         if (rider.autopilot) return;
         if (Net.Riding && LevelFlow.Paused) { rider.input = new RideInput { brake = true }; return; }       // the others ride on, so this rider only slows down
+        if (!rider.finished && (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.LeftShift))) PowerHud.Press();
         rider.input = new RideInput
         {
             steer = (Down(KeyCode.D, KeyCode.RightArrow) ? 1 : 0) - (Down(KeyCode.A, KeyCode.LeftArrow) ? 1 : 0),

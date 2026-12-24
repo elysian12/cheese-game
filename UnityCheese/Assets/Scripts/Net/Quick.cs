@@ -26,6 +26,19 @@ public partial class Net
     public static bool QuickOffered => open || RemoteConfigService.Now.online && RemoteConfigService.Now.quick && RemoteConfigService.Now.racing;
     public static bool RaceOffered => open || RemoteConfigService.Now.online && RemoteConfigService.Now.racing;
 
+    public static bool ChaosOffered => open || RaceOffered && RemoteConfigService.Now is { chaos: true, powers: true } c && (c.slippery || c.wind || c.shield || c.turbo);
+    public static bool ChaosQuick => open || QuickOffered && ChaosOffered && RemoteConfigService.Now.chaosQuick;
+
+    /// What the ride under way or being prepared is, in one word for the statistics.
+    public static string Mode => !It || !(Room.It ? (bool)Room.It.Race : It.race) ? "ride" : (Room.It ? (bool)Room.It.Chaos : It.chaos) ? "chaos" : "classic";
+    /// What this player would like in a quick match: 0 either, 1 classic, 2 chaos. Kept on the device.
+    public static byte Wish { get => wish ??= (byte)Mathf.Clamp(PlayerPrefs.GetInt(Liked, 0), 0, 2); set { wish = value > 2 ? (byte)0 : value; PlayerPrefs.SetInt(Liked, wish.Value); PlayerPrefs.Save(); } }
+    static byte? wish; const string Liked = "net.wish";
+    /// Riders who are ready and would like the one or the other. Everybody counts the same, so all pages say the same.
+    public static (int classic, int chaos) Wishes { get { int a = 0, b = 0; foreach (var l in Link.All) if (l.Object && l.Ready && !l.Away) { if (l.Wish == 1) a++; else if (l.Wish == 2) b++; } return (a, b); } }
+    /// With powers? What more riders want; roll, 0 to 1, when it is even.
+    public static bool Decide(int classic, int chaos, float roll) => classic == chaos ? roll < .5f : chaos > classic;
+
     /// For tests: only games with the same word here find one another. Seconds alone until Nobody, and until another room is tried (up to six more by chance).
     public static string pool = ""; public static float lonelyAfter = 30, hopAfter = 8;
     const string Kind = "match"; const float Short = 8, Long = 15; const int Easy = 3;
@@ -33,7 +46,7 @@ public partial class Net
 
     float lonely, hop, missed, nextShow; double startAt, startLast; int startSeen, rolled;
 
-    static void Forget() { Lay(); Nobody = null; Trip = 0; Searched = 0; pool = ""; lonelyAfter = 30; hopAfter = 8; }
+    static void Forget() { Lay(); wish = null; Nobody = null; Trip = 0; Searched = 0; pool = ""; lonelyAfter = 30; hopAfter = 8; }
     static void Lay() { Public = Searching = false; StartsIn = -1; }
 
     /// Also from a room of quick match: in its lobby this player is ready again, otherwise the search begins anew.
@@ -53,7 +66,7 @@ public partial class Net
 
     async void Find()
     {
-        int me = ++attempt; leaving = false; race = true; ridden = rolled = 0; missed = 0; startAt = startLast = 0; startSeen = 0; known.Clear(); wanted = Mathf.Clamp(RemoteConfigService.Now.seats, 2, Room.Most); Set(Phase.Connecting);
+        int me = ++attempt; leaving = false; race = true; chaos = false; ridden = rolled = 0; missed = 0; startAt = startLast = 0; startSeen = 0; known.Clear(); wanted = Mathf.Clamp(RemoteConfigService.Now.seats, 2, Room.Most); Set(Phase.Connecting);
         string region; try { region = await Nearest(); } catch (Exception e) { Debug.Log("NET no regions: " + e.GetType().Name); if (me == attempt) Fail(Explain(ShutdownReason.PhotonCloudTimeout, false, true), false); return; }
         if (me != attempt) return; if (Trip == 0) Trip = trip; var r = ShutdownReason.Ok;
         for (int i = 0; i < 2; i++) { r = await Connect(null, true, region); if (me != attempt) return; if (r == ShutdownReason.Ok || r == ShutdownReason.MaxCcuReached || Application.internetReachability == NetworkReachability.NotReachable) break; }
@@ -65,8 +78,9 @@ public partial class Net
     void Hunt()
     {
         if (!Public) return; float dt = Time.unscaledDeltaTime; if (Searching) Searched += dt; if (Link.Mine && Link.Mine.Ping > 0) Trip = Link.Mine.Ping;
-        if (Searching && Riding) { Searching = false; AnalyticsService.Log("quick_match_found", ("seconds", (int)Searched), ("players", Link.All.Count)); }
+        if (Searching && Riding) { Searching = false; AnalyticsService.Log("quick_match_found", ("seconds", (int)Searched), ("players", Link.All.Count), ("mode", Mode)); if (ChaosQuick) AnalyticsService.Log("race_mode_selected", ("mode", Wish == 1 ? "classic" : Wish == 2 ? "chaos" : "either"), ("where", "quick")); }
         var room = Room.It; bool there = Now == Phase.In && runner && runner.IsRunning && room && Link.Mine, lobby = there && !Riding && room.State == RoomState.Lobby; int ready = 0;
+        if (there) { byte w = ChaosQuick ? Wish : (byte)0; if (Link.Mine.Wish != w) Link.Mine.Wish = w; }
         if (lobby)
         {
             if (Searching && !Curtain.Busy && !Link.Mine.Ready) Link.Mine.Ready = true;
@@ -94,7 +108,7 @@ public partial class Net
         if (room.Ride > rolled) { rolled = room.Ride; room.Choose(Roll(room.Level)); }
         double now = Server, step = runner.DeltaTime; if (startSeen == 0 && ready >= 2 && room.Closes * step > now) { startAt = startLast = room.Closes * step; startSeen = ready; }          // the host has changed: the countdown goes on
         Plan(ready, room.Seats, now, ref startAt, ref startLast, ref startSeen); int tick = (int)Math.Round(startAt / step); if (room.Closes != tick) room.Closes = tick;
-        if (startAt > 0 && now >= startAt) room.Begin();
+        if (startAt > 0 && now >= startAt && room.CanStart) { var (a, b) = Wishes; room.Compete(true, ChaosQuick && Decide(a, b, UnityEngine.Random.value)); room.Begin(); }
     }
 
     /// When to start, in seconds of the server, 0: not yet. Two ready riders wait a little for a third, a third gives a fourth a chance, a full room does not wait.

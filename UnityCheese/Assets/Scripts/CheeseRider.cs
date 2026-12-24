@@ -23,6 +23,8 @@ public class CheeseRider : MonoBehaviour
     [NonSerialized] public float clock;        // drives everything that moves; goes on through falls
     [NonSerialized] public float slip;         // rides together: how much faster the clock runs than the ride, to stay with the others
     [NonSerialized] public bool fair, puppet;  // fair: no help however often one falls. puppet: somebody else's rider, moved by Puppet.cs
+    /// Cheese Chaos: times the speed on the ground (in the air never more than a normal sprint, so no jump gets longer), and the share of grip on something slippery. 1 everywhere else, and then every number is the same as without.
+    [NonSerialized] public float turbo = 1, grip = 1;
     /// What just happened and how strongly (a landing: metres a second downwards). Sound, animation, effects and level flow listen; the ride itself does not care.
     public event Action<RideEvent, float> Happened;
 
@@ -84,7 +86,7 @@ public class CheeseRider : MonoBehaviour
         if (moving.Length > 0) Physics.SyncTransforms();
         if (finished)
         {
-            speed = Mathf.MoveTowards(speed, 0, s.coasting * dt);
+            speed = Mathf.MoveTowards(speed, 0, s.coasting * (speed > s.sprintSpeed ? 4 : 1) * dt);               // out of a Turbo Roll: it still comes to rest on the deck
             if (grounded && !Physics.Raycast(transform.position + transform.forward * .9f + Vector3.up * .5f, Vector3.down, 2.5f, ~0, QueryTriggerInteraction.Ignore)) speed = 0;      // finished at an angle: stop at the edge of the deck, not beyond it
             balance.Lean *= Mathf.Exp(-6 * dt);
             Move(dt); return;
@@ -111,7 +113,8 @@ public class CheeseRider : MonoBehaviour
         {
             float target = input.sprint ? s.sprintSpeed : input.brake ? s.brakeSpeed : s.cruiseSpeed;
             float rate = target > speed ? (speed < s.cruiseSpeed ? s.accel : s.sprintAccel) : input.brake ? s.braking : s.coasting;
-            speed = Mathf.MoveTowards(speed, target, rate * dt);
+            if (turbo > 1 && !input.brake) { target *= turbo; rate = target > speed ? s.accel : rate; }
+            speed = Mathf.MoveTowards(speed, target, rate * grip * dt);
             if (floor && floor.checkpoint)
             {
                 spawnRot = Quaternion.Euler(0, floor.transform.eulerAngles.y, 0);
@@ -130,7 +133,7 @@ public class CheeseRider : MonoBehaviour
         else
         {
             float turn = balance.Lean * s.turnPerLean * Mathf.Pow(s.cruiseSpeed / Mathf.Max(speed, s.brakeSpeed), s.turnFalloff) * (grounded ? 1 : s.airTurn);
-            turn = Soften(turn);
+            turn = Soften(turn) * (grounded ? grip : 1);
             turnRate = s.turnLag > 0 ? Mathf.Lerp(turn, turnRate, Mathf.Exp(-dt / s.turnLag)) : turn;
             transform.Rotate(0, turnRate * dt * Mathf.Rad2Deg, 0);
         }
@@ -162,6 +165,12 @@ public class CheeseRider : MonoBehaviour
         Happened?.Invoke(RideEvent.Bump, way);
     }
 
+    /// A gust from the side: leans the wheel and pushes it a little. Never further than can still be steered back.
+    public void Blow(float push)
+    {
+        if (finished || Toppled || !grounded) return; balance.Rate = Mathf.Clamp(balance.Rate + push, -Mathf.Max(Mathf.Abs(push), Mathf.Abs(balance.Rate)), Mathf.Max(Mathf.Abs(push), Mathf.Abs(balance.Rate))); shove = Mathf.Sign(push) * 1.5f;
+    }
+
     void Move(float dt)
     {
         var s = settings;
@@ -170,6 +179,7 @@ public class CheeseRider : MonoBehaviour
         if (grounded) drop = vy = -3;                                            // keeps the wheel on downhill ramps
         else if (s.stepRate == 0) drop = vy -= s.gravity * dt;
         else { drop = vy - s.gravity * dt / 2; vy = Mathf.Max(vy - s.gravity * dt, -s.maxFallSpeed); }   // exact, so the jump is the same at any step length
+        if (!grounded && speed > s.sprintSpeed) speed = s.sprintSpeed;                 // only Turbo Roll gets above it, also just after its end
         Vector3 extra = grounded && floor && floor.slider ? floor.slider.step : Vector3.zero;   // carried along by a moving deck
         if (shove != 0) { extra += transform.right * shove * dt; shove = Mathf.Abs(shove) < .05f ? 0 : shove * Mathf.Exp(-6 * dt); }
         floor = null; shortBy = 0;

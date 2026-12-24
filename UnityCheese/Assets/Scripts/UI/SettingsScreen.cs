@@ -27,7 +27,7 @@ public class SettingsScreen : MonoBehaviour
 
     void ControlsPage()
     {
-        if (!TouchInput.Shown) foreach (var (k, what) in new[] { ("A  D", "Lean and turn"), ("W  S", "Faster, slower"), ("Space", "Jump"), ("R", "Start again"), ("Esc", "Pause") }) Row(slide, iKeys, what).Fixed(k);
+        if (!TouchInput.Shown) { foreach (var (k, what) in new[] { ("A  D", "Lean and turn"), ("W  S", "Faster, slower"), ("Space", "Jump"), ("R", "Start again"), ("Esc", "Pause"), ("E", "Use a power") }) if (k != "E" || Net.ChaosOffered) Row(slide, iKeys, what).Fixed(k); }          // the braces matter: "else" belongs to the first "if"
         else
         {
             int s = (int)Controls.scheme; Row(choose, iSteer, "Steering").Choose(new[] { "Buttons", "Joystick", "Tilt" }, s, i => { Controls.scheme = (Scheme)i; if (i == 2) Controls.calibrated = false; Controls.Save(); Fill(); });
