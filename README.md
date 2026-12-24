@@ -49,7 +49,9 @@ Finishing a level opens the next one. Up to three stars (for finishing, for two 
 
 Two to four friends can ride the same level at the same time. One of them opens a room and sends its six-character code; the others join with it. The host chooses the level and starts when everybody is ready. Riders do not touch each other, and there are no rankings.
 
-This is still being tested. Development builds show **Ride together** in the main menu; store builds show it only when `multiplayer_enabled` is switched on in Firebase. It needs an internet connection. Everything else works offline.
+The host can choose a **race** instead of just riding: live places, a podium and a vote for another race. **Quick match** finds other players without a code; the game gives everybody a friendly made-up name. Races bring no stars and no prizes, because each phone calculates its own rider.
+
+This is still being tested. Development builds show **Ride together** in the main menu; store builds show it only when `multiplayer_enabled` is switched on in Firebase, races and quick match only with `competitive_racing_enabled` and `quick_match_enabled` as well. It needs an internet connection. Everything else works offline.
 
 ## Screenshots
 

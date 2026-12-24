@@ -9,13 +9,17 @@ public class Lobby : MonoBehaviour
 {
     [Serializable] public class SeatRow { public GameObject filled, empty; public Image look, state, crown; public TMP_Text name, words, ping; }
     public TMP_Text code, hint, host; public UiButton copy, share, main, leave; public LevelPick pick; public SeatRow[] rows; public Sprite gold, green, grey, blue; public Sprite[] scarves;
+    [Header("What to ride")] public GameObject modes, modeCard; public UiButton ride, race; public Image modeSign; public TMP_Text modeWords; public Sprite flag, friends;
     public event Action Leave; UiScreen page; float next, copied, sent; Fusion.PlayerRef hosted;
 
     void Start()
     {
         page = GetComponent<UiScreen>(); page.Opening += () => { next = 0; Draw(); }; leave.onClick.AddListener(() => Leave?.Invoke()); main.onClick.AddListener(Main); pick.Chosen += i => { if (Room.It) Room.It.Choose(i); next = 0; };
+        ride.onClick.AddListener(() => Compete(false)); race.onClick.AddListener(() => Compete(true));
         copy.onClick.AddListener(() => { Clipboard.Text = Net.Code; copied = Time.unscaledTime + 1.6f; next = 0; }); share.onClick.AddListener(Share);
     }
+
+    void Compete(bool on) { if (Room.It) Room.It.Compete(on); next = 0; }
 
     void Main() { if (!Room.It || !Link.Mine) return; if (Room.It.Mine) Room.It.Begin(); else if (Room.It.State == RoomState.Lobby) Link.Mine.Ready = !Link.Mine.Ready; next = 0; }
 
@@ -29,8 +33,10 @@ public class Lobby : MonoBehaviour
 
     void Draw()
     {
-        Write(code, Net.Code); copy.Say(Time.unscaledTime < copied ? "Copied!" : "Copy"); share.Say(Time.unscaledTime < sent ? "Copied!" : "Share"); var room = Room.It; if (!room || !Link.Mine || !Net.It.Runner) { foreach (var r in rows) { r.filled.SetActive(false); r.empty.SetActive(true); } main.interactable = false; main.image.sprite = greyButton; Write(hint, ""); hosted = default; return; }
+        Write(code, Net.Code); copy.Say(Time.unscaledTime < copied ? "Copied!" : "Copy"); share.Say(Time.unscaledTime < sent ? "Copied!" : "Share"); var room = Room.It; if (!room || !Link.Mine || !Net.It.Runner) { foreach (var r in rows) { r.filled.SetActive(false); r.empty.SetActive(true); } modes.SetActive(false); modeCard.SetActive(false); main.interactable = false; main.image.sprite = greyButton; Write(hint, ""); hosted = default; return; }
         bool mine = room.Mine; if (hosted != default && hosted != room.Host) News(mine ? "You are the host now" : $"{Link.Of(room.Host)?.Name} is the host now"); hosted = room.Host; pick.Show(room.Level, mine && room.State == RoomState.Lobby); Write(host, mine ? "You choose the level" : "The host chooses the level");
+        bool choice = mine && Net.RaceOffered && room.State == RoomState.Lobby, contest = room.Race; RaceList.Show(modes, choice); RaceList.Show(modeCard, !choice && (contest || Net.RaceOffered));
+        if (choice) { ride.image.sprite = contest ? creamButton : goldButton; race.image.sprite = contest ? goldButton : creamButton; } else { modeSign.sprite = contest ? flag : friends; Write(modeWords, contest ? "Race: who is first at the finish?" : "Just ride: no places, just fun"); }
         for (int i = 0; i < rows.Length; i++)
         {
             var r = rows[i]; bool there = i < room.Seats; if (r.filled.transform.parent.gameObject.activeSelf != there) r.filled.transform.parent.gameObject.SetActive(there); if (!there) continue;
@@ -39,7 +45,7 @@ public class Lobby : MonoBehaviour
             var (words, look) = l.Away ? ("Away", grey) : l.Loaded != 0 ? room.State == RoomState.Lobby || l.Finish > 0 ? ("At the finish", blue) : ("Riding", blue) : host ? ("Host", gold) : l.Ready ? ("Ready", green) : ("Not ready", grey); Write(r.words, words); r.state.sprite = look; r.words.color = look == gold || look == grey ? new Color32(78, 42, 18, 255) : new Color32(255, 243, 214, 255);
         }
         bool alone = Link.All.Count < 2, off = room.State != RoomState.Lobby, can = mine ? room.CanStart : !off; string label = mine ? "Start" : Link.Mine.Ready ? "Not ready" : "Ready!"; main.Say(label); main.interactable = can; main.image.sprite = !can ? greyButton : !mine && Link.Mine.Ready ? creamButton : goldButton;
-        if (newsFor > 0) newsFor -= .1f; Write(hint, newsFor > 0 ? news : off ? "The others are still riding. The next ride starts when they are back." : alone ? "Send the code to a friend. It takes two to start." : mine ? can ? "Everybody is ready." : "Waiting until everybody is ready." : Link.Mine.Ready ? "Waiting for the host to start." : "Press Ready when you are.");
+        if (newsFor > 0) newsFor -= .1f; Write(hint, newsFor > 0 ? news : off ? room.State == RoomState.Results ? "The race is over. The next one starts when everybody is back." : "The others are still riding. The next ride starts when they are back." : alone ? "Send the code to a friend. It takes two to start." : mine ? can ? "Everybody is ready." : "Waiting until everybody is ready." : Link.Mine.Ready ? "Waiting for the host to start." : "Press Ready when you are.");
     }
     public Sprite goldButton, greyButton, creamButton;
 

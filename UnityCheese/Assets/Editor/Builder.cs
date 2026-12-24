@@ -254,7 +254,12 @@ public static class Builder
 
     /// Batch entry point: level, then the Mac app.
     /// Unity -batchmode -quit -buildTarget Android -executeMethod Builder.BuildApk : the test APK, to play and to measure (Benchmark.cs). Debug-signed, not for the store.
-    public static void BuildApk()
+    public static void BuildApk() => Apk("Build/CheeseRider.apk", "CHEESE_TESTS");
+
+    /// The same test app, but asking for advertisements with the owner's own AdMob ids. Google shows test ads on emulators and on phones listed under AdMob, Settings, Test devices: nowhere else may this app run.
+    public static void BuildAdTest() { try { Apk("Build/CheeseRider_AdTest.apk", "CHEESE_TESTS", "CHEESE_REAL_ADS"); } finally { AdIds(true); } }
+
+    static void Apk(string to, params string[] defines)
     {
         var android = UnityEditor.Build.NamedBuildTarget.Android;
         PlayerSettings.SetApplicationIdentifier(android, "com.cheeserider.game");
@@ -263,22 +268,22 @@ public static class Builder
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
         PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLES3 });
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation; PlayerSettings.allowedAutorotateToPortrait = PlayerSettings.allowedAutorotateToPortraitUpsideDown = false; PlayerSettings.allowedAutorotateToLandscapeLeft = PlayerSettings.allowedAutorotateToLandscapeRight = true;
-        PlayerSettings.runInBackground = false;                                  // Photon's installer switches it on; on Android the back button is then dead after a visit to the home screen
+        PlayerSettings.runInBackground = false;                                  // Photon's installer switches it on. With it Unity 6000.6 pauses twice when the player goes to the home screen, forgets its back handler, and the next "back" leaves the game
         PlayerSettings.enableFrameTimingStats = true;                            // GPU times in the report
-        BuildLevels(); AdIds(true); if (!GooglePlayServices.PlayServicesResolver.ResolveSync(true)) throw new Exception("The Android libraries for ads and statistics could not be resolved");
+        BuildLevels(); AdIds(true, defines.Contains("CHEESE_REAL_ADS")); if (!GooglePlayServices.PlayServicesResolver.ResolveSync(true)) throw new Exception("The Android libraries for ads and statistics could not be resolved");
         EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC;
-        var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = EditorBuildSettings.scenes.Select(x => x.path).ToArray(), locationPathName = "Build/CheeseRider.apk", target = BuildTarget.Android, extraScriptingDefines = new[] { "CHEESE_TESTS" } });
+        var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = EditorBuildSettings.scenes.Select(x => x.path).ToArray(), locationPathName = to, target = BuildTarget.Android, extraScriptingDefines = defines });
         if (r.summary.result != BuildResult.Succeeded) throw new Exception($"apk build {r.summary.result}, {r.summary.totalErrors} errors");
         Debug.Log("CHEESE apk built");
     }
 
     /// The app id has to stand in the manifest. test: Google's own sample ids, whatever the owner has filled in. In a store build AdBuild.Live decides, and without it the sample id stands there unused.
-    static void AdIds(bool test)
+    static void AdIds(bool test, bool real = false)
     {
         const string path = "Assets/Resources/AdBuild.asset"; var ids = AssetDatabase.LoadAssetAtPath<AdBuild>(path); if (!ids) AssetDatabase.CreateAsset(ids = ScriptableObject.CreateInstance<AdBuild>(), path);
         const string at = "Assets/GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset"; var type = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("GoogleMobileAds.Editor.GoogleMobileAdsSettings")).First(t => t != null);
         var s = AssetDatabase.LoadAssetAtPath<ScriptableObject>(at); if (!s) { Directory.CreateDirectory(Path.GetDirectoryName(at)); AssetDatabase.CreateAsset(s = ScriptableObject.CreateInstance(type), at); }
-        var o = new SerializedObject(s); o.FindProperty("adMobAndroidAppId").stringValue = test || !ids.Live ? AdBuild.TestApp : ids.appId; o.ApplyModifiedPropertiesWithoutUndo(); AssetDatabase.SaveAssets();
+        var o = new SerializedObject(s); o.FindProperty("adMobAndroidAppId").stringValue = !real && (test || !ids.Live) ? AdBuild.TestApp : ids.appId; o.ApplyModifiedPropertiesWithoutUndo(); AssetDatabase.SaveAssets();
     }
 
     public static void BuildApp()

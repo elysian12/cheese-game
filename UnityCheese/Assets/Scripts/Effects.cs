@@ -87,15 +87,22 @@ public class Effects : MonoBehaviour
         if (r.grounded) lastGround = r.transform.position.y;
         if (scared && (sinceDrop += dt * 7 * Mathf.Max(Share, .5f)) > 1) { sinceDrop = 0; Drops(1); }
         if (r.Toppled && (sinceStar += dt * 14 * Share) > 1) { sinceStar = 0; float a = Time.time * 9; Put(sparks, head.position + new Vector3(Mathf.Cos(a) * .3f, .3f, Mathf.Sin(a) * .3f), Vector3.up * .2f, .17f, .45f, Gold); }     // seeing stars
+        if (leads && rolling && !Controls.plain && !Controls.calm && (sinceSpark += dt * 7) > 1) { sinceSpark = 0; Put(sparks, transform.position - transform.forward * .45f + transform.right * R(-.35f, .35f) + Vector3.up * R(-.3f, .5f), Vector3.up * .35f, R(.1f, .17f), .7f, Gold); }
         if (sinceFinish >= 0) Celebrate(dt);
     }
     float lastGround;
+
+    /// First in a race: a few sparkles stay behind on the deck.
+    [System.NonSerialized] public bool leads; float sinceSpark;
+    /// Won the race: the cannons once more, and for longer.
+    public void Win() { sinceFinish = 0; waves = 0; rounds = Controls.calm ? 2 : 7; Stars(transform.position + Vector3.up * .8f, Few(24), 4.4f, .3f, 1.1f, Gold); }
+    int rounds = 4;
 
     /// Two paper cannons, one each side, four times; gold glitter in between.
     void Celebrate(float dt)
     {
         sinceFinish += dt; if (sinceFinish > 6) { sinceFinish = -1; return; }
-        if (waves < (Controls.plain ? 1 : 4) && sinceFinish > waves * .75f)
+        if (waves < (Controls.plain ? 1 : rounds) && sinceFinish > waves * .75f)
         {
             for (int i = 0; i < Few(waves == 0 ? 40 : 22); i++)
             {

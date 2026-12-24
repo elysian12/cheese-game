@@ -34,10 +34,12 @@ public class RideCamera : MonoBehaviour
     Vector3 kick, kickSpeed;                                                     // a nudge on top of everything: right, up, forward
     int falls, deck;
     Platform[] course = Array.Empty<Platform>();
+    CheeseRider own; Renderer[] shown; bool hidden;                                                    // races: the player's own rider while the camera is with somebody else
     readonly RaycastHit[] hits = new RaycastHit[8];
 
     void Start()
     {
+        own = rider;
         course = Array.FindAll(FindObjectsByType<Platform>(), p => !p.shortcut); Array.Sort(course, (a, b) => a.index.CompareTo(b.index));
         string[] args = Environment.GetCommandLineArgs();
         int at = Array.IndexOf(args, "-camera");
@@ -62,7 +64,32 @@ public class RideCamera : MonoBehaviour
 
     void LateUpdate()
     {
+        if (Race.On || rider != own) Choose();
         if (previousCamera) Previous(); else Step(Mathf.Min(Time.deltaTime, 1 / 30f));   // same longest step as the ride
+    }
+
+    /// Whose race is it to look at: the winner's once it is over, the one being watched, or the own. A cut each time: a flight across the island would take long and make some people dizzy.
+    void Choose()
+    {
+        var to = !Race.On || Race.Settled && !RaceFeel.Over ? rider : RaceFeel.Star ? RaceFeel.Star : Race.Watched && Race.Watched.shown ? Race.Watched.shown : own; if (!to) to = own;      // between two of them, and on the way back to the room, it stays where it is
+        if (to != rider) { rider.Happened -= Nudge; rider = to; if (!previousCamera) { rider.Happened += Nudge; deck = 0; Cut(); if (rider.finished) Front(); } }
+        bool near = rider != own && (transform.position - own.transform.position - Vector3.up * .8f).sqrMagnitude < 2.2f * 2.2f; if (near == hidden) return;
+        hidden = near; shown ??= own.GetComponentsInChildren<Renderer>(true); foreach (var r in shown) r.forceRenderingOff = near;       // like Puppet: never a mouse right in front of the lens
+    }
+
+    /// Already most of the way round to the face.
+    void Front()
+    {
+        side = course.Length > 0 && course[^1].transform.InverseTransformPoint(rider.transform.position).x < 0 ? -1 : 1; orbit = settings.finishOrbit - 45; orbited = orbit * side;
+        yaw = new Spring(heading + orbited); distance = new Spring(settings.finishDistance); rise = new Spring(settings.finishHeight); pitch = new Spring(RestPitch()); mode = Mode.Finished; Place();
+    }
+
+    /// The deck under the rider. Somebody else's rider touches nothing, so it is looked up by place.
+    Platform Floor()
+    {
+        if (!rider.puppet) return rider.floor; if (!rider.grounded) return null;
+        foreach (var d in course) { Vector3 at = d.transform.InverseTransformPoint(rider.transform.position); if (Mathf.Abs(at.x) < d.width / 2 + .3f && Mathf.Abs(at.z) < d.length / 2 + .3f && at.y > -.5f && at.y < 1.5f) return d; }
+        return null;
     }
 
     /// Straight to the resting view behind the rider.
@@ -134,25 +161,25 @@ public class RideCamera : MonoBehaviour
         }
         else
         {
-            float slope = rider.floor ? Mathf.Asin(Vector3.Dot(rider.floor.transform.forward, Vector3.up)) * Mathf.Rad2Deg * Vector3.Dot(rider.floor.transform.forward, rider.transform.forward) : 0;
+            var floor = Floor(); float slope = floor ? Mathf.Asin(Vector3.Dot(floor.transform.forward, Vector3.up)) * Mathf.Rad2Deg * Vector3.Dot(floor.transform.forward, rider.transform.forward) : 0;
             pitch.Step(RestPitch() - slope * s.slopeTilt + (air ? s.jumpTilt : 0), s.pitchTime, dt);
-            glance.Step(Mathf.Clamp(NextDeck() * s.glance, -s.maxGlance, s.maxGlance), s.glanceTime, dt);
+            glance.Step(Mathf.Clamp(NextDeck(floor) * s.glance, -s.maxGlance, s.maxGlance) + (RaceFeel.Star == rider ? 13 : 0), s.glanceTime, dt);
         }
 
         // obstructions: in quickly, out gently
         Vector3 head = Pivot(), want = Eye(1) - head; float length = want.magnitude;
         float free = 1;
         for (int i = Physics.SphereCastNonAlloc(head, s.bodyRadius, want / length, hits, length, s.obstacles, QueryTriggerInteraction.Collide) - 1; i >= 0; i--)
-            if (hits[i].transform != rider.transform) free = Mathf.Min(free, hits[i].distance / length);
+            if (hits[i].transform != rider.transform && (!own || hits[i].transform != own.transform)) free = Mathf.Min(free, hits[i].distance / length);
         clear.Step(free, free < clear.x ? s.pullInTime : s.recoverTime, dt);
         if (clear.x > free + .03f || clear.x < free && clear.v < 0) clear = new Spring(Mathf.Min(clear.x, free + .03f));   // never inside a wall, never past the target
         Place();
     }
 
     /// Degrees from straight ahead to a point just inside the next deck, fading out as the rider reaches it.
-    float NextDeck()
+    float NextDeck(Platform floor)
     {
-        if (rider.floor) deck = rider.floor.index;
+        if (floor) deck = floor.index;
         if (rider.finished || deck + 1 >= course.Length) return 0;
         Transform next = course[deck + 1].transform; Vector3 to = next.position - next.forward * (course[deck + 1].length / 2 - 2) - focus; to.y = 0;
         return Mathf.DeltaAngle(yaw.x, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg) * Mathf.InverseLerp(2.5f, 6, to.magnitude);

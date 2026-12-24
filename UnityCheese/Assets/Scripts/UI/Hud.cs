@@ -14,6 +14,8 @@ public class Hud : MonoBehaviour
     [Header("Tips")] public CanvasGroup note; public TMP_Text words; public Image sign, tick; public Sprite[] signs; public RectTransform halo;
     [Header("Countdown")] public TMP_Text count; public CanvasGroup banner; public TMP_Text title, challenge;
 
+    [Header("Race")] public RectTransform race, closing; public TMP_Text place, closes; public RaceList rivals;
+
     const float Half = 38, Radius = 200, Z1 = .42f, Z2 = .74f;                    // the same numbers as the drawing in Tools/make_ui.py
     CheeseRider rider; LevelData data; RectTransform root; CanvasGroup fingers;
     Platform[] course = System.Array.Empty<Platform>(); float[] from; float total, at, shown; readonly List<Image> flags = new();
@@ -39,7 +41,7 @@ public class Hud : MonoBehaviour
 
     void LateUpdate()
     {
-        bool on = rider && !LevelFlow.Paused && !rider.finished; if (still.enabled != on) still.enabled = live.enabled = on; bool touch = on && TouchInput.Shown && TouchInput.It && (!LevelFlow.automated || TouchInput.It.Fed); if (thumbs.enabled != touch) thumbs.enabled = touch;
+        bool on = rider && !LevelFlow.Paused && !rider.finished && !(Race.On && Race.Settled); if (still.enabled != on) still.enabled = live.enabled = on; bool touch = on && TouchInput.Shown && TouchInput.It && (!LevelFlow.automated || TouchInput.It.Fed); if (thumbs.enabled != touch) thumbs.enabled = touch;
         if (!on) return; float dt = Mathf.Min(Time.deltaTime, .05f), scale = root.lossyScale.x;
         int now = (int)(rider.runTime * 10); if (now != tenths) { tenths = now; time.SetText("{0}:{1:00}.{2}", now / 600, now / 10 % 60, now % 10); }
         if (rider.falls != fell) { fell = rider.falls; falls.SetText("{0}", fell); }
@@ -48,7 +50,7 @@ public class Hud : MonoBehaviour
         float was = shown; shown = Mathf.Lerp(at, shown, Mathf.Exp(-dt * 6)); if (Mathf.Abs(shown - was) > .0002f) { runner.anchorMin = runner.anchorMax = new Vector2(shown, .5f); runner.localRotation = Quaternion.Euler(0, 0, -shown * track.rect.width / 17 * Mathf.Rad2Deg); done.rectTransform.anchorMax = new Vector2(shown, 1); }
 
         var a = TouchInput.Shown && TouchInput.It ? TouchInput.It.at : TouchLayout.For(SafeArea.Now, 0, Scheme.Buttons, false); Put((RectTransform)pause.transform, a.pause, 72 * a.u / scale);
-        Bowl(a, dt, scale, touch); if (touch) Fingers(a, scale); Note(a, dt, scale, touch); Big(dt);
+        Bowl(a, dt, scale, touch); if (touch) Fingers(a, scale); Note(a, dt, scale, touch); Big(dt); Contest(dt);
     }
 
     static void Put(RectTransform t, Vector2 pixel, float size = 0) { if ((Vector2)t.position != pixel) t.position = pixel; if (size > 0 && Mathf.Abs(t.sizeDelta.x - size) > .1f) t.sizeDelta = new Vector2(size, size); }
@@ -75,6 +77,19 @@ public class Hud : MonoBehaviour
         if (tilts) { float x = Mathf.Clamp(t.Roll / 20, -1, 1) * 80; if (Mathf.Abs(bubble.anchoredPosition.x - x) > .3f) bubble.anchoredPosition = new Vector2(x, 0); Put(level, new Vector2(bowl.position.x, a.area.yMin + 118 * scale)); }
     }
     static void Tint(Image i, bool on) { var c = on ? new Color(1, .79f, .2f) : new Color(1, .95f, .84f, .7f); if (i.color != c) i.color = c; }
+
+    // ---------- a race ----------
+    float poll, popped = 1; int placed, left = -2;
+    void Contest(float dt)
+    {
+        bool on = Race.On && !rider.hold && counting > 3; var badge = place.transform.parent; if (race.gameObject.activeSelf != on) { race.gameObject.SetActive(on); poll = 0; placed = 0; left = -2; popped = 1; badge.localScale = Vector3.one; } if (!on) return;
+        if ((poll -= dt) <= 0)
+        {
+            poll = .15f; rivals.Draw(); int p = Mathf.Clamp(Race.Place, 0, 4); RaceList.Show(badge.gameObject, p > 0); if (p != placed) { if (p > 0) { place.text = RaceList.Nth[p]; if (placed > 0) popped = 0; } placed = p; }
+            int s = Race.Left < 0 ? -1 : Mathf.CeilToInt(Race.Left); if (s != left) { left = s; RaceList.Show(closing.gameObject, s >= 0); if (s >= 0) closes.SetText("Finish closes in {0}", s); }
+        }
+        if (popped < 1) { popped = Mathf.Min(1, popped + dt / .4f); badge.localScale = Vector3.one * (Controls.calm ? 1 : 1 + .4f * Mathf.Sin(popped * Mathf.PI)); }
+    }
 
     // ---------- tips ----------
     public void Tip(Tip t, string text)

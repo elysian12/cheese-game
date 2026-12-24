@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.Audio;
 
-public enum Cue { Jump, Land, HardLand, Critical, Recover, Topple, Fall, Respawn, Checkpoint, Complete, Unlock, Click, Locked, Count, Go, Bump, Open, Close, Toggle, Star }
+public enum Cue { Jump, Land, HardLand, Critical, Recover, Topple, Fall, Respawn, Checkpoint, Complete, Unlock, Click, Locked, Count, Go, Bump, Open, Close, Toggle, Star, RaceCount, RaceGo, PlaceUp, PlaceDown, RivalHome, LastSeconds, Victory, Defeat, Found }
 
 /// Every sound of the game and how it is played. Lives in Resources, tuned in the Inspector.
 public class SoundBank : ScriptableObject

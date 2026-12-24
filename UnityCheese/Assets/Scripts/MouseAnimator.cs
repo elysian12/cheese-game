@@ -74,6 +74,12 @@ public class MouseAnimator : MonoBehaviour
     /// Greets whoever taps it: a hop, one arm up, a wink.
     public void Cheer() { sinceCheck = 0; squash.v += 3.4f; lift.v += 4.5f * Calm; Flick(1.6f); wink = true; blink = 0; }
 
+    /// Won the race: the finish dance again, longer and with turns. It starts once the rider is over the line.
+    public void Win() { hops = 13; sinceFinish = 0; hop = -1; Flick(1.6f); }
+    /// For the winner: claps, or waves with one arm.
+    public void Applaud(bool wave) { claps = true; waves = wave; Flick(1); }
+    int hops = 5; bool claps, waves; float fan, spin;
+
     void Flick(float up) { for (int i = 0; i < 2; i++) { earX[i].v += 200 * up; earZ[i].v -= 60 * up; } }
     void Blink() { blink = 0; wink = false; }
 
@@ -93,21 +99,22 @@ public class MouseAnimator : MonoBehaviour
         float now = off ? Mathf.Clamp((y - was) / dt, -20, 12) : 0; rise += (now - rise) * (1 - Mathf.Exp(-dt * 22)); was = y;
         turn += (Mathf.DeltaAngle(yawWas, yaw) / dt - turn) * (1 - Mathf.Exp(-dt * 9)); yawWas = yaw;
         float drive = r.grounded && live ? r.input.sprint ? 1 : r.input.brake ? -1 : 0 : 0; push += (drive - push) * (1 - Mathf.Exp(-dt * 7));
-        Ease(ref idle, r.hold || live && r.grounded && r.speed < .4f, .35f, dt); Ease(ref air, off, off ? .09f : .06f, dt); Ease(ref panic, lost, .14f, dt); Ease(ref cheer, r.finished, .2f, dt); Ease(ref brake, drive < 0, .2f, dt);
+        Ease(ref idle, r.hold || live && r.grounded && r.speed < .4f, .35f, dt); Ease(ref air, off, off ? .09f : .06f, dt); Ease(ref panic, lost, .14f, dt); Ease(ref cheer, r.finished, .2f, dt); Ease(ref brake, drive < 0, .2f, dt); Ease(ref fan, claps, .3f, dt);
         fast += (Mathf.InverseLerp(1, s.sprintSpeed / s.cruiseSpeed, speed) - fast) * (1 - Mathf.Exp(-dt * 6));
         fear += ((live ? Mathf.InverseLerp(s.stableLean * .8f, s.criticalLean, tilt) : 0) - fear) * (1 - Mathf.Exp(-dt * 14));
         wind += (Mathf.Min(speed, 1.7f) - wind) * (1 - Mathf.Exp(-dt * 5)); gust = .5f + .5f * Mathf.Sin(t * 1.7f) * Mathf.Sin(t * 2.9f + 1);
         float up = Mathf.Clamp01(rise / 7) * air, down = Mathf.Clamp01(-rise / 8) * air, ride = 1 - Mathf.Max(idle, Mathf.Max(Soft(panic), Soft(cheer)));
 
         // ---- the finish: a crouch, five big hops with both arms up, then a happy bounce for as long as it takes ----
-        float leap = 0, beat = 0, flex = 0;
+        float leap = 0, beat = 0, flex = 0; spin = 0;
         if (r.finished)
         {
             float u = (sinceFinish - .2f) / .56f; int k = Mathf.FloorToInt(u); float f = u - k;
-            if (k != hop && k <= 5 && hop >= 0) { if (!r.puppet) Sound.Play(Cue.Land, .3f, 1.25f); Blink(); }                // the paws touch down: heard and seen together
+            if (k != hop && k <= hops && hop >= 0) { if (!r.puppet) Sound.Play(Cue.Land, .3f, 1.25f); Blink(); }                // the paws touch down: heard and seen together
             hop = k;
             if (u < 0) flex = -.13f * Mathf.Sin((sinceFinish / .2f) * Mathf.PI * .5f);
-            else { float big = k < 5 ? 1 : .22f; leap = .15f * big * 4 * f * (1 - f); flex = big * (.09f * Mathf.Sin(f * Mathf.PI) - .14f * Mathf.Pow(Mathf.Abs(2 * f - 1), 7)); beat = (k & 1) == 0 ? 1 : -1; }
+            else { float big = k < hops ? 1 : .22f; if (hops > 5 && k < hops && k % 4 == 2 && !Controls.calm) { big = 1.5f; spin = 360 * Soft(f); }          // every fourth hop goes once around
+                 leap = .15f * big * 4 * f * (1 - f); flex = big * (.09f * Mathf.Sin(f * Mathf.PI) - .14f * Mathf.Pow(Mathf.Abs(2 * f - 1), 7)); beat = (k & 1) == 0 ? 1 : -1; }
         }
 
         // ---- body ----
@@ -120,7 +127,7 @@ public class MouseAnimator : MonoBehaviour
         lift.Step(panic > 0 ? .17f : Mathf.Clamp(.015f - rise * .019f, 0, .17f) * air, 3.6f, .8f, dt);              // floats off the seat on the way down
 
         mouse.localPosition = Vector3.up * (Seat + Mathf.Abs(Mathf.Sin(r.WheelAngle * 2)) * .025f * Mathf.Min(speed, 1.5f) + (Mathf.Max(0, lift.x) + leap) * Mathf.Max(calm, .4f));
-        mouse.localRotation = Quaternion.Euler(0, 0, (r.Toppled || r.finished ? 0 : 1) * shake + steady * .6f);
+        mouse.localRotation = Quaternion.Euler(0, spin, (r.Toppled || r.finished ? 0 : 1) * shake + steady * .6f);
         float wide = 1 / Mathf.Sqrt(1 + q); mouse.localScale = new Vector3(wide, 1 + q, wide);
         float give = Mathf.Clamp(squash.x * calm, -.3f, .2f) * .2f; r.leanPivot.localScale = new Vector3(1 - give * .5f, 1 + give, 1 - give * .5f);     // the cheese gives a little too, from the ground up
 
@@ -143,9 +150,10 @@ public class MouseAnimator : MonoBehaviour
             float side = i == 0 ? -1 : 1, phase = i * .42f, a = Wave(mill, phase), b = Wave(mill, phase + .25f);
             float high = ride * (Mathf.Clamp(-side * lean * 105, -48, 78) + fear * 24 - fast * 16 + breath * 1.5f + up * 66 + down * 74 + down * a * 22) - idle * 16 + panic * 66 + Soft(cheer) * (70 + (beat == side ? 16 : -6)) + a * 50 * wild + (i == 1 ? pump * 92 : pump * 14);
             float front = ride * (-fast * 30 + brake * 16 + side * lean * 14 - up * 34 + down * 8) + b * 50 * wild + idle * 12 + pump * 14;
+            float clap = 0; if (fan > 0) { float w = Soft(fan), hit = Wave(waves ? 1.7f : 2.4f); bool tall = waves && i == 1; high = Mathf.Lerp(high, tall ? 78 : waves ? -10 : 27, w); front = Mathf.Lerp(front, tall ? 6 : waves ? 14 : 52 + 20 * hit, w); clap = tall ? hit * 26 * w * Mathf.Max(calm, .6f) : 0; }       // clapping: the paws meet in front of the chest
             raise[i].Step(high, 3.4f, .45f, dt); sweep[i].Step(front, 3, .5f, dt);
             arm[i].turn = new Vector3(0, -side * sweep[i].x, side * raise[i].x);
-            fore[i].turn = new Vector3(0, -side * (idle * 14 + Mathf.Clamp(-raise[i].v * .02f, -16, 16)), side * (Mathf.Clamp(raise[i].x * .25f, -8, 22) - Mathf.Clamp(raise[i].v * .035f, -18, 18)));   // the lower arm drags behind the upper
+            fore[i].turn = new Vector3(0, -side * (idle * 14 + Mathf.Clamp(-raise[i].v * .02f, -16, 16)), side * (Mathf.Clamp(raise[i].x * .25f, -8, 22) - Mathf.Clamp(raise[i].v * .035f, -18, 18) + clap));   // the lower arm drags behind the upper
             hand[i].turn = new Vector3(0, 0, side * (-Mathf.Clamp(raise[i].v * .04f, -25, 25) + 10 * fear));
 
             // ---- legs: stay on the cheese, stretch when lifted off it, paddle in a fall ----

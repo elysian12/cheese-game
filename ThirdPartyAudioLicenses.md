@@ -69,7 +69,7 @@ The readme inside the 51 UI sounds pack does not name a licence. It allows perso
 
 ## Made for this game
 
-Computed from scratch by [`Tools/make_sounds.py`](Tools/make_sounds.py), with no outside material: `Roll_Wood`, `Wobble`, `Jump_1` to `Jump_3`, `Land_1` to `Land_4`, `HardLand_1` and `HardLand_2`, `Critical`, `Recover`, `Topple`, `Fall`, `Respawn`, `Checkpoint`, `Unlock`, `Count`, `Go`, `Open`, `Close`, `Toggle`, `Star`.
+Computed from scratch by [`Tools/make_sounds.py`](Tools/make_sounds.py), with no outside material: `Roll_Wood`, `Wobble`, `Jump_1` to `Jump_3`, `Land_1` to `Land_4`, `HardLand_1` and `HardLand_2`, `Critical`, `Recover`, `Topple`, `Fall`, `Respawn`, `Checkpoint`, `Unlock`, `Count`, `Go`, `RaceCount`, `RaceGo`, `PlaceUp`, `PlaceDown`, `RivalHome`, `LastSeconds`, `Found`, `Victory`, `Defeat`, `Open`, `Close`, `Toggle`, `Star`.
 
 ## Left out
 

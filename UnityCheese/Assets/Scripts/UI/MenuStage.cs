@@ -23,7 +23,7 @@ public class MenuStage : MonoBehaviour
     void Start()
     {
         if (leaving || LevelFlow.automated || !Ui.It) return;
-        Cosmetics.Dress(rider); RemoteConfigService.Apply(); Ui.Clear(true); Ui.Show(Ui.It.menu); if (toMap) Ui.Show(Ui.It.map); if (toRoom && Net.In) Ui.Show(Ui.It.rooms.lobby); toMap = toRoom = false; Look();
+        Cosmetics.Dress(rider); RemoteConfigService.Apply(); Ui.Clear(true); Ui.Show(Ui.It.menu); if (toMap) Ui.Show(Ui.It.map); if (toRoom && (Net.In || Net.Searching)) Ui.Show(Ui.It.rooms.Hall); toMap = toRoom = false; Look();
     }
 
     void Update()

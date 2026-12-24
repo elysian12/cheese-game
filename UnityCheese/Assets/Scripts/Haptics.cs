@@ -29,6 +29,9 @@ public class Haptics : MonoBehaviour
     /// A button of the interface goes down.
     public static void Tap() => Buzz(Tick);
 
+    /// Something in a race: a light tick, or the firm one of a finish.
+    public static void Nudge(bool firm) => Buzz(firm ? Confirm : Tick);
+
     static void Buzz(int kind)
     {
         if (!Controls.haptics || LevelFlow.automated || Time.unscaledTime < restUntil) return;

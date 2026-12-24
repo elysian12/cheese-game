@@ -1,5 +1,6 @@
 """Makes every audio file of the game from the originals listed in ThirdPartyAudioLicenses.md, plus the sounds drawn from scratch here.
-/Applications/Blender.app/Contents/Resources/5.3/python/bin/python3.* Tools/make_sounds.py <folder with the originals> : needs numpy and ffmpeg."""
+/Applications/Blender.app/Contents/Resources/5.3/python/bin/python3.* Tools/make_sounds.py <folder with the originals> : needs numpy and ffmpeg.
+With "race" instead of a folder: only the sounds of the races, no originals needed."""
 import sys, subprocess, pathlib, wave
 import numpy as np
 SRC = pathlib.Path(sys.argv[1]); OUT = pathlib.Path(__file__).resolve().parent.parent/"UnityCheese/Assets/Audio"; OUT.mkdir(exist_ok=True)
@@ -45,6 +46,28 @@ def knock(f, s=.3, bright=1.):
     for k, a, d in ((1, 1, 18), (2.31, .55, 28), (3.87, .3*bright, 42), (6.1, .16*bright, 60)): out += a*np.sin(2*np.pi*f*k*x+rng.uniform(0, 6))*np.exp(-x*d*rng.uniform(.9, 1.15))
     return fade(out+.25*bright*band(rng.standard_normal(len(x)), 300, 2600)*np.exp(-x*90), .001)
 def glide(f0, f1, s, vib=0): x = t(s); f = f0*(f1/f0)**(x/s)*(1+vib*np.sin(2*np.pi*6*x)); return np.sin(2*np.pi*np.cumsum(f)/R)
+
+# ---------- races ----------
+def race():
+    """Own dice, so the older sounds stay the same to the last bit. "make_sounds.py race" writes only these. All in C, like Checkpoint and Star: they often sound together."""
+    global rng; keep, rng = rng, np.random.default_rng(13)
+    def pad(notes, s, a=.08): x = t(s); return fade(sum(np.sin(2*np.pi*note(n)*x)+.3*np.sin(2*np.pi*note(n+12)*x)*np.exp(-x*2) for n in notes)*np.exp(-x*1.6), a, .3)/len(notes)
+    whoosh = band(rng.standard_normal(int(.5*R)), 600, 5000)*np.sin(np.pi*t(.5)/.5)**2
+    save("RaceCount", mix((0, marimba(67, .5)), (0, .7*marimba(55, .5)), (0, .45*knock(196, .25))), .75)
+    save("RaceGo", mix((0, .5*whoosh), (0, .8*knock(98, .4)), *[(0, g*marimba(n, 1, 1.4)) for n, g in ((60, .7), (72, .8), (76, .7), (79, .7))], (.09, .7*marimba(84, .9, 1.3)), (.09, .5*glock(84, 1.2)), (.17, .35*glock(91, 1)), (.25, .2*glock(96, .9))), .85)
+    save("PlaceUp", mix((0, marimba(72, .35)), (.07, marimba(79, .5)), (.07, .3*glock(91, .6))), .65); save("PlaceDown", mix((0, .8*marimba(67, .4, 1.3)), (.1, .7*marimba(64, .5, 1.4))), .45)
+    save("RivalHome", mix((0, .7*glock(79, .6)), (.09, .7*glock(76, .6)), (.18, .8*glock(84, .9)), (.18, .4*marimba(60, .6))), .55)
+    save("LastSeconds", mix((0, knock(740, .09, .6)), (.004, .6*marimba(79, .22, .6))), .5)
+    save("Found", mix((0, .5*glide(420, 760, .1)*np.exp(-t(.1)*14)), (.05, marimba(76, .35)), (.15, marimba(84, .5)), (.15, .25*glock(96, .6))), .6)
+    b = .2                                                 # one eighth of the little tunes
+    tune = ((0, 67), (1, 72), (2, 76), (3, 79), (5, 76), (6, 79), (8, 81), (9, 79), (10, 81), (11, 83), (12, 84)); low = ((0, 48), (3, 52), (5, 55), (6, 48), (8, 53), (10, 55), (12, 48))
+    save("Victory", fade(mix(*[(k*b, marimba(n, .8, 1.5)) for k, n in tune], *[(k*b, .4*glock(n+12, .8)) for k, n in tune], *[(k*b, .8*marimba(n, .7, 1.6)) for k, n in low], *[(k*b, .18*knock(260, .1)) for k in range(12)],
+        (8*b, .3*pad((65, 69, 72), .7)), (10*b, .3*pad((67, 71, 74), .6)), (12*b, .5*pad((60, 64, 67, 72), 1.7)), *[(12*b+.06*k, .3*glock(n, 1.3)) for k, n in enumerate((84, 88, 91, 96, 100))]), .002, .2), .85)
+    b = .25; tune = ((0, 72), (1, 69), (2, 67), (4, 69), (5, 71), (6, 72))                          # leans on F, comes home to C: a pat on the shoulder
+    save("Defeat", fade(mix(*[(k*b, .9*marimba(n, .9, 2)) for k, n in tune], *[(k*b, .8*marimba(n, .8, 2)) for k, n in ((0, 53), (2, 48), (4, 55), (6, 48))], (0, .45*pad((65, 69, 72), .7)), (2*b, .45*pad((60, 64, 67), .7)), (4*b, .45*pad((62, 67, 71), .7)), (6*b, .55*pad((60, 64, 67), 1.6)), (6*b, .3*glock(84, 1.3))), .002, .25), .6)
+    rng = keep
+race()
+if sys.argv[1] == "race": sys.exit()
 
 # ---------- the wheel ----------
 n = R*3; rumble = band(rng.standard_normal(n), 70, 420)*1.0+.22*band(rng.standard_normal(n), 500, 1500)

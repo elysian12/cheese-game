@@ -19,23 +19,25 @@ public partial class Net : MonoBehaviour
     public static string Code { get; private set; } = "";
     public static bool In => Now is Phase.In or Phase.Back;
     /// Only games that ride alike may meet: count this up whenever levels, physics or messages change.
-    public const string Version = "12";
+    public const string Version = "13";
     const float Retry = 25;                                                                  // seconds the game keeps looking for a lost room
 
     /// Why it did not work, in the player's words, and in one word for the statistics.
-    public struct Trouble { public string title, words, why, code; }
+    public struct Trouble { public string title, words, why, code; public bool quick; }      // code: "Try again" joins this room; quick: "Try again" searches again
     public const string Ended = "The host has ended the ride.";
     public static event Action Changed; public static event Action<Trouble> Failed; public static event Action<string> Said;
 
     /// Test builds show the entry whatever Firebase says. In a store build this is always false.
     public static bool open = AdBuild.Test;
-    public static bool Offered => (RemoteConfigService.Now.online || open) && RemoteConfigService.Now.rooms;
+    /// The entry in the menu: there is something behind it.
+    public static bool Offered => RoomsOffered || QuickOffered;
+    public static bool RoomsOffered => (RemoteConfigService.Now.online || open) && RemoteConfigService.Now.rooms;
 
-    NetworkRunner runner; CancellationTokenSource stop; int attempt, wanted = Room.Most, level; bool leaving; float orphan;
+    NetworkRunner runner; CancellationTokenSource stop; int attempt, wanted = Room.Most, level; bool leaving, race; float orphan;
     readonly Dictionary<Link, string> known = new(); float quiet;             // names; until when nobody is announced: after coming back, the others have not come or gone
     public NetworkRunner Runner => runner;
 
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void Clear() { It = null; Now = Phase.Off; Code = ""; Changed = null; Failed = null; Said = null; open = AdBuild.Test; Link.All.Clear(); }
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void Clear() { It = null; Now = Phase.Off; Code = ""; Changed = null; Failed = null; Said = null; open = AdBuild.Test; Link.All.Clear(); Forget(); }
     public static Net Get() { if (!It) { It = new GameObject("Net").AddComponent<Net>(); DontDestroyOnLoad(It.gameObject); } return It; }
 
     bool background; void Set(Phase p) { if (Now == Phase.Off && p != Phase.Off) background = Application.runInBackground; Now = p; bool on = p != Phase.Off; AdPlacementManager.Multiplayer = on; if (!Application.isMobilePlatform) Application.runInBackground = on || background; Changed?.Invoke(); }
@@ -43,7 +45,7 @@ public partial class Net : MonoBehaviour
     // ---------- in and out ----------
     public async void Create(int seats, int firstLevel)
     {
-        if (Now != Phase.Off) return; int me = ++attempt; leaving = false; wanted = Mathf.Clamp(seats, 2, Mathf.Min(Room.Most, RemoteConfigService.Now.seats)); level = firstLevel; Set(Phase.Connecting);
+        if (Now != Phase.Off) return; int me = ++attempt; leaving = false; Public = race = false; wanted = Mathf.Clamp(seats, 2, Mathf.Min(Room.Most, RemoteConfigService.Now.seats)); level = firstLevel; Set(Phase.Connecting);
         string region; try { region = await Nearest(); } catch (Exception e) { Debug.Log("NET no regions: " + e.GetType().Name); if (me == attempt) Fail(Explain(ShutdownReason.PhotonCloudTimeout, false, true), false); return; }
         for (int i = 0; i < 3 && me == attempt; i++)
         {
@@ -55,38 +57,39 @@ public partial class Net : MonoBehaviour
 
     public async void Join(string code)
     {
-        if (Now != Phase.Off) return; int me = ++attempt; leaving = false; Code = code; if (RoomCode.Region(code) == null) { Fail(Explain(ShutdownReason.GameNotFound, true), true); return; }
+        if (Now != Phase.Off) return; int me = ++attempt; leaving = false; Public = race = false; Code = code; if (RoomCode.Region(code) == null) { Fail(Explain(ShutdownReason.GameNotFound, true), true); return; }
         Set(Phase.Connecting); var r = await Connect(code, false); if (me != attempt) return; if (r != ShutdownReason.Ok) { Fail(Explain(r, true), true); return; }
         Set(Phase.In); AnalyticsService.Log("room_joined", ("players", runner.SessionInfo.PlayerCount));
     }
 
     /// Always works, whatever is going on.
-    public void Leave() { attempt++; leaving = true; Drop(); Out(); known.Clear(); Code = ""; ridden = 0; if (Now != Phase.Off) Set(Phase.Off); }
+    public void Leave() { if (Searching) AnalyticsService.Log("quick_match_cancelled", ("seconds", (int)Searched)); attempt++; leaving = true; Drop(); Out(); known.Clear(); Code = ""; ridden = 0; Lay(); if (Now != Phase.Off) Set(Phase.Off); }
 
-    void Fail(Trouble t, bool joining) { if (Now == Phase.Back) t.code = Code; Out(); ridden = 0; known.Clear(); Drop(); Code = ""; Set(Phase.Off); if (joining) AnalyticsService.Log("room_join_failed", ("reason", t.why)); Failed?.Invoke(t); }
+    void Fail(Trouble t, bool joining) { if (Public) t.quick = true; else if (Now == Phase.Back) t.code = Code; if (Searching) { AnalyticsService.Log("quick_match_failed", ("reason", t.why)); if (t.why == "timeout") t.words = "The search did not get through. Check your connection and try again."; } Out(); ridden = 0; known.Clear(); Drop(); Code = ""; Lay(); Set(Phase.Off); if (joining) AnalyticsService.Log("room_join_failed", ("reason", t.why)); Failed?.Invoke(t); }
 
     void Drop() { stop?.Cancel(); stop = null; Link.rider = null; if (runner) { var r = runner; runner = null; if (r.IsRunning || r.State == NetworkRunner.States.Starting) _ = r.Shutdown(); else Destroy(r.gameObject); } }
 
-    static string nearest;
+    static string nearest; static int trip;
     static async Task<string> Nearest()
     {
         if (nearest != null) return nearest; var all = await NetworkRunner.GetAvailableRegions(cancellationToken: new CancellationTokenSource(10000).Token);
-        return nearest = all.Where(r => RoomCode.Knows(r.RegionCode)).OrderBy(r => r.RegionPing <= 0 ? 9999 : r.RegionPing).First().RegionCode;
+        var best = all.Where(r => RoomCode.Knows(r.RegionCode)).OrderBy(r => r.RegionPing <= 0 ? 9999 : r.RegionPing).First(); trip = Mathf.Max(0, best.RegionPing); return nearest = best.RegionCode;
     }
 
-    async Task<ShutdownReason> Connect(string code, bool create)
+    /// Without a code: any open room of quick match in this region, or a new one.
+    async Task<ShutdownReason> Connect(string code, bool create, string region = null)
     {
         Drop(); var mine = stop = new CancellationTokenSource(); var go = new GameObject("Photon"); DontDestroyOnLoad(go); var r = runner = go.AddComponent<NetworkRunner>(); r.ProvideInput = false;
         r.AddCallbacks(new NetworkDelegates { OnShutdown = (x, why) => { if (x == runner) Lost(why); } });
-        var app = PhotonAppSettings.Global.AppSettings.GetCopy(); app.FixedRegion = RoomCode.Region(code); app.AppVersion = Version;
+        var app = PhotonAppSettings.Global.AppSettings.GetCopy(); app.FixedRegion = region ?? RoomCode.Region(code); app.AppVersion = Version;
         var c = NetworkProjectConfig.Global; c.AllowMasterClientReassignRequest = true; c.MasterClientRequestReassignThreshold = 5; c.Simulation.TickRateSelection = new TickRate.Selection { Client = 32, ClientSendInterval = 1, ServerTickInterval = 1, ServerSendInterval = 1 };          // positions leave 32 times a second instead of 16: riders are seen 60 ms earlier
         mine.CancelAfter(20000);
         try
         {
-            var done = await r.StartGame(new StartGameArgs { GameMode = GameMode.Shared, SessionName = code, PlayerCount = wanted, EnableClientSessionCreation = create, IsVisible = false, CustomPhotonAppSettings = app, Config = c, StartGameCancellationToken = mine.Token });
+            var done = await r.StartGame(new StartGameArgs { GameMode = GameMode.Shared, SessionName = code, SessionNameGenerator = () => RoomCode.Make(region), PlayerCount = wanted, EnableClientSessionCreation = create, IsVisible = Public && !Riding, SessionProperties = Public ? Mark : null, MatchmakingMode = Photon.Realtime.MatchmakingMode.FillRoom, CustomPhotonAppSettings = app, Config = c, StartGameCancellationToken = mine.Token });
             if (!done.Ok) { Debug.Log($"NET no: {done.ShutdownReason}"); return done.ShutdownReason == ShutdownReason.OperationCanceled ? ShutdownReason.OperationTimeout : done.ShutdownReason; }
             if (r != runner) return ShutdownReason.OperationCanceled;
-            mine.CancelAfter(-1); orphan = 0; r.Spawn(Resources.Load<GameObject>("Net/Link"), flags: NetworkSpawnFlags.SharedModeStateAuthLocalPlayer | NetworkSpawnFlags.DontDestroyOnLoad); return ShutdownReason.Ok;
+            mine.CancelAfter(-1); orphan = 0; Public |= r.SessionInfo.Properties?.ContainsKey(Kind) ?? false; r.Spawn(Resources.Load<GameObject>("Net/Link"), flags: NetworkSpawnFlags.SharedModeStateAuthLocalPlayer | NetworkSpawnFlags.DontDestroyOnLoad); return ShutdownReason.Ok;
         }
         catch (Exception e) { Debug.Log("NET no: " + e.GetType().Name); return ShutdownReason.PhotonCloudTimeout; }
     }
@@ -114,10 +117,10 @@ public partial class Net : MonoBehaviour
 
     void Update()
     {
-        Tock(); if (Now != Phase.In || !runner || !runner.IsRunning) return;
+        Tock(); Hunt(); if (Now != Phase.In || !runner || !runner.IsRunning) return;
         // the host's game brings the room object, and brings it again if it ever got lost
-        if (!Room.It && runner.IsSharedModeMasterClient) { orphan += Time.unscaledDeltaTime; if (orphan > (Link.All.Count > 1 ? 1.5f : 0)) { orphan = -5; int seats = Mathf.Clamp(runner.SessionInfo.MaxPlayers, 2, Room.Most); runner.Spawn(Resources.Load<GameObject>("Net/Room"), flags: NetworkSpawnFlags.SharedModeStateAuthMasterClient | NetworkSpawnFlags.DontDestroyOnLoad, onBeforeSpawned: (_, o) => { var x = o.GetComponent<Room>(); x.Seats = (byte)seats; Restore(x); }); } } else if (Room.It) orphan = 0;
-        if (Room.It) { level = Room.It.Level; wanted = Room.It.Seats; if (!Room.It.Mine && Link.Of(Room.It.Host) is { } h && h.Silent > 6 && Time.unscaledTime > ask) { ask = Time.unscaledTime + 3; runner.RequestMasterClientReassign(); } }              // the host's phone is in a pocket: somebody else keeps the room going
+        if (!Room.It && runner.IsSharedModeMasterClient) { orphan += Time.unscaledDeltaTime; if (orphan > (Link.All.Count > 1 ? 1.5f : 0)) { orphan = -5; int seats = Mathf.Clamp(runner.SessionInfo.MaxPlayers, 2, Room.Most); runner.Spawn(Resources.Load<GameObject>("Net/Room"), flags: NetworkSpawnFlags.SharedModeStateAuthMasterClient | NetworkSpawnFlags.DontDestroyOnLoad, onBeforeSpawned: (_, o) => { var x = o.GetComponent<Room>(); x.Seats = (byte)seats; x.Race = Public || race; Restore(x); }); } } else if (Room.It) orphan = 0;
+        if (Room.It) { level = Room.It.Level; wanted = Room.It.Seats; race = Room.It.Race; if (!Room.It.Mine && Link.Of(Room.It.Host) is { } h && h.Silent > 6 && Time.unscaledTime > ask) { ask = Time.unscaledTime + 3; runner.RequestMasterClientReassign(); } }              // the host's phone is in a pocket: somebody else keeps the room going
         foreach (var l in Link.All) if (l != Link.Mine && !known.ContainsKey(l) && l.Name != "Rider") { known[l] = l.Name; if (Time.realtimeSinceStartup > quiet) Said?.Invoke($"{l.Name} is here"); }
         foreach (var k in known.Keys.Where(k => !k).ToArray()) { if (Time.realtimeSinceStartup > quiet) Said?.Invoke($"{known[k]} left"); known.Remove(k); }
         Follow();

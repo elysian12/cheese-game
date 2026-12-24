@@ -4,7 +4,11 @@ import android.app.ActivityManager;
 import android.app.ApplicationExitInfo;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.os.Bundle;
+import android.os.SystemClock;
 import android.util.Log;
+import android.view.KeyEvent;
+import android.window.OnBackInvokedDispatcher;
 import com.unity3d.player.UnityPlayerGameActivity;
 import java.util.List;
 
@@ -52,6 +56,17 @@ public class SafeStart extends UnityPlayerGameActivity
 
     /// The game has been drawing for a while (Pace.cs), or the player has left it alive.
     public void steady() { if (notes().getBoolean("starting", false)) notes().edit().putBoolean("starting", false).commit(); }
+
+    /// Second net under Unity's own back handler: in split screen Unity 6000.6 pauses twice on the way out and then forgets to register it again, so "back" would leave the game.
+    /// Unity's has the higher priority; this one is only asked when that is gone.
+    @Override protected void onCreate(Bundle state)
+    {
+        super.onCreate(state); if (Build.VERSION.SDK_INT < 33) return;                       // older: the key reaches the game directly
+        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, () ->
+        {
+            long now = SystemClock.uptimeMillis(); for (int up = 0; up < 2; up++) dispatchKeyEvent(new KeyEvent(now, now + up, up, KeyEvent.KEYCODE_BACK, 1, 0, -1, 0, 0, 257));      // the same two events as Unity's
+        });
+    }
 
     @Override protected void onStop() { steady(); super.onStop(); }
 }

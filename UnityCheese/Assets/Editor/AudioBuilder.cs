@@ -28,6 +28,8 @@ public static class AudioBuilder
         var bank = AssetDatabase.LoadAssetAtPath<SoundBank>(BankPath);                      // sounds that came later join a bank somebody may have tuned
         foreach (var (cue, volume, rest) in new[] { (Cue.Open, .4f, .08f), (Cue.Close, .4f, .08f), (Cue.Toggle, .45f, .07f), (Cue.Star, .6f, .1f) }) if (!bank.cues.Any(c => c.cue == cue))
         { bank.cues = bank.cues.Append(new SoundBank.Entry { cue = cue, volume = volume, priority = 20, clips = new[] { Clip(cue.ToString()) }, group = bank.ui, pitchSpread = 0, volumeSpread = .03f, rest = rest, most = 3 }).ToArray(); EditorUtility.SetDirty(bank); }
+        foreach (var (cue, volume, rest, priority, ui) in new[] { (Cue.RaceCount, .5f, .08f, 20, true), (Cue.RaceGo, .65f, .08f, 20, true), (Cue.Found, .45f, .3f, 20, true), (Cue.PlaceUp, .45f, .5f, 40, false), (Cue.PlaceDown, .42f, .5f, 40, false), (Cue.RivalHome, .45f, .5f, 35, false), (Cue.LastSeconds, .6f, .3f, 30, false), (Cue.Victory, .6f, 1f, 10, false), (Cue.Defeat, .6f, 1f, 10, false) }) if (!bank.cues.Any(c => c.cue == cue))
+        { bank.cues = bank.cues.Append(new SoundBank.Entry { cue = cue, volume = volume, priority = priority, clips = new[] { Clip(cue.ToString()) }, group = ui ? bank.ui : bank.sfx, pitchSpread = 0, volumeSpread = 0, rest = rest, most = 1 }).ToArray(); EditorUtility.SetDirty(bank); }
         AssetDatabase.SaveAssets();
         Debug.Log("CHEESE audio built");
     }

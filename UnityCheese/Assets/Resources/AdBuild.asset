@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: AdBuild
   m_EditorClassIdentifier: Assembly-CSharp::AdBuild
   approved: 0
-  appId: 
-  rewarded: 
+  appId: ca-app-pub-3497000923561400~4895998099
+  rewarded: ca-app-pub-3497000923561400/9845072445
   interstitial: 
   childDirected: 0
   personalised: 0

@@ -69,7 +69,7 @@ public class LevelFlow : MonoBehaviour
 
     void OnRide(RideEvent what, float amount)
     {
-        if (what != RideEvent.Finish || Net.Riding) return;                           // what is ridden together does not count for the stars
+        if (what != RideEvent.Finish || Net.Riding || shared) return;                           // what is ridden together does not count for the stars
         float was = Progress.Best(level); bool opens = HasNext && !Progress.Open(catalog, Index + 1);
         result = new Result { level = level, time = rider.runTime, falls = rider.falls, stars = Progress.Rate(level, rider.runTime, rider.falls), first = was <= 0, last = !HasNext };
         if (automated) return;
@@ -77,7 +77,7 @@ public class LevelFlow : MonoBehaviour
         if (Ui.It) { Ui.Show(Ui.It.victory); Ui.It.victory.GetComponent<Victory>().Celebrate(result, opens); }
     }
 
-    void Update() { if (!automated && !Net.Riding && rider.finished && Input.GetKeyDown(KeyCode.N)) Next(); }
+    void Update() { if (!automated && !shared && rider.finished && Input.GetKeyDown(KeyCode.N)) Next(); }
 
     public static void Next() { if (It && It.HasNext && !Curtain.Busy) Leave(() => Play(It.Index + 1)); }
     /// Goes to a level if it is open.
@@ -88,16 +88,16 @@ public class LevelFlow : MonoBehaviour
     }
 
     /// The same level again, straight away.
-    public static void Restart() { if (Curtain.Busy || Net.Riding) return; GiveUp("restart"); Load(SceneManager.GetActiveScene().name, null); }
+    public static void Restart() { if (Curtain.Busy || Net.Riding || It && It.shared) return; GiveUp("restart"); Load(SceneManager.GetActiveScene().name, null); }
     public static void ToMap() { if (Curtain.Busy) return; GiveUp("map"); Leave(() => { MenuStage.toMap = true; Load("Menu", "Sky Meadows"); }); }
 
     /// Together with others: the host may choose a level that is still locked here.
     public static void Ride(int i) { var c = Ui.It.catalog; if (i < 0 || i >= c.levels.Length) return; together = true; Load(c.levels[i].Scene, $"{i + 1}. {c.levels[i].title}"); }
-    public static void ToRoom() { MenuStage.toRoom = true; Load("Menu", Net.In ? "Back to the room" : "Sky Meadows"); }
+    public static void ToRoom() { MenuStage.toRoom = true; Load("Menu", Net.Searching || Net.Public ? "Looking for riders" : Net.In ? "Back to the room" : "Sky Meadows"); }
 
-    static void GiveUp(string how) { if (It && !automated && !It.rider.finished) AnalyticsService.LevelAbandoned(It.level.number, It.rider.runTime, It.rider.falls, how); }
+    static void GiveUp(string how) { if (It && !automated && !It.shared && !It.rider.finished) AnalyticsService.LevelAbandoned(It.level.number, It.rider.runTime, It.rider.falls, how); }
     /// After a finished ride there may be an ad first. After any other there never is.
-    static void Leave(Action go) { if (It && !automated && It.rider.finished && AdPlacementManager.It) AdPlacementManager.It.Between(It.level.number, go); else go(); }
+    static void Leave(Action go) { if (It && !automated && !It.shared && It.rider.finished && AdPlacementManager.It) AdPlacementManager.It.Between(It.level.number, go); else go(); }
 
     static void Load(string scene, string name) { if (Ui.It) Ui.It.curtain.Load(scene, name); else SceneManager.LoadScene(scene); }
 }

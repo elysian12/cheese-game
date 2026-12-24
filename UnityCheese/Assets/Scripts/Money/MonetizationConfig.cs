@@ -2,13 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-/// The switches the owner turns in the Firebase console: nine for ads, four for playing together. Every value is checked here; what cannot be read never leads to more advertising, and never opens anything.
+/// The switches the owner turns in the Firebase console: nine for ads, six for playing together. Every value is checked here; what cannot be read never leads to more advertising, and never opens anything.
 public class MonetizationConfig
 {
     public bool ads = true, rewarded = true, interstitials, multiplayer;
     public int interval = 3, cooldown = 180, minLevel = 4, perSession = 3, rollout;
-    /// Playing together: the whole of it, rooms for friends, seats in a room. Quick match is only read, Phase 13 may use it.
-    public bool online, rooms = true, quick; public int seats = 4;
+    /// Playing together: the whole of it, rooms for friends, matches with strangers, races; seats in a room, seconds the others may ride on after the first has finished.
+    public bool online, rooms = true, quick, racing; public int seats = 4, finishWindow = 30;
     /// What was wrong with the values, empty when all was well.
     public string problem = "";
 
@@ -22,7 +22,7 @@ public class MonetizationConfig
         c.interval = Number("interstitial_level_interval", c.interval, 1, 50); c.cooldown = Number("interstitial_cooldown_seconds", c.cooldown, 30, 86400); c.minLevel = Number("interstitial_min_level", c.minLevel, 1, 100);
         c.perSession = Number("interstitial_max_per_session", c.perSession, 0, 20); c.rollout = Number("interstitial_rollout_percentage", c.rollout, 0, 100);
         if (!whole) c.interstitials = false;                                                               // one limit missing or unreadable: no forced ads at all
-        c.online = Flag("multiplayer_enabled", c.online); c.rooms = Flag("private_rooms_enabled", c.rooms); c.quick = Flag("quick_match_enabled", c.quick); c.seats = Number("multiplayer_max_players", c.seats, 2, 4);
+        c.online = Flag("multiplayer_enabled", c.online); c.rooms = Flag("private_rooms_enabled", c.rooms); c.quick = Flag("quick_match_enabled", c.quick); c.racing = Flag("competitive_racing_enabled", c.racing); c.seats = Number("multiplayer_max_players", c.seats, 2, 4); c.finishWindow = Number("race_finish_timeout_seconds", c.finishWindow, 10, 120);
         c.problem = string.Join(", ", wrong); return c;
     }
 
@@ -30,7 +30,7 @@ public class MonetizationConfig
     {
         ["ads_enabled"] = Say(ads), ["rewarded_ads_enabled"] = Say(rewarded), ["interstitial_ads_enabled"] = Say(interstitials), ["multiplayer_ads_enabled"] = Say(multiplayer), ["interstitial_level_interval"] = $"{interval}",
         ["interstitial_cooldown_seconds"] = $"{cooldown}", ["interstitial_min_level"] = $"{minLevel}", ["interstitial_max_per_session"] = $"{perSession}", ["interstitial_rollout_percentage"] = $"{rollout}",
-        ["multiplayer_enabled"] = Say(online), ["private_rooms_enabled"] = Say(rooms), ["quick_match_enabled"] = Say(quick), ["multiplayer_max_players"] = $"{seats}"
+        ["multiplayer_enabled"] = Say(online), ["private_rooms_enabled"] = Say(rooms), ["quick_match_enabled"] = Say(quick), ["competitive_racing_enabled"] = Say(racing), ["multiplayer_max_players"] = $"{seats}", ["race_finish_timeout_seconds"] = $"{finishWindow}"
     };
     static string Say(bool b) => b ? "true" : "false";
     public override string ToString() => string.Join(";", Values.Select(v => $"{v.Key}={v.Value}"));

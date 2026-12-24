@@ -30,8 +30,8 @@ public class Ui : MonoBehaviour
         pause.Opening += () =>
         {
             place.text = LevelFlow.It ? $"{LevelFlow.It.level.number}. {LevelFlow.It.level.title}" : ""; bool with = Net.Riding; if (!with && home == null) return;
-            home ??= leave.icon.sprite; again ??= restart.icon.sprite; paused.text = with ? "Menu" : "Paused"; bool three = with && !(Room.It && Room.It.Mine); if (restart.gameObject.activeSelf == three) { restart.gameObject.SetActive(!three); float up = three ? 98 : -98; foreach (var b in new[] { tune, leave }) ((RectTransform)b.transform).anchoredPosition += Vector2.up * up; pause.body.sizeDelta -= Vector2.up * up; } restart.Say(with ? "End ride for all" : "Restart", with ? rooms.cancel.icon.sprite : again); leave.Say(with ? "Leave room" : "Level map", with ? rooms.open.icon.sprite : home);          // the others ride on, so nothing is paused
-            if (with) place.text = "The ride goes on";
+            home ??= leave.icon.sprite; again ??= restart.icon.sprite; paused.text = with ? "Menu" : "Paused"; bool three = with && (Net.Public || !(Room.It && Room.It.Mine)); if (restart.gameObject.activeSelf == three) { restart.gameObject.SetActive(!three); float up = three ? 98 : -98; foreach (var b in new[] { tune, leave }) ((RectTransform)b.transform).anchoredPosition += Vector2.up * up; pause.body.sizeDelta -= Vector2.up * up; } restart.Say(with ? Race.On ? "End race for all" : "End ride for all" : "Restart", with ? rooms.cancel.icon.sprite : again); leave.Say(with ? Net.Public ? "Leave race" : "Leave room" : "Level map", with ? rooms.open.icon.sprite : home);          // the others ride on, so nothing is paused
+            if (with) place.text = Race.On ? "The race goes on" : "The ride goes on";
         };
     }
 
@@ -61,7 +61,7 @@ public class Ui : MonoBehaviour
     /// Escape, and Android's back button or gesture: always exactly one step back.
     public static void Escape()
     {
-        if (!It || Curtain.Busy) return; if (Top == It.rooms.wait) { It.rooms.cancel.onClick.Invoke(); return; } if (Top == It.rooms.lobby) { It.rooms.AskLeave(); return; } if (Top == It.rooms.over) { Net.It.ToLobby(); return; } if (Back()) return;
+        if (!It || Curtain.Busy) return; if (Top == It.rooms.wait) { It.rooms.cancel.onClick.Invoke(); return; } if (Top == It.rooms.lobby) { It.rooms.AskLeave(); return; } if (Top == It.rooms.search) { It.rooms.StopSearch(); return; } if (Top && (Top == It.rooms.watch || Top == It.rooms.podium && Net.Public)) { It.rooms.AskLeave(); return; } if (Top && (Top == It.rooms.over || Top == It.rooms.podium)) { Net.It.ToLobby(); return; } if (Back()) return;
         if (Top == It.menu) Ask("Leave the game?", "Your progress is saved.", "Leave", "Stay", Application.Quit);
         else if (Top == It.pause) { Sound.Play(Cue.Click); LevelFlow.Resume(); }
         else if (Top == It.victory) { if (It.victory.Ready) LevelFlow.ToMap(); }

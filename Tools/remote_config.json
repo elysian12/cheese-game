@@ -88,8 +88,22 @@
       "defaultValue": {
         "value": "false"
       },
-      "description": "Reserved for Phase 13. The game has no quick match yet.",
+      "description": "Races with strangers. Only counts while multiplayer_enabled and competitive_racing_enabled are true.",
       "valueType": "BOOLEAN"
+    },
+    "competitive_racing_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "description": "Races with places. Only counts while multiplayer_enabled is true. Without it private rooms still ride together.",
+      "valueType": "BOOLEAN"
+    },
+    "race_finish_timeout_seconds": {
+      "defaultValue": {
+        "value": "30"
+      },
+      "description": "How long the others may ride on after the first has finished a race. 10 to 120.",
+      "valueType": "NUMBER"
     }
   }
 }

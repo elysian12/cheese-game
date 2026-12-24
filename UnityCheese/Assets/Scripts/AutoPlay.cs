@@ -23,7 +23,7 @@ public class AutoPlay : MonoBehaviour
         path.Clear(); of.Clear();
         rider = GetComponent<CheeseRider>();
         rider.autopilot = true;
-        Application.runInBackground = true;    // a test ride must not pause when the window loses focus
+        if (!Application.isMobilePlatform) Application.runInBackground = true;    // a test ride must not pause when the window loses focus
         var all = FindObjectsByType<Platform>().OrderBy(p => p.index).ToArray(); var main = all.Where(p => !p.shortcut).ToArray();
         var way = new List<Platform>(); var jumped = new List<bool>();
         for (int i = 0; i < main.Length; i++)

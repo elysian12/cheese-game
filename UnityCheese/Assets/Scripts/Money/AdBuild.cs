@@ -16,9 +16,14 @@ public class AdBuild : ScriptableObject
 #else
     public const bool Test = false;
 #endif
+#if CHEESE_REAL_ADS
+    const bool Try = true;       // Builder.BuildAdTest: the owner's own ids in a test build, to see that the setup is right. Only for emulators and phones listed under AdMob, Settings, Test devices
+#else
+    const bool Try = false;
+#endif
     static AdBuild it; public static AdBuild It => it ? it : it = Resources.Load<AdBuild>("AdBuild") ?? CreateInstance<AdBuild>();
     static bool Real(string id, char mark) => id.StartsWith("ca-app-pub-") && id.IndexOf(mark) > 0 && !id.Contains("3940256099942544");
-    public bool Live => approved && Real(appId, '~') && Real(rewarded, '/') && Real(interstitial, '/');
+    public bool Live => approved && Real(appId, '~') && Real(rewarded, '/');
     /// Null: this build must not ask for such an ad.
-    public string Unit(AdKind kind) => Test ? kind == AdKind.Rewarded ? TestRewarded : TestInterstitial : !Live ? null : kind == AdKind.Rewarded ? rewarded : interstitial;
+    public string Unit(AdKind kind) => Try && kind == AdKind.Rewarded ? rewarded : Test ? kind == AdKind.Rewarded ? TestRewarded : TestInterstitial : !Live ? null : kind == AdKind.Rewarded ? rewarded : Real(interstitial, '/') ? interstitial : null;                 // no unit for full-screen ads yet: the launch has rewarded ads only
 }

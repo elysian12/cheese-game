@@ -36,6 +36,20 @@ public static class RiderName
 {
     public const int Longest = 12; const string Key = "net.name";
     public static string Clean(string s) { var t = new string((s ?? "").Where(c => c == ' ' || c is >= '0' and <= '9' || c is >= 'A' and <= 'Z' || c is >= 'a' and <= 'z' || c is >= 'À' and <= 'ÿ' and not ('×' or '÷')).ToArray()); while (t.Contains("  ")) t = t.Replace("  ", " "); t = t.TrimStart(); return (t.Length > Longest ? t[..Longest] : t).TrimEnd(); }
+    /// For matches with strangers: made by the game, never typed. Every pair is a friendly one and at most 12 characters long.
+    public static readonly string[] First = { "Brave", "Happy", "Sunny", "Swift", "Jolly", "Lucky", "Merry", "Quick", "Bold", "Calm", "Cosy", "Fancy", "Kind", "Neat", "Peppy", "Zippy", "Witty", "Royal", "Magic", "Tidy" };
+    public static readonly string[] Last = { "Brie", "Gouda", "Edam", "Feta", "Comet", "Cloud", "Acorn", "Maple", "Otter", "Robin", "Panda", "Koala", "Tulip", "Pebble", "Waffle", "Walnut", "Cookie", "Badger", "Turtle", "Parrot" };
+    static string drawn;
+    public static string Public => drawn ?? Another();
+    static readonly System.Random dice = new(Guid.NewGuid().GetHashCode());                // Unity's own starts alike in two games opened at the same moment
+    /// A new name, none that somebody in the room has.
+    public static string Another()
+    {
+        for (int i = 0; i < 50; i++) { drawn = $"{First[dice.Next(First.Length)]} {Last[dice.Next(Last.Length)]}"; if (Link.All.All(l => l == Link.Mine || l.Name != drawn)) break; }
+        return drawn;
+    }
+    /// What a stranger's game says it is called, if this game could have made that name. Anything else is somebody's typing and is not shown.
+    public static string Known(string s) { int i = (s ?? "").IndexOf(' '); return i > 0 && Array.IndexOf(First, s[..i]) >= 0 && Array.IndexOf(Last, s[(i + 1)..]) >= 0 ? s : "Rider"; }
     public static string Mine
     {
         get { string s = Clean(PlayerPrefs.GetString(Key, "")); if (s == "") PlayerPrefs.SetString(Key, s = $"Rider {UnityEngine.Random.Range(100, 1000)}"); return s; }

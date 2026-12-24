@@ -62,6 +62,7 @@ public class Sound : MonoBehaviour
     void Shot(Cue cue, float volume, float pitch)
     {
         if (AudioListener.pause) return;                                                             // would all come out at once on return
+        if (Race.On) cue = cue switch { Cue.Count => Cue.RaceCount, Cue.Go => Cue.RaceGo, _ => cue };          // a race starts with more of a bang
         SoundBank.Entry e = null; foreach (var x in bank.cues) if (x.cue == cue) { e = x; break; }
         if (e == null || e.clips.Length == 0 || Time.unscaledTime < nextAt[(int)cue]) return;
         if (Tune(cue)) for (int i = 0; i < pool.Length; i++) if (pool[i].isPlaying && playing[i] != cue && Tune(playing[i]))      // two little melodies at once are a muddle: the more important one is heard
@@ -84,16 +85,17 @@ public class Sound : MonoBehaviour
         s.pitch = pitch * (1 + e.pitchSpread * Spread()); s.volume = Mathf.Clamp01(e.volume * volume * (1 + e.volumeSpread * Spread()));
         s.clip = e.clips[pick]; s.Play();
         if (e.layer) s.PlayOneShot(e.layer, .8f);
+        if (cue is Cue.Victory or Cue.Defeat) { cheer = .2f; CancelInvoke(); Invoke(nameof(Full), s.clip.length - .4f); }          // the level's music makes room and comes back
     }
 
-    static bool Tune(Cue c) => c is Cue.Critical or Cue.Recover or Cue.Respawn or Cue.Checkpoint or Cue.Complete or Cue.Unlock;
+    static bool Tune(Cue c) => c is Cue.Critical or Cue.Recover or Cue.Respawn or Cue.Checkpoint or Cue.Complete or Cue.Unlock or Cue.Victory or Cue.Defeat;
     float Spread() => (float)dice.NextDouble() * 2 - 1;
 
     // ---------- the ride ----------
     void OnScene(Scene scene, LoadSceneMode mode)
     {
         if (rider) rider.Happened -= OnRide;
-        rider = FindAnyObjectByType<CheeseRider>(); CancelInvoke(nameof(Unduck)); cheer = 1;
+        rider = FindAnyObjectByType<CheeseRider>(); CancelInvoke(); cheer = 1;
         if (rider) rider.Happened += OnRide;
         var flow = FindAnyObjectByType<LevelFlow>(); if (flow && flow.level) Music(flow.level.music); else if (FindAnyObjectByType<MenuStage>() is { } menu && menu) Music(menu.music);
     }
@@ -117,6 +119,7 @@ public class Sound : MonoBehaviour
     }
 
     void Unduck() => cheer = .7f;
+    void Full() => cheer = 1;
 
     void Music(int track)
     {

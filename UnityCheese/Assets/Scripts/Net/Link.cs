@@ -33,17 +33,29 @@ public class Link : NetworkBehaviour
     [Networked] byte Cheese { get; set; }
     /// The ride whose level stands ready in this player's game.
     [Networked] public int Loaded { get; set; }
-    /// Seconds, 0 while still on the way.
+    /// Seconds, 0 while still on the way. In a race: from the tick of "Go!" to the finish on the common clock (see Net.Mine).
     [Networked] public float Finish { get; set; }
     /// Checkpoints reached in this ride.
     [Networked] public byte Flags { get; set; }
+    /// Wants another race.
+    [Networked] public NetworkBool Again { get; set; }
+    /// Drawn anew at every start of the game: says that somebody who comes back after a lost connection is the same rider. Nothing personal.
+    [Networked] public int Token { get; private set; }
+    static readonly int token = System.Guid.NewGuid().GetHashCode() | 1;
     [Networked] public short Ping { get; set; }
     [Networked] int Beat { get; set; }
     [Networked] Moment Now { get; set; }
     [Networked, Capacity(4)] NetworkArray<Deed> Deeds => default;
 
-    public string Name { get { string s = RiderName.Clean(Called.Value); return s == "" ? "Rider" : s; } }
-    public Cosmetics.Item Look(Cosmetics.Slot s) { int i = s == Cosmetics.Slot.Scarf ? Scarf : Cheese; return i < Cosmetics.All.Length && Cosmetics.All[i].slot == s ? Cosmetics.All[i] : Array.Find(Cosmetics.All, x => x.slot == s); }
+    public string Name { get { if (name == null || !Called.Equals(calledWas) || strange != Net.Public) { calledWas = Called; strange = Net.Public; name = Known(Called.Value); } return name; } }
+    string name; NetworkString<_16> calledWas; bool strange;
+    public static string Known(string called) { if (Net.Public) return RiderName.Known(called); string s = RiderName.Clean(called); return s == "" ? "Rider" : s; }
+    public void Call(string name) { if (Object && Object.HasStateAuthority) Called = name; }
+    /// The newest report as it came, not smoothed. False: nothing usable yet.
+    public bool Raw(out Moment m) { m = Now; return Loaded != 0 && Finite(m); }
+    public byte Wears(Cosmetics.Slot s) => s == Cosmetics.Slot.Scarf ? Scarf : Cheese;
+    public Cosmetics.Item Look(Cosmetics.Slot s) => Look(s, Wears(s));
+    public static Cosmetics.Item Look(Cosmetics.Slot s, int i) { if (i < Cosmetics.All.Length && Cosmetics.All[i].slot == s) return Cosmetics.All[i]; foreach (var x in Cosmetics.All) if (x.slot == s) return x; return null; }
     /// Nothing heard for a while: the phone is in a pocket, or its connection is gone.
     public bool Away => this != Mine && Time.realtimeSinceStartup - heard > 3;
     public float Silent => this == Mine ? 0 : Time.realtimeSinceStartup - heard;
@@ -60,7 +72,7 @@ public class Link : NetworkBehaviour
     public override void Spawned()
     {
         DontDestroyOnLoad(gameObject); All.Add(this); heard = Time.realtimeSinceStartup; for (int i = 0; i < 4; i++) deeds = Mathf.Max(deeds, Deeds[i].count); if (!Object.HasStateAuthority) return;
-        Mine = this; Called = RiderName.Mine; Scarf = (byte)Array.IndexOf(Cosmetics.All, Cosmetics.Worn(Cosmetics.Slot.Scarf)); Cheese = (byte)Array.IndexOf(Cosmetics.All, Cosmetics.Worn(Cosmetics.Slot.Cheese)); Net.It.Joined(this);
+        Mine = this; Token = token; Called = Net.Public ? RiderName.Public : RiderName.Mine; Scarf = (byte)Array.IndexOf(Cosmetics.All, Cosmetics.Worn(Cosmetics.Slot.Scarf)); Cheese = (byte)Array.IndexOf(Cosmetics.All, Cosmetics.Worn(Cosmetics.Slot.Cheese)); Net.It.Joined(this);
     }
     public override void Despawned(NetworkRunner runner, bool still) { All.Remove(this); if (Mine == this) Mine = null; }
 

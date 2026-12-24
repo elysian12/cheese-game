@@ -1,0 +1,122 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+/// The way from the start to the finish as numbers: metres along the main decks, checkpoints, shortcuts. A copy, so the referee can go on after its own player has left the level.
+public class Course
+{
+    /// One deck. from, to: metres at its two ends. A shortcut's plank spans the metres it skips.
+    public struct Bit { public Vector3 at, ahead, right, up; public float half, side, from, to; public int index, joins; public bool flag, plank; }
+    readonly Bit[] bits; readonly int main; public readonly int[] flags; readonly List<(int from, int to, int plank)> forks = new();
+    /// Metres at the front edge of the last deck; the most a sliding deck is off its middle.
+    public readonly float goal, wobble; public float First => bits[0].to;
+
+    /// Main decks in riding order, then the planks. gap: before each deck.
+    public Course(IEnumerable<(Bit bit, float gap)> decks, float wobble = 0)
+    {
+        this.wobble = wobble; var all = decks.ToArray(); main = all.Count(d => !d.bit.plank); bits = all.Select(d => d.bit).ToArray(); float at = 0;
+        for (int i = 0; i < main; i++) { at += i > 0 ? all[i].gap : 0; bits[i].from = at; bits[i].to = at += bits[i].half * 2; if (bits[i].joins > i) { int to = Mathf.Min(bits[i].joins, main - 1); forks.Add((i, to, Array.FindIndex(bits, b => b.plank && b.joins == to))); } }
+        goal = main > 0 ? bits[main - 1].from : 0; flags = Enumerable.Range(1, Mathf.Max(0, main - 2)).Where(i => bits[i].flag).ToArray();
+        for (int i = main; i < bits.Length; i++) { int to = Mathf.Clamp(bits[i].joins, 1, main - 1), from = forks.Where(f => f.to == to).Select(f => f.from).DefaultIfEmpty(to - 1).First(); bits[i].from = bits[from].to; bits[i].to = bits[to].from; }
+    }
+
+    public static Course Read()
+    {
+        var all = UnityEngine.Object.FindObjectsByType<Platform>().OrderBy(p => p.shortcut).ThenBy(p => p.index).ToArray(); if (all.Length == 0 || all[0].shortcut) return null;
+        return new Course(all.Select(p => (new Bit { at = p.slider ? p.slider.Home : p.transform.position, ahead = p.transform.forward, right = p.transform.right, up = p.transform.up, half = p.length / 2, side = p.width / 2, index = p.index, joins = p.joins, flag = p.checkpoint, plank = p.shortcut }, p.gap)), all.Max(p => p.slider ? p.slider.slide.magnitude : 0));
+    }
+
+    static float Off(in Bit b, Vector3 p) { Vector3 d = p - b.at; float x = Mathf.Max(0, Mathf.Abs(Vector3.Dot(d, b.right)) - b.side), y = Mathf.Abs(Vector3.Dot(d, b.up)), z = Mathf.Max(0, Mathf.Abs(Vector3.Dot(d, b.ahead)) - b.half); return Mathf.Sqrt(x * x + y * y + z * z); }
+
+    /// Metres along the course at the nearest deck. was: where the rider was, so a deck passing underneath cannot pull it over; negative if not known. off: metres away from that deck.
+    public float Along(Vector3 p, float was, out float off)
+    {
+        float best = float.MaxValue, along = 0; off = float.MaxValue;
+        foreach (var b in bits) { float o = Off(b, p), a = Mathf.Lerp(b.from, b.to, (Vector3.Dot(p - b.at, b.ahead) + b.half) / (2 * b.half)), score = o + (was < 0 ? 0 : Mathf.Min(3, Mathf.Abs(a - was) * .15f)); if (score < best) { best = score; along = a; off = o; } }
+        return along;
+    }
+
+    /// Did the way from a to b lead over this deck, or closely past it?
+    public bool Past(int deck, Vector3 a, Vector3 b, float margin)
+    {
+        int n = Mathf.Max(1, Mathf.CeilToInt((b - a).magnitude)); var d = bits[deck];
+        for (int i = 0; i <= n; i++) { Vector3 p = Vector3.Lerp(a, b, i / (float)n) - d.at; if (Mathf.Abs(Vector3.Dot(p, d.right)) < d.side + margin && Mathf.Abs(Vector3.Dot(p, d.ahead)) < d.half + margin && Mathf.Abs(Vector3.Dot(p, d.up)) < 8) return true; }
+        return false;
+    }
+
+    public float At(int deck) => bits[deck].from;
+    public IReadOnlyList<(int from, int to, int plank)> Forks => forks;
+    /// Metres that shortcuts can still save from here on.
+    public float Saved(float along) { float s = 0; foreach (var (a, b, _) in forks) if (bits[a].to >= along - 1) s += bits[b].from - bits[a].to; return s; }
+}
+
+public enum Doubt { None, Clock, Speed, Skipped }
+
+/// What one rider has shown of its race. Every game in the room keeps one for each rider, so whoever becomes the host can go on judging at once.
+public class Trail
+{
+    /// Metres believed, the farthest of them, checkpoints passed.
+    public float along, best; public int passed;
+    /// On the last deck, with everything before it in order.
+    public bool Home { get; private set; }
+    /// The last sample before the last deck: a finish cannot be much earlier than the way from here takes.
+    public float leftAt, leftAlong;
+    /// Samples not believed. For the measurements.
+    public int refused; public float asked; int tooFast, samples;
+    Vector3 last; float at, heard, sent = float.NaN, room = Referee.Slack; int deck = -1, falls, forks; bool seen, silent;
+
+    /// Too fast again and again: more than three seconds of the ride, and more than a fifth of it. A clock put right or a lost connection costs an honest rider a second or two at most.
+    public bool Speeding => tooFast > 96 && tooFast * 5 > samples;
+
+    /// One sample as the rider's game sent it. time: seconds since "Go!" by the rider's clock, clock: by this one. Refused samples change nothing; what is true becomes believable again by itself as time passes.
+    public Doubt Feed(Course c, float time, Vector3 p, int onDeck, int fallen, float clock)
+    {
+        if (time == sent) return Doubt.None; sent = time; samples++;                                    // nothing new
+        if (time > clock + Referee.Early) { refused++; return Doubt.Clock; }
+        time = Mathf.Max(0, time); silent |= !seen || time - heard > Referee.Silence; heard = Mathf.Max(heard, time);
+        float dt = Mathf.Max(0, time - at), can = room + Referee.Fast * dt, to = c.Along(p, silent ? -1 : along, out float off); if (off > 4) to = along;           // far below or beside everything: falling
+        if (silent) { if (to - along > can + c.Saved(along) + (seen ? 0 : c.First)) { refused++; tooFast++; return Doubt.Speed; } can = Referee.Slack; }                                                // nothing heard for a while: nobody saw the way, only its length can be judged
+        else if (fallen != falls) { float gain = Mathf.Max(0, to - best); if (gain > can) { refused++; tooFast++; return Doubt.Speed; } can -= gain; }                                                  // back at the checkpoint: any distance backwards is right, forwards it is not
+        else { Vector3 d = p - last; d.y = 0; float went = Mathf.Max(0, d.magnitude - (onDeck != deck ? c.wobble : 0)); if (went > can) { refused++; tooFast++; return Doubt.Speed; } can -= went; }
+
+        Vector3 a = silent || fallen != falls ? p : last; if (silent) while (passed < c.flags.Length && c.At(c.flags[passed]) <= to) passed++;
+        while (passed < c.flags.Length && c.Past(c.flags[passed], a, p, Referee.Beside)) passed++;
+        for (int i = 0; i < c.Forks.Count && i < 31; i++) { var (from, end, plank) = c.Forks[i]; if (c.Past(from, a, p, 3)) forks |= 1 << i; else if ((forks & 1 << i) != 0 && (c.Past(end, a, p, 3) || plank >= 0 && c.Past(plank, a, p, 2))) while (passed < c.flags.Length && c.flags[passed] < end) passed++; }      // a shortcut may leave checkpoints out
+        float most = passed < c.flags.Length ? c.At(c.flags[passed]) : float.MaxValue; bool skipped = to > most + 1;
+        along = Mathf.Min(to, most); best = Mathf.Max(best, along); last = p; at = time; room = Mathf.Min(Referee.Slack, can); deck = onDeck; falls = fallen; seen = true; silent = false;
+        if (!skipped && along >= c.goal - 2) Home = true; else if (!Home) { leftAt = time; leftAlong = along; } if (skipped) refused++; return skipped ? Doubt.Skipped : Doubt.None;
+    }
+}
+
+/// The rules of a race, without a network, so they can be tested. They catch the plain cheats and mistakes. They are no proof: in Shared Mode each rider's game works out its own ride,
+/// so whoever changes the game can still ride a little faster than allowed or steer without error, and a changed host could write any table it likes. That is why nothing of value hangs on a race.
+public static class Referee
+{
+    /// Metres a second. A sprint is 10, a sliding deck adds up to 2.3, a clock catching up 6 %. Slack: metres on top, for bumps, bunched samples and corners.
+    public const float Fast = 13, Slack = 4;
+    /// Seconds: a rider's clock may be ahead by; silence after which the way itself was not seen. Metres past a checkpoint that still count: a jump over its corner is fair.
+    public const float Early = 1, Silence = 1, Beside = 6;
+
+    public static bool May(RoomState from, RoomState to) => (from, to) is (RoomState.Lobby, RoomState.Loading) or (RoomState.Loading, RoomState.Riding) or (RoomState.Riding, RoomState.Results) or (RoomState.Results, RoomState.Loading) or (_, RoomState.Lobby) && from != to;         // the host may send everybody back to the lobby at any time
+
+    /// The quickest ride that could be true, with every shortcut and corner cut.
+    public static float Earliest(Course c) => Mathf.Max(0, c.goal - c.Saved(0) - c.First) * .7f / 10;
+
+    /// A rider reports its finish. Racing: not decided yet, ask again. Whatever has been decided stays, so a second finish changes nothing.
+    public static Outcome Finish(Outcome now, Course c, Trail t, float time, float clock)
+    {
+        if (now != Outcome.Racing) return now; if (!float.IsFinite(time) || time <= 0 || time > clock + Early || time < Earliest(c)) return Outcome.Invalid;
+        if (!t.Home) { if (t.asked == 0) t.asked = clock; return clock - t.asked < 1.5f ? Outcome.Racing : Outcome.Invalid; }                                                                        // its last steps may still be on the way
+        return t.Speeding || time < t.leftAt + (c.goal - t.leftAlong - c.Saved(t.leftAlong) - Slack) / Fast - .6f ? Outcome.Invalid : Outcome.Finished;
+    }
+
+    /// Finished ones by time, then seat; then the others by metres. While riding somebody must be ahead by half a metre to overtake, so two side by side do not flicker. Who has left or is invalid has no place.
+    public static void Rank(Standing[] t, bool final)
+    {
+        var home = Enumerable.Range(0, t.Length).Where(i => t[i].how == Outcome.Finished).OrderBy(i => t[i].time).ThenBy(i => i);
+        var way = Enumerable.Range(0, t.Length).Where(i => t[i].how is Outcome.Racing or Outcome.OutOfTime).OrderBy(i => final ? -t[i].along : t[i].place == 0 ? 9 : t[i].place).ThenBy(i => i).ToArray();
+        if (!final) for (int a = 1; a < way.Length; a++) for (int b = a; b > 0 && t[way[b]].along > t[way[b - 1]].along + .5f; b--) (way[b], way[b - 1]) = (way[b - 1], way[b]);
+        for (int i = 0; i < t.Length; i++) t[i].place = 0; byte n = 0; foreach (int i in home.Concat(way).ToArray()) t[i].place = ++n;
+    }
+}
