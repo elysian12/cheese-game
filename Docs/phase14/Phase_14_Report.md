@@ -1,6 +1,6 @@
 # Phase 14: Cheese Powers and Chaos Mode
 
-Starts from tag `phase13-approved` · 24 December 2026 · **waiting for director approval**, Phase 15 not started
+Starts from tag `phase13-approved` · 24 December 2026 · **approved by the director**, Phase 15 not started
 
 ## Result
 
