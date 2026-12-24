@@ -1,6 +1,6 @@
 # Phase 16: Analytics, Crash Reports and Release Preparation
 
-Starts from tag `phase15-approved` · 24 December 2026 · **waiting for director approval**
+Starts from tag `phase15-approved` · 24 December 2026 · **approved by the director**
 
 ## Result
 
