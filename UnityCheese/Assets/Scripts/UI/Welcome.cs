@@ -12,7 +12,7 @@ public class Welcome : MonoBehaviour
     {
         for (int i = 0; i < ways.Length; i++) { int k = i; ways[i].onClick.AddListener(() => { Controls.scheme = (Scheme)k; Controls.calibrated = false; Mark(); }); }
         rightHand.onClick.AddListener(() => { Controls.left = false; Mark(); }); leftHand.onClick.AddListener(() => { Controls.left = true; Mark(); });
-        go.onClick.AddListener(() => { PlayerPrefs.SetInt("welcomed", 1); Controls.Save(); LevelFlow.Play(0); });
+        go.onClick.AddListener(() => { PlayerPrefs.SetInt("welcomed", 1); Controls.Save(); AnalyticsService.TutorialBegun(); LevelFlow.Play(0); });
         GetComponent<UiScreen>().Opening += () => { touch.SetActive(TouchInput.Shown); keys.SetActive(!TouchInput.Shown); Mark(); };
     }
 

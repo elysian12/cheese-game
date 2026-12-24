@@ -22,7 +22,7 @@ public class AdPlacementManager : MonoBehaviour
 
     void Start()
     {
-        AnalyticsService.SessionStarted(); RemoteConfigService.Changed += Tidy; ConsentService.Changed += () => { AnalyticsService.Decide(); Tidy(); };
+        AnalyticsService.SessionStarted(); RemoteConfigService.Changed += Tidy; ConsentService.Changed += () => { AnalyticsService.Decide(); CrashReports.Decide(); Tidy(); };
 #if UNITY_ANDROID && !UNITY_EDITOR
         Use(new AdMobService()); StartCoroutine(Begin());
 #endif
@@ -33,14 +33,14 @@ public class AdPlacementManager : MonoBehaviour
     {
         ads = service; started = starting = showing = between = false; for (int i = 0; i < 2; i++) shelves[i] = new Shelf { turn = shelves[i].turn + 1 };
         ads.Seen += k => AnalyticsService.Log("ad_shown", ("format", Name(k)));
-        ads.Paid += (k, micros, currency, exact) => AnalyticsService.Log("ad_paid", ("format", Name(k)), ("value", micros / 1e6), ("currency", currency), ("precision", exact));
+        ads.Paid += (k, micros, currency, exact) => AnalyticsService.Log("ad_paid", ("format", Name(k)), ("for", k == AdKind.Rewarded ? RewardService.What : "between"), ("value", micros / 1e6), ("currency", currency), ("precision", exact));
     }
     static string Name(AdKind k) => k == AdKind.Rewarded ? "rewarded" : "interstitial";
 
     IEnumerator Begin()
     {
         while (!Free) yield return null; yield return new WaitForSecondsRealtime(.5f);                      // first the menu, then the network
-        RemoteConfigService.Connect(ok => { if (ok) AnalyticsService.Connected(); });
+        RemoteConfigService.Connect(ok => { if (!ok) return; AnalyticsService.Connected(); CrashReports.Connected(); });
         ConsentService.Gather(form => StartCoroutine(WhenFree(form)));
     }
     static bool Free => Ui.It && Ui.Top == Ui.It.menu && Ui.It.menu.Ready && !Curtain.Busy;

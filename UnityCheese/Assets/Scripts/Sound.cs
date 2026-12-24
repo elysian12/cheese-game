@@ -23,7 +23,7 @@ public class Sound : MonoBehaviour
         var bank = Resources.Load<SoundBank>("SoundBank"); if (!bank) return;
         it = new GameObject("Sound").AddComponent<Sound>(); DontDestroyOnLoad(it.gameObject); it.Setup(bank);
         SceneManager.sceneLoaded += it.OnScene;
-        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-mute") >= 0) AudioListener.volume = 0;
+        if (Array.IndexOf(Dev.Args, "-mute") >= 0) AudioListener.volume = 0;
     }
 
     void OnDestroy() { SceneManager.sceneLoaded -= OnScene; if (it == this) it = null; }

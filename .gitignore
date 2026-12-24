@@ -26,3 +26,8 @@ Docs/phase12/*.apk
 Docs/phase13/*.apk
 Docs/phase14/*.apk
 Docs/phase15/*.apk
+# Phase 16: apps are not kept in the repository, keys and passwords never
+Docs/phase16/*.apk
+Docs/phase16/*.aab
+*.jks
+*.keystore

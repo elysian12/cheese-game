@@ -85,7 +85,7 @@ To build the Mac app from a terminal, close the project in Unity and run:
 
 Change the first path if Unity is installed somewhere else. The app is saved as `UnityCheese/Build/CheeseRider.app`.
 
-For Android, use `-buildTarget Android -executeMethod Builder.BuildApk`. This saves `UnityCheese/Build/CheeseRider.apk`, a test build signed with a debug key (ARM64). Install it with:
+For Android, use `-buildTarget Android -executeMethod Builder.BuildApk`. This saves `UnityCheese/Build/CheeseRider.apk`, a test build signed with a debug key (ARM64). It is an app of its own, **Cheese Rider Test** (`com.cheeserider.game.dev`), and can be installed next to the store version. Install it with:
 
 ```bash
 adb install -r UnityCheese/Build/CheeseRider.apk
@@ -94,10 +94,25 @@ adb install -r UnityCheese/Build/CheeseRider.apk
 Opened normally it is the plain game. To let it ride by itself and measure frame rates (results appear in logcat as `BENCHMARK`):
 
 ```bash
-adb shell "am start -n com.cheeserider.game/.SafeStart -e cheese 'bench levels=5 fps=60 quality=Low,Medium,High'"
+adb shell "am start -n com.cheeserider.game.dev/com.cheeserider.game.SafeStart -e cheese 'bench levels=5 fps=60 quality=Low,Medium,High'"
 ```
 
+### Store build
+
+```bash
+Tools/build_store.sh
+```
+
+It makes the signed bundle for Google Play, `UnityCheese/Build/CheeseRider.aab`, without test pilot, launch options or test crashes. Run `Tools/make_upload_key.sh` once before: it creates your upload key outside the project and keeps its password in the Mac's keychain. `Tools/build_store.sh apk` makes the same program as an APK to try out. Raise the version code before every new upload.
+
+Afterwards `Tools/upload_symbols.sh store` sends the function names to Firebase Crashlytics, so that crash reports are readable (`test` for the test build).
+
+The values of Firebase Remote Config are in `Tools/remote_config.json`. Ads, multiplayer and Cheese Chaos are off there; ads are on only for versions ending in `-test`.
+
 ### Launch options
+
+Only for computers and test builds; the store build ignores them.
+
 
 - `-quality Low|Medium|High|Desktop` picks a quality level.
 - `-preset casual`, `balanced`, `challenge` or `phase05` picks how the wheel rides (default: casual).
@@ -139,7 +154,7 @@ Sounds are tuned in `UnityCheese/Assets/Resources/SoundBank.asset`. The music is
 
 ## Status
 
-All ten levels are playable on a Mac and on Android with touch controls. So far Android has only been tested in an emulator. Still to do: testing on a real phone, and the final name and logo.
+All ten levels are playable on a Mac and on Android with touch controls. So far Android has only been tested in an emulator. Still to do before a release: testing on real phones, and the steps listed in `Docs/phase16/Phase_16_Report.md`.
 
 ## Change the interface
 

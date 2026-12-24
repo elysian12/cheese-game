@@ -14,7 +14,7 @@ public class Quality : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Boot()
     {
-        string[] args = Environment.GetCommandLineArgs();
+        string[] args = Dev.Args;
         int at = Array.IndexOf(args, "-quality");
         usual = QualitySettings.names[QualitySettings.GetQualityLevel()]; Pace.Boot();
         if (at >= 0 && at + 1 < args.Length) Set(args[at + 1]); else if (Pace.Look != "") Set(Pace.Look);

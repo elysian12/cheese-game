@@ -34,7 +34,7 @@ public static class Builder
     {
         NetBuilder.Build();
         PlayerSettings.colorSpace = ColorSpace.Linear;
-        PlayerSettings.productName = "Cheese Rider";
+        PlayerSettings.companyName = PlayerSettings.productName = "Cheese Rider";
         PlayerSettings.defaultScreenWidth = 1280; PlayerSettings.defaultScreenHeight = 720;
         PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
         PlayerSettings.resizableWindow = true;
@@ -253,37 +253,74 @@ public static class Builder
     }
 
     /// Batch entry point: level, then the Mac app.
-    /// Unity -batchmode -quit -buildTarget Android -executeMethod Builder.BuildApk : the test APK, to play and to measure (Benchmark.cs). Debug-signed, not for the store.
-    public static void BuildApk() => Apk("Build/CheeseRider.apk", "CHEESE_TESTS");
+    /// Unity -batchmode -quit -buildTarget Android -executeMethod Builder.BuildApk : the test APK, to play and to measure (Benchmark.cs). Debug-signed, an app of its own ("Cheese Rider Test") beside the one from the store, with its own Firebase entry.
+    public static void BuildApk() => Test("Build/CheeseRider.apk", "CHEESE_TESTS");
 
     /// The same test app, but asking for advertisements with the owner's own AdMob ids. Google shows test ads on emulators and on phones listed under AdMob, Settings, Test devices: nowhere else may this app run.
-    public static void BuildAdTest() { try { Apk("Build/CheeseRider_AdTest.apk", "CHEESE_TESTS", "CHEESE_REAL_ADS"); } finally { AdIds(true); } }
+    public static void BuildAdTest() => Test("Build/CheeseRider_AdTest.apk", "CHEESE_TESTS", "CHEESE_REAL_ADS");
 
-    static void Apk(string to, params string[] defines)
+    const string Package = "com.cheeserider.game";
+    static void Test(string to, params string[] defines)
+    {
+        string version = PlayerSettings.bundleVersion; PlayerSettings.productName = "Cheese Rider Test"; PlayerSettings.bundleVersion = version + "-test";
+        try { PlayerSettings.enableFrameTimingStats = true; Android(to, Package + ".dev", defines); }                // GPU times in the report
+        finally { PlayerSettings.productName = "Cheese Rider"; PlayerSettings.bundleVersion = version; Identity(Package); AdIds(false); }
+    }
+
+    /// For Google Play: nothing in it that is only for tests, signed with the owner's upload key. Started by Tools/build_store.sh, which takes the password from the Mac's keychain; it is never written down here.
+    /// CHEESE_APK=1: the same as an APK, to try exactly this program on an emulator.
+    public static void BuildStore()
+    {
+        string key = Environment.GetEnvironmentVariable("CHEESE_KEY"), word = Environment.GetEnvironmentVariable("CHEESE_KEYPW"); bool apk = Environment.GetEnvironmentVariable("CHEESE_APK") == "1";
+        if (!File.Exists(key) || string.IsNullOrEmpty(word)) throw new Exception("No upload key: run Tools/make_upload_key.sh once, then Tools/build_store.sh");
+        if (Fusion.NetworkRunner.BuildType != Fusion.NetworkRunner.BuildTypes.Release) throw new Exception("The store build needs Photon's release library: use Tools/build_store.sh");
+        PlayerSettings.Android.useCustomKeystore = true; PlayerSettings.Android.keystoreName = key; PlayerSettings.Android.keyaliasName = "upload"; PlayerSettings.Android.keystorePass = PlayerSettings.Android.keyaliasPass = word;
+        try { PlayerSettings.enableFrameTimingStats = false; EditorUserBuildSettings.buildAppBundle = !apk; Android(apk ? "Build/CheeseRider_Store.apk" : "Build/CheeseRider.aab", Package); }
+        finally { PlayerSettings.Android.useCustomKeystore = false; PlayerSettings.Android.keystoreName = PlayerSettings.Android.keyaliasName = PlayerSettings.Android.keystorePass = PlayerSettings.Android.keyaliasPass = ""; EditorUserBuildSettings.buildAppBundle = false; PlayerSettings.enableFrameTimingStats = true; AssetDatabase.SaveAssets(); }
+    }
+
+    static void Android(string to, string package, params string[] defines)
     {
         var android = UnityEditor.Build.NamedBuildTarget.Android;
-        PlayerSettings.SetApplicationIdentifier(android, "com.cheeserider.game");
         PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
-        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64; PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;      // what Google Play asks for since 31 August 2026
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
         PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLES3 });
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation; PlayerSettings.allowedAutorotateToPortrait = PlayerSettings.allowedAutorotateToPortraitUpsideDown = false; PlayerSettings.allowedAutorotateToLandscapeLeft = PlayerSettings.allowedAutorotateToLandscapeRight = true;
         PlayerSettings.runInBackground = false;                                  // Photon's installer switches it on. With it Unity 6000.6 pauses twice when the player goes to the home screen, forgets its back handler, and the next "back" leaves the game
-        PlayerSettings.enableFrameTimingStats = true;                            // GPU times in the report
-        BuildLevels(); AdIds(true, defines.Contains("CHEESE_REAL_ADS")); if (!GooglePlayServices.PlayServicesResolver.ResolveSync(true)) throw new Exception("The Android libraries for ads and statistics could not be resolved");
+        UnityEditor.Android.UserBuildSettings.DebugSymbols.level = Unity.Android.Types.DebugSymbolLevel.SymbolTable; UnityEditor.Android.UserBuildSettings.DebugSymbols.format = Unity.Android.Types.DebugSymbolFormat.Zip | Unity.Android.Types.DebugSymbolFormat.IncludeInBundle;      // names for crash reports: Tools/upload_symbols.sh
+        BuildLevels(); Icons(); Identity(package); AdIds(defines.Contains("CHEESE_TESTS") && !defines.Contains("CHEESE_REAL_ADS")); if (!GooglePlayServices.PlayServicesResolver.ResolveSync(true)) throw new Exception("The Android libraries for ads and statistics could not be resolved");
         EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC;
         var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = EditorBuildSettings.scenes.Select(x => x.path).ToArray(), locationPathName = to, target = BuildTarget.Android, extraScriptingDefines = defines });
-        if (r.summary.result != BuildResult.Succeeded) throw new Exception($"apk build {r.summary.result}, {r.summary.totalErrors} errors");
-        Debug.Log("CHEESE apk built");
+        if (r.summary.result != BuildResult.Succeeded) throw new Exception($"android build {r.summary.result}, {r.summary.totalErrors} errors");
+        Debug.Log("CHEESE apk built: " + to);
     }
 
-    /// The app id has to stand in the manifest. test: Google's own sample ids, whatever the owner has filled in. In a store build AdBuild.Live decides, and without it the sample id stands there unused.
-    static void AdIds(bool test, bool real = false)
+    /// Package name, and the entry in Firebase that belongs to it (Assets/google-services.json holds both).
+    static void Identity(string package)
+    {
+        PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, package);
+        AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("Firebase.Editor.GenerateXmlFromGoogleServicesJson")).First(t => t != null).GetMethod("ForceJsonUpdate", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic).Invoke(null, new object[] { true });
+        AssetDatabase.Refresh(); string all = File.ReadAllText("Assets/google-services.json"), mine = File.ReadAllText("Assets/Plugins/Android/FirebaseApp.androidlib/res/values/google-services.xml");
+        var entry = System.Text.RegularExpressions.Regex.Matches(all, "\"mobilesdk_app_id\"\\s*:\\s*\"([^\"]+)\"[^}]*\"package_name\"\\s*:\\s*\"([^\"]+)\"").First(m => m.Groups[2].Value == package).Groups[1].Value;
+        if (!mine.Contains(">" + entry + "<")) throw new Exception("Firebase settings of another app: wanted " + package);
+    }
+
+    static void Icons()
+    {
+        Texture2D T(string n) { string p = $"Assets/Icon/{n}.png"; var i = (TextureImporter)AssetImporter.GetAtPath(p); if (i.textureCompression != TextureImporterCompression.Uncompressed || i.mipmapEnabled) { i.textureCompression = TextureImporterCompression.Uncompressed; i.mipmapEnabled = false; i.alphaIsTransparency = true; i.npotScale = TextureImporterNPOTScale.None; i.SaveAndReimport(); } return AssetDatabase.LoadAssetAtPath<Texture2D>(p); }
+        var android = UnityEditor.Build.NamedBuildTarget.Android;
+        var kind = UnityEditor.Android.AndroidPlatformIconKind.Adaptive; var icons = PlayerSettings.GetPlatformIcons(android, kind); foreach (var i in icons) i.SetTextures(T("back"), T("front")); PlayerSettings.SetPlatformIcons(android, kind, icons);
+        PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { T("whole") }, IconKind.Any);      // the Mac app
+    }
+
+    /// The app id has to stand in the manifest. test: Google's own sample ids. Otherwise the owner's, also while ads are off: the consent question belongs to it.
+    static void AdIds(bool test)
     {
         const string path = "Assets/Resources/AdBuild.asset"; var ids = AssetDatabase.LoadAssetAtPath<AdBuild>(path); if (!ids) AssetDatabase.CreateAsset(ids = ScriptableObject.CreateInstance<AdBuild>(), path);
         const string at = "Assets/GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset"; var type = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("GoogleMobileAds.Editor.GoogleMobileAdsSettings")).First(t => t != null);
         var s = AssetDatabase.LoadAssetAtPath<ScriptableObject>(at); if (!s) { Directory.CreateDirectory(Path.GetDirectoryName(at)); AssetDatabase.CreateAsset(s = ScriptableObject.CreateInstance(type), at); }
-        var o = new SerializedObject(s); o.FindProperty("adMobAndroidAppId").stringValue = !real && (test || !ids.Live) ? AdBuild.TestApp : ids.appId; o.ApplyModifiedPropertiesWithoutUndo(); AssetDatabase.SaveAssets();
+        var o = new SerializedObject(s); o.FindProperty("adMobAndroidAppId").stringValue = test || ids.appId == "" ? AdBuild.TestApp : ids.appId; o.ApplyModifiedPropertiesWithoutUndo(); AssetDatabase.SaveAssets();
     }
 
     public static void BuildApp()

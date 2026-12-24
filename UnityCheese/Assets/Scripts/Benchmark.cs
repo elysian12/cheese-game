@@ -28,9 +28,20 @@ public class Benchmark : MonoBehaviour
         if (words[0] is not ("bench" or "log")) return;
         LevelFlow.automated = words[0] == "bench";
         if (words[0] == "log") { if (Word("level", "") != "") LevelFlow.start = $"Level_{int.Parse(Word("level", "1")):00}"; if (System.Enum.TryParse(Word("scheme", "Buttons"), out Scheme s)) Controls.scheme = s; }
-        DontDestroyOnLoad(new GameObject("Benchmark").AddComponent<Benchmark>().gameObject);
+        var b = new GameObject("Benchmark").AddComponent<Benchmark>(); DontDestroyOnLoad(b.gameObject); if (Word("fail", "") != "") b.StartCoroutine(Fail(Word("fail", "")));
     }
     static void Tell(Scene s, LoadSceneMode m) { SceneManager.sceneLoaded -= Tell; Debug.Log($"PLAY gfx {SystemInfo.graphicsDeviceType} quality {QualitySettings.names[QualitySettings.GetQualityLevel()]} fps {Application.targetFrameRate} step {Pace.Step} chosen {Pace.Chosen}"); }
+    /// Crash reports, tried on purpose:  -e cheese "log fail=odd" (handled), "log fail=exception", "log fail=native", "log fail=hang" (then touch the screen: Android reports "not responding")
+    static IEnumerator Fail(string how)
+    {
+        while (!CrashReports.On) yield return null; CrashReports.Around(); yield return new WaitForSecondsRealtime(4); Debug.Log("PLAY failing on purpose: " + how);
+        if (how == "odd") CrashReports.Odd("test: handled report");
+        if (how == "exception") throw new System.InvalidOperationException("test: exception of our own code");
+        if (how == "native") UnityEngine.Diagnostics.Utils.ForceCrash(UnityEngine.Diagnostics.ForcedCrashCategory.AccessViolation);
+#if UNITY_ANDROID && !UNITY_EDITOR
+        if (how == "hang") { using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"); using var a = player.GetStatic<AndroidJavaObject>("currentActivity"); a.Call("runOnUiThread", new AndroidJavaRunnable(() => System.Threading.Thread.Sleep(40000))); }
+#endif
+    }
     static string[] words = { "" };
     static string Word(string name, string other) => words.FirstOrDefault(w => w.StartsWith(name + "="))?[(name.Length + 1)..] ?? other;
 

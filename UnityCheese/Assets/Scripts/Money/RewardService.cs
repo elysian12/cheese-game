@@ -5,6 +5,8 @@ public static class RewardService
 {
     public enum Outcome { Granted, ClosedEarly, Failed }
     public static bool Busy { get; private set; }
+    /// What the last ad was for: look or coins.
+    public static string What { get; private set; } = "";
     [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)] static void Clear() => Busy = false;
 
     /// This look can be had for an ad now.
@@ -26,8 +28,8 @@ public static class RewardService
     static void Watch(string item, string what, Func<bool> give, Action<Outcome> done)
     {
         var ads = AdPlacementManager.It; if (!ads) { done(Outcome.Failed); return; }
-        Busy = true; bool given = false, told = false; AnalyticsService.Log("rewarded_ad_accepted", ("item", item), ("for", what));
-        void Tell(Outcome o) { if (told) return; told = true; Busy = false; done(o); }
+        Busy = true; What = what; bool given = false, told = false; AnalyticsService.Log("rewarded_ad_accepted", ("item", item), ("for", what));
+        void Tell(Outcome o) { if (told) return; told = true; Busy = false; if (o != Outcome.Granted) AnalyticsService.Log("rewarded_ad_missed", ("item", item), ("for", what), ("how", o == Outcome.Failed ? "failed" : "closed_early")); done(o); }
         ads.Watch(() =>
         {
             if (given) return; given = true; AnalyticsService.Log("rewarded_ad_completed", ("item", item), ("for", what));              // a second call for the same ad is worth nothing

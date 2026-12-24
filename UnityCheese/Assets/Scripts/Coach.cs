@@ -23,7 +23,7 @@ public class Coach : MonoBehaviour
         };
     }
 
-    void Learn(Tip t) { Ui.It.hud.TipDone(t); if (New(t) && !LevelFlow.automated) PlayerPrefs.SetInt("tip." + t, ++learned[(int)t]); }
+    void Learn(Tip t) { Ui.It.hud.TipDone(t); if (learned[(int)t] == 0 && !LevelFlow.automated) AnalyticsService.TutorialStep(t.ToString()); if (New(t) && !LevelFlow.automated) PlayerPrefs.SetInt("tip." + t, ++learned[(int)t]); }
     bool New(Tip t) => learned[(int)t] < enough[(int)t];
 
     void Update()

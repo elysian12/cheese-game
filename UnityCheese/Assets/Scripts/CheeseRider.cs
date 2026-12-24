@@ -50,7 +50,7 @@ public class CheeseRider : MonoBehaviour
 
     void Awake()
     {
-        string[] args = Environment.GetCommandLineArgs();
+        string[] args = Dev.Args;
         int at = Array.IndexOf(args, "-preset");
         if (at < 0 || at + 1 >= args.Length) return;
         settings = Array.Find(presets, p => p.name.Equals("Ride_" + args[at + 1], StringComparison.OrdinalIgnoreCase)) ?? settings;
@@ -64,7 +64,9 @@ public class CheeseRider : MonoBehaviour
         groundY = spawnPos.y;
         foreach (var p in FindObjectsByType<Platform>()) lastDeck = Mathf.Max(lastDeck, p.index);
         moving = FindObjectsByType<Moving>();
-        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autotest") >= 0) gameObject.AddComponent<AutoPlay>();
+#if CHEESE_TESTS || UNITY_EDITOR || UNITY_STANDALONE
+        if (Array.IndexOf(Dev.Args, "-autotest") >= 0) gameObject.AddComponent<AutoPlay>();
+#endif
     }
 
     void Update()

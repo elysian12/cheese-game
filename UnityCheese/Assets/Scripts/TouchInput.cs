@@ -57,7 +57,7 @@ public class TouchInput : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Boot()
     {
-        string[] a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-touch");
+        string[] a = Dev.Args; int i = Array.IndexOf(a, "-touch");
         Shown = Application.isMobilePlatform || i >= 0;
         if (i >= 0 && i + 1 < a.Length && Enum.TryParse(a[i + 1], true, out Scheme s)) Controls.scheme = s;
         Input.multiTouchEnabled = true;

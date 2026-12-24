@@ -27,7 +27,7 @@ public class LevelFlow : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Clear()
     {
-        string[] args = Environment.GetCommandLineArgs(); int at = Array.IndexOf(args, "-level"); automated = Array.IndexOf(args, "-autotest") >= 0; counted = false; result = default;
+        string[] args = Dev.Args; int at = Array.IndexOf(args, "-level"); automated = Array.IndexOf(args, "-autotest") >= 0; counted = false; result = default;
         start = at >= 0 && at + 1 < args.Length && int.TryParse(args[at + 1], out int n) && n is >= 1 and <= 10 ? $"Level_{n:00}" : automated ? "Level_01" : "";
         if (Array.IndexOf(args, "-openall") >= 0) Progress.AllOpen = true; else if (Array.IndexOf(args, "-lock") >= 0) Progress.AllOpen = false;      // for testers: undone with -lock
     }

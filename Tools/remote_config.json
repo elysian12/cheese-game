@@ -1,10 +1,22 @@
 {
+  "conditions": [
+    {
+      "name": "Test builds",
+      "expression": "app.version.contains(['-test'])",
+      "tagColor": "ORANGE"
+    }
+  ],
   "parameters": {
     "ads_enabled": {
       "defaultValue": {
-        "value": "true"
+        "value": "false"
       },
-      "description": "Master switch. false stops every advertisement in the game.",
+      "conditionalValues": {
+        "Test builds": {
+          "value": "true"
+        }
+      },
+      "description": "Master switch. false stops every advertisement in the game. On only in test builds until AdMob has approved the account.",
       "valueType": "BOOLEAN"
     },
     "rewarded_ads_enabled": {

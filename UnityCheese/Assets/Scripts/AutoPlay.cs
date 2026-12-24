@@ -1,3 +1,4 @@
+#if CHEESE_TESTS || UNITY_EDITOR || UNITY_STANDALONE
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -139,3 +140,4 @@ public class AutoPlay : MonoBehaviour
         rider.input.jump = rider.grounded && ToEdge() < rider.speed * .06f;
     }
 }
+#endif

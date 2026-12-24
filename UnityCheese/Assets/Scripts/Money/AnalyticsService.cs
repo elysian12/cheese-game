@@ -9,7 +9,7 @@ using Firebase.Analytics;
 /// Play statistics for Firebase: what happened to which level, never who. Nothing is sent before the consent question is settled, and nothing at all once the player has said no.
 public static class AnalyticsService
 {
-    const string Choice = "stats.share", Open = "stats.level", Played = "stats.seconds";
+    const string Choice = "stats.share", Open = "stats.level", Played = "stats.seconds", Fell = "stats.falls", Rode = "stats.ride", Learning = "stats.tutorial";
     static readonly List<(string name, (string key, object value)[] with)> waiting = new(); static bool connected;
     public static bool On { get; private set; }
     /// Every event, sent or not. For tests.
@@ -47,15 +47,25 @@ public static class AnalyticsService
     }
 
     // ---------- rides and sessions ----------
-    public static void LevelStarted(int level) { PlayerPrefs.SetInt(Open, level); Log("level_started", ("level", level)); }
-    public static void LevelCompleted(int level, float seconds, int falls, int stars) { PlayerPrefs.DeleteKey(Open); Log("level_completed", ("level", level), ("falls", falls), ("seconds", seconds), ("stars", stars)); }
-    public static void LevelAbandoned(int level, float seconds, int falls, string how) { PlayerPrefs.DeleteKey(Open); Log("level_abandoned", ("level", level), ("falls", falls), ("seconds", seconds), ("how", how)); }
+    public static void LevelStarted(int level) { Forget(); PlayerPrefs.SetInt(Open, level); Log("level_started", ("level", level)); }
+    public static void LevelCompleted(int level, float seconds, int falls, int stars) { Forget(); Log("level_completed", ("level", level), ("falls", falls), ("seconds", seconds), ("stars", stars)); if (PlayerPrefs.GetInt(Learning, 0) == 1) { PlayerPrefs.SetInt(Learning, 2); Log("tutorial_complete", ("falls", falls), ("seconds", seconds)); } }
+    public static void LevelAbandoned(int level, float seconds, int falls, string how) { Forget(); Log("level_abandoned", ("level", level), ("falls", falls), ("seconds", seconds), ("how", how)); }
 
     /// The session before this one: its length is only known once it is over.
     public static void SessionStarted()
     {
-        int level = PlayerPrefs.GetInt(Open, 0), seconds = PlayerPrefs.GetInt(Played, 0); PlayerPrefs.DeleteKey(Open); PlayerPrefs.DeleteKey(Played);
-        if (level > 0) Log("level_abandoned", ("level", level), ("how", "closed")); if (seconds > 0) Log("play_session", ("seconds", seconds));
+        int level = PlayerPrefs.GetInt(Open, 0), seconds = PlayerPrefs.GetInt(Played, 0), falls = PlayerPrefs.GetInt(Fell, 0); float ridden = PlayerPrefs.GetFloat(Rode, 0); Forget(); PlayerPrefs.DeleteKey(Played);
+        if (level > 0) Log("level_abandoned", ("level", level), ("falls", falls), ("seconds", ridden), ("how", "closed")); if (seconds > 0) Log("play_session", ("seconds", seconds));
     }
-    public static void SessionSoFar(double seconds) { PlayerPrefs.SetInt(Played, (int)seconds); PlayerPrefs.Save(); }
+    /// The player leaves, perhaps for good: how long it was, and how far the ride under way has come.
+    public static void SessionSoFar(double seconds)
+    {
+        var l = LevelFlow.It; if (l && !l.shared && PlayerPrefs.HasKey(Open)) { PlayerPrefs.SetInt(Fell, l.rider.falls); PlayerPrefs.SetFloat(Rode, l.rider.runTime); }
+        PlayerPrefs.SetInt(Played, (int)seconds); PlayerPrefs.Save();
+    }
+    static void Forget() { PlayerPrefs.DeleteKey(Open); PlayerPrefs.DeleteKey(Fell); PlayerPrefs.DeleteKey(Rode); }
+
+    // ---------- learning: from the first question to the first finish. Who has begun and never completes it has given up ----------
+    public static void TutorialBegun() { if (PlayerPrefs.GetInt(Learning, 0) != 0) return; PlayerPrefs.SetInt(Learning, 1); Log("tutorial_begin", ("controls", Controls.scheme)); }
+    public static void TutorialStep(string tip) { if (PlayerPrefs.GetInt(Learning, 0) == 1) Log("tutorial_step", ("step", tip.ToLowerInvariant())); }
 }

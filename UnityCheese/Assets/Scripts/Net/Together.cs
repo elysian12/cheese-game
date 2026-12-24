@@ -33,7 +33,7 @@ public partial class Net
     static void Bare(CheeseRider r)
     {
         r.enabled = false; r.puppet = true; r.GetComponent<CharacterController>().enabled = false;
-        foreach (var c in r.GetComponentsInChildren<MonoBehaviour>(true)) if (c is KeyboardInput or TouchInput or Haptics or Coach or AutoPlay) DestroyImmediate(c);
+        foreach (var c in r.GetComponentsInChildren<MonoBehaviour>(true)) if (c is KeyboardInput or TouchInput or Haptics or Coach || c.GetType().Name == "AutoPlay") DestroyImmediate(c);
         r.gameObject.AddComponent<Puppet>().rider = r;
     }
 

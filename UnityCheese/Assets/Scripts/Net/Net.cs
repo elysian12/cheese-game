@@ -40,7 +40,7 @@ public partial class Net : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void Clear() { It = null; Now = Phase.Off; Code = ""; Changed = null; Failed = null; Said = null; open = AdBuild.Test; Link.All.Clear(); Forget(); }
     public static Net Get() { if (!It) { It = new GameObject("Net").AddComponent<Net>(); DontDestroyOnLoad(It.gameObject); } return It; }
 
-    bool background; void Set(Phase p) { if (Now == Phase.Off && p != Phase.Off) background = Application.runInBackground; Now = p; bool on = p != Phase.Off; AdPlacementManager.Multiplayer = on; if (!Application.isMobilePlatform) Application.runInBackground = on || background; Changed?.Invoke(); }
+    bool background; void Set(Phase p) { if (Now == Phase.Off && p != Phase.Off) background = Application.runInBackground; Now = p; bool on = p != Phase.Off; AdPlacementManager.Multiplayer = on; if (!Application.isMobilePlatform) Application.runInBackground = on || background; CrashReports.Around(); Changed?.Invoke(); }
 
     // ---------- in and out ----------
     public async void Create(int seats, int firstLevel)
@@ -65,7 +65,7 @@ public partial class Net : MonoBehaviour
     /// Always works, whatever is going on.
     public void Leave() { if (Searching) AnalyticsService.Log("quick_match_cancelled", ("seconds", (int)Searched)); attempt++; leaving = true; Drop(); Out(); known.Clear(); Code = ""; ridden = 0; Lay(); if (Now != Phase.Off) Set(Phase.Off); }
 
-    void Fail(Trouble t, bool joining) { if (Public) t.quick = true; else if (Now == Phase.Back) t.code = Code; if (Searching) { AnalyticsService.Log("quick_match_failed", ("reason", t.why)); if (t.why == "timeout") t.words = "The search did not get through. Check your connection and try again."; } Out(); ridden = 0; known.Clear(); Drop(); Code = ""; Lay(); Set(Phase.Off); if (joining) AnalyticsService.Log("room_join_failed", ("reason", t.why)); Failed?.Invoke(t); }
+    void Fail(Trouble t, bool joining) { if (t.why is "setup" or "server_full" or "version") CrashReports.Odd("multiplayer: " + t.why); if (Public) t.quick = true; else if (Now == Phase.Back) t.code = Code; if (Searching) { AnalyticsService.Log("quick_match_failed", ("reason", t.why)); if (t.why == "timeout") t.words = "The search did not get through. Check your connection and try again."; } Out(); ridden = 0; known.Clear(); Drop(); Code = ""; Lay(); Set(Phase.Off); if (joining) AnalyticsService.Log("room_join_failed", ("reason", t.why)); Failed?.Invoke(t); }
 
     void Drop() { stop?.Cancel(); stop = null; Link.rider = null; if (runner) { var r = runner; runner = null; if (r.IsRunning || r.State == NetworkRunner.States.Starting) _ = r.Shutdown(); else Destroy(r.gameObject); } }
 

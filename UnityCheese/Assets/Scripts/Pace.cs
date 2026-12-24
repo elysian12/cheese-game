@@ -22,7 +22,7 @@ public class Pace : MonoBehaviour
     /// Called by Quality before the first scene. "-pace" switches it on for tests on a computer.
     public static void Boot()
     {
-        On = Application.isMobilePlatform || Array.IndexOf(Environment.GetCommandLineArgs(), "-pace") >= 0;
+        On = Application.isMobilePlatform || Array.IndexOf(Dev.Args, "-pace") >= 0;
         if (On) DontDestroyOnLoad(new GameObject("Pace").AddComponent<Pace>().gameObject);
     }
 

@@ -41,7 +41,7 @@ public class RideCamera : MonoBehaviour
     {
         own = rider;
         course = Array.FindAll(FindObjectsByType<Platform>(), p => !p.shortcut); Array.Sort(course, (a, b) => a.index.CompareTo(b.index));
-        string[] args = Environment.GetCommandLineArgs();
+        string[] args = Dev.Args;
         int at = Array.IndexOf(args, "-camera");
         if (at >= 0 && at + 1 < args.Length) previousCamera = args[at + 1] == "previous";
         if (previousCamera)

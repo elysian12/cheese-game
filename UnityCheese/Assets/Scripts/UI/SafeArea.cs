@@ -13,7 +13,7 @@ public class SafeArea : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Boot()
     {
-        inset = default; string[] a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-safe"); if (i < 0 || i + 1 >= a.Length) return;
+        inset = default; string[] a = Dev.Args; int i = Array.IndexOf(a, "-safe"); if (i < 0 || i + 1 >= a.Length) return;
         var n = a[i + 1].Split(',').Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray(); Pretend(n[0], n[1], n[2], n[3]);
     }
 

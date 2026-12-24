@@ -48,11 +48,14 @@ public class SettingsScreen : MonoBehaviour
         Level(iSound, "Overall volume", "Master"); Level(iMusic, "Music", "Music"); Level(iEffects, "Effects", "SFX", "UI"); Level(iNature, "Wind and birds", "Ambience");
     }
 
+    public const string Policy = "https://cheeserider.online/privacy";
     void PrivacyPage()
     {
         Row(flip, iStats, "Share play statistics").Switch(AnalyticsService.Share, v => AnalyticsService.Share = v);
+        Row(flip, iReset, "Send crash reports").Switch(CrashReports.Share, v => CrashReports.Share = v);
+        Row(press, iPrivacy, "Privacy policy").Choose(new[] { "Read" }, -1, _ => Application.OpenURL(Policy));
         if (ConsentService.Options) Row(press, iPrivacy, "Your choices about ads and data").Choose(new[] { "Open" }, -1, _ => ConsentService.Open(_ => Fill()));
-        Note("Statistics tell us which levels are too hard, never who you are. Your progress stays on this phone.");
+        Note("Statistics tell us which levels are too hard, crash reports what went wrong. Never who you are. Your progress stays on this phone.");
     }
     void Note(string s) { var t = Instantiate(slide.label, list); t.text = s; t.enableAutoSizing = false; t.fontSize = 23; t.color = new Color32(0x7A, 0x4E, 0x2B, 255); t.lineSpacing = -30; t.textWrappingMode = TMPro.TextWrappingModes.Normal; t.margin = new Vector4(16, 10, 16, 0); }
 

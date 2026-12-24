@@ -110,7 +110,7 @@ public partial class Net
         missed = lobby || taken ? 0 : missed + dt; if (missed > 1) Find();                                // came in while the others were starting, or was away until they had gone
     }
 
-    static void Broken(string what) { restarts++; Debug.Log($"NET stuck ({what}), looking again"); AnalyticsService.Log("quick_match_failed", ("reason", "stuck_" + what)); }
+    static void Broken(string what) { restarts++; Debug.Log($"NET stuck ({what}), looking again"); AnalyticsService.Log("quick_match_retried", ("reason", "stuck_" + what)); CrashReports.Odd("quick match stuck: " + what); }
 
     /// Only in the host's game: the countdown, and whether strangers can still find the room.
     void Host(Room room, bool lobby, int ready)
