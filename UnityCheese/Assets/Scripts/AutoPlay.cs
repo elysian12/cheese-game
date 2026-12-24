@@ -122,9 +122,12 @@ public class AutoPlay : MonoBehaviour
         return false;
     }
 
+    /// Metres to the right of the middle, so that several test riders do not sit on one another.
+    [System.NonSerialized] public float side;
+
     public void Drive()
     {
-        float error = Vector3.SignedAngle(transform.forward, Ahead(3) - Flat(transform.position), Vector3.up) * Mathf.Deg2Rad;
+        float error = Vector3.SignedAngle(transform.forward, Ahead(3) + Flat(transform.right) * side - Flat(transform.position), Vector3.up) * Mathf.Deg2Rad;
         float most = Mathf.Min(.5f, rider.settings.stableLean), lean = Mathf.Clamp(error * 1.2f, -most, most);
         rider.input.steer = Mathf.Clamp(lean * 2 + (lean - rider.balance.Lean) * 5, -1, 1);
         rider.input.brake = rider.settings.stepRate > 0 && Mathf.Abs(error) > .6f && rider.speed > 4;

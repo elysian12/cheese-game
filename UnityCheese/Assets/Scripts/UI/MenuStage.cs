@@ -9,7 +9,7 @@ public class MenuStage : MonoBehaviour
     public CheeseRider rider; public Camera cam; public int music;
     [Tooltip("Metres and degrees")] public float distance = 5.2f, height = 1.15f, around = 24, lens = 34;
     [Tooltip("Where the mouse stands on the screen, 0 left to 1 right")] public float place = .7f;
-    public static bool toMap;                              // coming back from a level: straight on to the map
+    public static bool toMap, toRoom;                      // coming back from a level: straight on to the map, or to the room
     MouseAnimator mouse; bool leaving; float t, aside; int mask;
     public void Cheer() => mouse.Cheer();
 
@@ -23,7 +23,7 @@ public class MenuStage : MonoBehaviour
     void Start()
     {
         if (leaving || LevelFlow.automated || !Ui.It) return;
-        Cosmetics.Dress(rider); RemoteConfigService.Apply(); Ui.Clear(true); Ui.Show(Ui.It.menu); if (toMap) Ui.Show(Ui.It.map); toMap = false; Look();
+        Cosmetics.Dress(rider); RemoteConfigService.Apply(); Ui.Clear(true); Ui.Show(Ui.It.menu); if (toMap) Ui.Show(Ui.It.map); if (toRoom && Net.In) Ui.Show(Ui.It.rooms.lobby); toMap = toRoom = false; Look();
     }
 
     void Update()

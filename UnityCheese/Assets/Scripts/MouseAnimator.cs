@@ -104,7 +104,7 @@ public class MouseAnimator : MonoBehaviour
         if (r.finished)
         {
             float u = (sinceFinish - .2f) / .56f; int k = Mathf.FloorToInt(u); float f = u - k;
-            if (k != hop && k <= 5 && hop >= 0) { Sound.Play(Cue.Land, .3f, 1.25f); Blink(); }                // the paws touch down: heard and seen together
+            if (k != hop && k <= 5 && hop >= 0) { if (!r.puppet) Sound.Play(Cue.Land, .3f, 1.25f); Blink(); }                // the paws touch down: heard and seen together
             hop = k;
             if (u < 0) flex = -.13f * Mathf.Sin((sinceFinish / .2f) * Mathf.PI * .5f);
             else { float big = k < 5 ? 1 : .22f; leap = .15f * big * 4 * f * (1 - f); flex = big * (.09f * Mathf.Sin(f * Mathf.PI) - .14f * Mathf.Pow(Mathf.Abs(2 * f - 1), 7)); beat = (k & 1) == 0 ? 1 : -1; }

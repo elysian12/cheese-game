@@ -32,6 +32,7 @@ public static class Builder
     [MenuItem("Cheese/Rebuild levels")]
     public static void BuildLevels()
     {
+        NetBuilder.Build();
         PlayerSettings.colorSpace = ColorSpace.Linear;
         PlayerSettings.productName = "Cheese Rider";
         PlayerSettings.defaultScreenWidth = 1280; PlayerSettings.defaultScreenHeight = 720;
@@ -262,6 +263,7 @@ public static class Builder
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
         PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLES3 });
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation; PlayerSettings.allowedAutorotateToPortrait = PlayerSettings.allowedAutorotateToPortraitUpsideDown = false; PlayerSettings.allowedAutorotateToLandscapeLeft = PlayerSettings.allowedAutorotateToLandscapeRight = true;
+        PlayerSettings.runInBackground = false;                                  // Photon's installer switches it on; on Android the back button is then dead after a visit to the home screen
         PlayerSettings.enableFrameTimingStats = true;                            // GPU times in the report
         BuildLevels(); AdIds(true); if (!GooglePlayServices.PlayServicesResolver.ResolveSync(true)) throw new Exception("The Android libraries for ads and statistics could not be resolved");
         EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC;

@@ -19,3 +19,7 @@ UnityCheese/Assets/StreamingAssets/
 UnityCheese/Assets/Plugins/Android/FirebaseApp.androidlib*
 UnityCheese/Assets/GeneratedLocalRepo*
 UnityCheese/Assets/StreamingAssets.meta
+UnityCheese/Packages/Photon/
+UnityCheese/Assets/Photon/
+UnityCheese/Assets/Photon.meta
+Docs/phase12/*.apk

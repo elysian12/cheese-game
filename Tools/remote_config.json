@@ -62,6 +62,34 @@
       },
       "description": "Share of players who can get them. 0 to 100.",
       "valueType": "NUMBER"
+    },
+    "multiplayer_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "description": "Riding together with friends. false hides it in store builds.",
+      "valueType": "BOOLEAN"
+    },
+    "private_rooms_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Rooms with a code. Only counts while multiplayer_enabled is true.",
+      "valueType": "BOOLEAN"
+    },
+    "multiplayer_max_players": {
+      "defaultValue": {
+        "value": "4"
+      },
+      "description": "Most riders in one room. 2 to 4.",
+      "valueType": "NUMBER"
+    },
+    "quick_match_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "description": "Reserved for Phase 13. The game has no quick match yet.",
+      "valueType": "BOOLEAN"
     }
   }
 }

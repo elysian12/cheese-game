@@ -9,10 +9,10 @@ public class Ui : MonoBehaviour
     public static Ui It { get; private set; }
     public Brand brand; public LevelCatalog catalog;
     public UiScreen menu, map, wardrobe, settings, credits, pause, victory, welcome, dialog;
-    public Hud hud; public Curtain curtain;
+    public Hud hud; public Curtain curtain; public Rooms rooms;
     [Header("Dialog")] public TMP_Text question, detail; public UiButton yes, no;
     [Header("Main menu")] public UiButton play, levels, looks, options, about; public TMP_Text where, total;
-    [Header("Pause")] public UiButton resume, restart, tune, leave; public TMP_Text place;
+    [Header("Pause")] public UiButton resume, restart, tune, leave; public TMP_Text place, paused;
     [Header("Closes a page")] public UiButton[] back;
 
     readonly List<UiScreen> pile = new();
@@ -24,10 +24,15 @@ public class Ui : MonoBehaviour
     void Start()
     {
         play.onClick.AddListener(Play); levels.onClick.AddListener(() => Show(map)); looks.onClick.AddListener(() => Show(wardrobe)); options.onClick.AddListener(() => Show(settings)); about.onClick.AddListener(() => Show(credits));
-        resume.onClick.AddListener(LevelFlow.Resume); restart.onClick.AddListener(LevelFlow.Restart); tune.onClick.AddListener(() => Show(settings)); leave.onClick.AddListener(LevelFlow.ToMap);
-        foreach (var b in back) b.onClick.AddListener(() => Back()); no.onClick.AddListener(() => Back()); yes.onClick.AddListener(() => { var act = agreed; Back(); act?.Invoke(); });
+        resume.onClick.AddListener(LevelFlow.Resume); restart.onClick.AddListener(() => { if (Net.Riding) { rooms.AskEnd(); } else LevelFlow.Restart(); }); tune.onClick.AddListener(() => Show(settings)); leave.onClick.AddListener(() => { if (Net.Riding) rooms.AskLeave(); else LevelFlow.ToMap(); });
+        foreach (var b in back) b.onClick.AddListener(() => Back()); no.onClick.AddListener(() => { var act = stayed; Back(); act?.Invoke(); }); yes.onClick.AddListener(() => { var act = agreed; Back(); act?.Invoke(); });
         menu.Opening += () => { int i = Next; bool fresh = Progress.Last == "" && !Progress.Done(catalog.levels[0]); play.Say(fresh ? "Play" : "Continue"); where.text = $"Level {i + 1}  {catalog.levels[i].title}"; total.text = $"{Progress.Total(catalog)}/{catalog.levels.Length * 3}"; };
-        pause.Opening += () => place.text = LevelFlow.It ? $"{LevelFlow.It.level.number}. {LevelFlow.It.level.title}" : "";
+        pause.Opening += () =>
+        {
+            place.text = LevelFlow.It ? $"{LevelFlow.It.level.number}. {LevelFlow.It.level.title}" : ""; bool with = Net.Riding; if (!with && home == null) return;
+            home ??= leave.icon.sprite; again ??= restart.icon.sprite; paused.text = with ? "Menu" : "Paused"; bool three = with && !(Room.It && Room.It.Mine); if (restart.gameObject.activeSelf == three) { restart.gameObject.SetActive(!three); float up = three ? 98 : -98; foreach (var b in new[] { tune, leave }) ((RectTransform)b.transform).anchoredPosition += Vector2.up * up; pause.body.sizeDelta -= Vector2.up * up; } restart.Say(with ? "End ride for all" : "Restart", with ? rooms.cancel.icon.sprite : again); leave.Say(with ? "Leave room" : "Level map", with ? rooms.open.icon.sprite : home);          // the others ride on, so nothing is paused
+            if (with) place.text = "The ride goes on";
+        };
     }
 
     /// Where "continue" leads: the level played last, or the one after it if that is still to be done.
@@ -45,15 +50,18 @@ public class Ui : MonoBehaviour
 
     public static void Clear(bool now = false) { if (!It) return; foreach (var s in It.pile) s.Close(now); It.pile.Clear(); }
 
-    Action agreed;
-    public static void Ask(string what, string more, string yes, string no, Action then) { It.question.text = what; It.detail.text = more; It.yes.Say(yes); It.no.Say(no); It.agreed = then; Sound.Play(Cue.Open); Show(It.dialog); }
+    Sprite home, again; Action agreed, stayed;
+    public static void Ask(string what, string more, string yes, string no, Action then, Action otherwise = null) { It.yes.gameObject.SetActive(yes != null); ((RectTransform)It.no.transform).anchoredPosition = new Vector2(yes != null ? 112 : 0, ((RectTransform)It.no.transform).anchoredPosition.y); float extra = Mathf.Max(0, It.detail.GetPreferredValues(more, 440, 0).y - 50); It.dialog.body.sizeDelta = new Vector2(540, 300 + extra); It.detail.rectTransform.sizeDelta = new Vector2(440, 50 + extra); It.question.text = what; It.detail.text = more; It.yes.Say(yes); It.no.Say(no); It.agreed = then; It.stayed = otherwise; Sound.Play(Cue.Open); Show(It.dialog); }
+
+    /// Something to know, and perhaps to try again.
+    public static void Tell(string what, string more, string again, Action then) => Ask(what, more, again == null ? null : "Close", again ?? "OK", null, again == null ? null : then);
 
     void Update() { if (Input.GetKeyDown(KeyCode.Escape)) Escape(); }
 
     /// Escape, and Android's back button or gesture: always exactly one step back.
     public static void Escape()
     {
-        if (!It || Curtain.Busy || Back()) return;
+        if (!It || Curtain.Busy) return; if (Top == It.rooms.wait) { It.rooms.cancel.onClick.Invoke(); return; } if (Top == It.rooms.lobby) { It.rooms.AskLeave(); return; } if (Top == It.rooms.over) { Net.It.ToLobby(); return; } if (Back()) return;
         if (Top == It.menu) Ask("Leave the game?", "Your progress is saved.", "Leave", "Stay", Application.Quit);
         else if (Top == It.pause) { Sound.Play(Cue.Click); LevelFlow.Resume(); }
         else if (Top == It.victory) { if (It.victory.Ready) LevelFlow.ToMap(); }

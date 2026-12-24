@@ -2,11 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-/// The nine switches the owner turns in the Firebase console. Every value is checked here; what cannot be read never leads to more advertising.
+/// The switches the owner turns in the Firebase console: nine for ads, four for playing together. Every value is checked here; what cannot be read never leads to more advertising, and never opens anything.
 public class MonetizationConfig
 {
     public bool ads = true, rewarded = true, interstitials, multiplayer;
     public int interval = 3, cooldown = 180, minLevel = 4, perSession = 3, rollout;
+    /// Playing together: the whole of it, rooms for friends, seats in a room. Quick match is only read, Phase 13 may use it.
+    public bool online, rooms = true, quick; public int seats = 4;
     /// What was wrong with the values, empty when all was well.
     public string problem = "";
 
@@ -20,13 +22,15 @@ public class MonetizationConfig
         c.interval = Number("interstitial_level_interval", c.interval, 1, 50); c.cooldown = Number("interstitial_cooldown_seconds", c.cooldown, 30, 86400); c.minLevel = Number("interstitial_min_level", c.minLevel, 1, 100);
         c.perSession = Number("interstitial_max_per_session", c.perSession, 0, 20); c.rollout = Number("interstitial_rollout_percentage", c.rollout, 0, 100);
         if (!whole) c.interstitials = false;                                                               // one limit missing or unreadable: no forced ads at all
+        c.online = Flag("multiplayer_enabled", c.online); c.rooms = Flag("private_rooms_enabled", c.rooms); c.quick = Flag("quick_match_enabled", c.quick); c.seats = Number("multiplayer_max_players", c.seats, 2, 4);
         c.problem = string.Join(", ", wrong); return c;
     }
 
     Dictionary<string, string> Values => new()
     {
         ["ads_enabled"] = Say(ads), ["rewarded_ads_enabled"] = Say(rewarded), ["interstitial_ads_enabled"] = Say(interstitials), ["multiplayer_ads_enabled"] = Say(multiplayer), ["interstitial_level_interval"] = $"{interval}",
-        ["interstitial_cooldown_seconds"] = $"{cooldown}", ["interstitial_min_level"] = $"{minLevel}", ["interstitial_max_per_session"] = $"{perSession}", ["interstitial_rollout_percentage"] = $"{rollout}"
+        ["interstitial_cooldown_seconds"] = $"{cooldown}", ["interstitial_min_level"] = $"{minLevel}", ["interstitial_max_per_session"] = $"{perSession}", ["interstitial_rollout_percentage"] = $"{rollout}",
+        ["multiplayer_enabled"] = Say(online), ["private_rooms_enabled"] = Say(rooms), ["quick_match_enabled"] = Say(quick), ["multiplayer_max_players"] = $"{seats}"
     };
     static string Say(bool b) => b ? "true" : "false";
     public override string ToString() => string.Join(";", Values.Select(v => $"{v.Key}={v.Value}"));

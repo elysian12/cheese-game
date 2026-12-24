@@ -45,6 +45,12 @@ Finishing a level opens the next one. Up to three stars (for finishing, for two 
 | 9. Wobbly Heights | The thinnest beams |
 | 10. Golden Gateway | All of it together |
 
+## Ride together
+
+Two to four friends can ride the same level at the same time. One of them opens a room and sends its six-character code; the others join with it. The host chooses the level and starts when everybody is ready. Riders do not touch each other, and there are no rankings.
+
+This is still being tested. Development builds show **Ride together** in the main menu; store builds show it only when `multiplayer_enabled` is switched on in Firebase. It needs an internet connection. Everything else works offline.
+
 ## Screenshots
 
 | | |
@@ -58,8 +64,12 @@ Finishing a level opens the next one. Up to three stars (for finishing, for two 
 1. Install **Unity 6000.6.7f1**. Add Android Build Support if you want the Android build.
 2. Run `Tools/get_sdks.sh` once. It downloads Google's ads and Firebase packages, which are too big for this repository.
 3. For online settings and statistics, put your own `google-services.json` from Firebase into `UnityCheese/Assets/`. Only the Android build uses it; the editor and the Mac app do not.
-4. In Unity Hub, add the `UnityCheese` folder as a project and open it.
-5. Open `Assets/Levels/Menu.unity` and press Play.
+4. Get Photon Fusion, which may not be passed on in this repository. The project does not compile without it.
+   1. Sign in at [dashboard.photonengine.com](https://dashboard.photonengine.com) and create an app of the type Fusion 2.
+   2. Download the Fusion SDK **2.1.4 Stable, build 2500** from Photon's download page and import the package into `UnityCheese` (Assets > Import Package). It creates `UnityCheese/Assets/Photon/`, which git ignores.
+   3. Put your app's ID into **App Id Fusion** in `Assets/Photon/Fusion/Resources/PhotonAppSettings.asset`. Never commit it.
+5. In Unity Hub, add the `UnityCheese` folder as a project and open it.
+6. Open `Assets/Levels/Menu.unity` and press Play.
 
 To build the Mac app from a terminal, close the project in Unity and run:
 

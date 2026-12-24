@@ -18,7 +18,7 @@ public class LevelFlow : MonoBehaviour
     public static string start = "";                 // a scene to go to at once instead of the menu: "-level 4" on the command line
     static bool counted;                             // this level has had its countdown, a restart rolls at once
     public static LevelFlow It { get; private set; }
-    bool panel, counting;
+    bool panel, counting; static bool together; [NonSerialized] public bool shared;      // shared: a ride with others in a room
     /// The ride stands still.
     public static bool Paused => It && It.panel;
     int Index => Array.IndexOf(catalog.levels, level);
@@ -36,7 +36,8 @@ public class LevelFlow : MonoBehaviour
 
     void Start()
     {
-        rider.Happened += OnRide; if (Ui.It) { Ui.Clear(true); Ui.It.hud.Bind(rider, level); rider.gameObject.AddComponent<Coach>(); }
+        rider.Happened += OnRide; if (Ui.It) { Ui.Clear(true); Ui.It.hud.Bind(rider, level); if (!together) rider.gameObject.AddComponent<Coach>(); }
+        shared = together; together = false; if (shared) { rider.hold = true; if (Net.Riding) Net.It.Enter(this); return; }                               // together: Net runs the ride
         if (automated) return;
         Cosmetics.Dress(rider); Progress.Last = level.Scene; AnalyticsService.LevelStarted(level.number); if (AdPlacementManager.It) AdPlacementManager.It.LevelStarted(level.number);
         if (!counted) StartCoroutine(Countdown());
@@ -53,14 +54,14 @@ public class LevelFlow : MonoBehaviour
     public static void Pause()
     {
         if (!It || automated || It.panel || Curtain.Busy || It.rider.finished) return;
-        It.panel = true; It.rider.hold = true; Sound.Play(Cue.Click); if (Ui.It) Ui.Show(Ui.It.pause);
+        It.panel = true; if (!Net.Riding) It.rider.hold = true; Sound.Play(Cue.Click); if (Ui.It) Ui.Show(Ui.It.pause);
     }
 
     public static void Resume()
     {
         if (!Paused || Curtain.Busy) return; It.panel = false; Ui.Clear();
         if (TouchInput.Shown && Controls.scheme == Scheme.Tilt && !Controls.calibrated) TouchInput.It.Calibrate();
-        if (!It.counting) It.StartCoroutine(It.Countdown());                     // time to get the thumbs back in place
+        if (!It.counting && !Net.Riding) It.StartCoroutine(It.Countdown());                     // time to get the thumbs back in place
     }
 
     void OnApplicationPause(bool paused) { if (paused) Pause(); }
@@ -68,7 +69,7 @@ public class LevelFlow : MonoBehaviour
 
     void OnRide(RideEvent what, float amount)
     {
-        if (what != RideEvent.Finish) return;
+        if (what != RideEvent.Finish || Net.Riding) return;                           // what is ridden together does not count for the stars
         float was = Progress.Best(level); bool opens = HasNext && !Progress.Open(catalog, Index + 1);
         result = new Result { level = level, time = rider.runTime, falls = rider.falls, stars = Progress.Rate(level, rider.runTime, rider.falls), first = was <= 0, last = !HasNext };
         if (automated) return;
@@ -76,7 +77,7 @@ public class LevelFlow : MonoBehaviour
         if (Ui.It) { Ui.Show(Ui.It.victory); Ui.It.victory.GetComponent<Victory>().Celebrate(result, opens); }
     }
 
-    void Update() { if (!automated && rider.finished && Input.GetKeyDown(KeyCode.N)) Next(); }
+    void Update() { if (!automated && !Net.Riding && rider.finished && Input.GetKeyDown(KeyCode.N)) Next(); }
 
     public static void Next() { if (It && It.HasNext && !Curtain.Busy) Leave(() => Play(It.Index + 1)); }
     /// Goes to a level if it is open.
@@ -87,8 +88,12 @@ public class LevelFlow : MonoBehaviour
     }
 
     /// The same level again, straight away.
-    public static void Restart() { if (Curtain.Busy) return; GiveUp("restart"); Load(SceneManager.GetActiveScene().name, null); }
+    public static void Restart() { if (Curtain.Busy || Net.Riding) return; GiveUp("restart"); Load(SceneManager.GetActiveScene().name, null); }
     public static void ToMap() { if (Curtain.Busy) return; GiveUp("map"); Leave(() => { MenuStage.toMap = true; Load("Menu", "Sky Meadows"); }); }
+
+    /// Together with others: the host may choose a level that is still locked here.
+    public static void Ride(int i) { var c = Ui.It.catalog; if (i < 0 || i >= c.levels.Length) return; together = true; Load(c.levels[i].Scene, $"{i + 1}. {c.levels[i].title}"); }
+    public static void ToRoom() { MenuStage.toRoom = true; Load("Menu", Net.In ? "Back to the room" : "Sky Meadows"); }
 
     static void GiveUp(string how) { if (It && !automated && !It.rider.finished) AnalyticsService.LevelAbandoned(It.level.number, It.rider.runTime, It.rider.falls, how); }
     /// After a finished ride there may be an ad first. After any other there never is.

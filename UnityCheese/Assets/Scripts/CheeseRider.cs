@@ -21,6 +21,8 @@ public class CheeseRider : MonoBehaviour
     [NonSerialized] public float runTime, speed;
     [NonSerialized] public bool hold;          // waiting for the countdown
     [NonSerialized] public float clock;        // drives everything that moves; goes on through falls
+    [NonSerialized] public float slip;         // rides together: how much faster the clock runs than the ride, to stay with the others
+    [NonSerialized] public bool fair, puppet;  // fair: no help however often one falls. puppet: somebody else's rider, moved by Puppet.cs
     /// What just happened and how strongly (a landing: metres a second downwards). Sound, animation, effects and level flow listen; the ride itself does not care.
     public event Action<RideEvent, float> Happened;
 
@@ -38,7 +40,7 @@ public class CheeseRider : MonoBehaviour
     int stuck;                                 // falls since the last new checkpoint
 
     /// 0 to 1: how much the wheel is helped because the player keeps falling at the same place.
-    public float Help => settings.helpAfter > 0 ? Mathf.Clamp01((stuck - settings.helpAfter + 1) / 3f) : 0;
+    public float Help => settings.helpAfter > 0 && !fair ? Mathf.Clamp01((stuck - settings.helpAfter + 1) / 3f) : 0;
     public bool Toppled => toppleTime >= 0;
     public float WheelAngle => wheelAngle;
 
@@ -77,12 +79,13 @@ public class CheeseRider : MonoBehaviour
     void Tick(float dt, bool jump)
     {
         var s = settings;
-        clock += dt; sinceBump += dt;
+        clock += dt + slip * dt; sinceBump += dt;
         foreach (var m in moving) m.At(clock);
         if (moving.Length > 0) Physics.SyncTransforms();
         if (finished)
         {
             speed = Mathf.MoveTowards(speed, 0, s.coasting * dt);
+            if (grounded && !Physics.Raycast(transform.position + transform.forward * .9f + Vector3.up * .5f, Vector3.down, 2.5f, ~0, QueryTriggerInteraction.Ignore)) speed = 0;      // finished at an angle: stop at the edge of the deck, not beyond it
             balance.Lean *= Mathf.Exp(-6 * dt);
             Move(dt); return;
         }
@@ -212,6 +215,21 @@ public class CheeseRider : MonoBehaviour
         groundY = spawnPos.y;
         Happened?.Invoke(RideEvent.Respawn, 0);
     }
+
+    /// Another place on the start deck, for rides together.
+    public void Place(Vector3 aside)
+    {
+        body = GetComponent<CharacterController>(); body.enabled = false; transform.position += transform.rotation * aside; body.enabled = true; spawnPos = transform.position; spawnRot = transform.rotation;
+    }
+
+    /// Somebody else's rider: set to what its own game reports.
+    public void Follow(Vector3 place, float yaw, float lean, float pace, in Moment p, float dt)
+    {
+        transform.SetPositionAndRotation(place, Quaternion.Euler(0, yaw, 0)); balance.Rate = dt > 0 ? Mathf.Lerp(balance.Rate, (lean - balance.Lean) / dt, .3f) : 0; balance.Lean = lean; float tilt = Mathf.Abs(lean); balance.State = tilt < settings.stableLean ? BalanceState.Stable : tilt < settings.criticalLean ? BalanceState.Unstable : BalanceState.Critical;
+        speed = pace; grounded = p.Is(Moment.Grounded); finished = p.Is(Moment.Finished); hold = p.Is(Moment.Hold); toppleTime = p.Is(Moment.Toppled) ? 0 : -1; falls = p.Falls; input = new RideInput { sprint = p.Is(Moment.Sprint), brake = p.Is(Moment.Brake) };
+        wheelAngle = (wheelAngle + pace / Tuning.WheelRadius * dt) % (2 * Mathf.PI); Pose();
+    }
+    public void Say(RideEvent what, float amount) => Happened?.Invoke(what, amount);
 
     /// The wheel only: MouseAnimator moves the mouse, Effects makes the crumbs.
     void Pose()

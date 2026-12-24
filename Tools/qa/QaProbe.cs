@@ -15,7 +15,7 @@ public partial class QaProbe : MonoBehaviour
     public static readonly string Mode = Environment.GetEnvironmentVariable("QA_MODE") ?? "";
     static readonly string Out = Environment.GetEnvironmentVariable("QA_OUT") ?? ".";
     static readonly string Level = Environment.GetEnvironmentVariable("QA_SCENE") ?? "Sky";
-    static CheeseRider R => FindAnyObjectByType<CheeseRider>();
+    static CheeseRider R => LevelFlow.It ? LevelFlow.It.rider : FindAnyObjectByType<CheeseRider>();
     readonly StringBuilder log = new();
     int bad;
 
@@ -23,7 +23,7 @@ public partial class QaProbe : MonoBehaviour
     static void Boot()
     {
         if (Mode == "") return;
-        Application.runInBackground = true; LevelFlow.automated = Mode is not ("flow" or "pages" or "ui" or "journey" or "money") && Level != "Menu"; if (Mode is "flow" or "ui" or "money") Guard(); Dressed();
+        Application.runInBackground = true; LevelFlow.automated = Mode is not ("flow" or "pages" or "ui" or "journey" or "money" or "net" or "rooms" or "party") && Level != "Menu"; if (Mode is "flow" or "ui" or "money") Guard(); Dressed();
         if (Mode is "trace" or "tests" or "capture" or "view" or "film" or "stills" or "thumbs") Time.captureFramerate = 60;      // fixed step: both versions get identical frames
         if (Mode == "perf" && Environment.GetEnvironmentVariable("QA_VSYNC") == null) { QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; }
         DontDestroyOnLoad(new GameObject("QaProbe").AddComponent<QaProbe>().gameObject);
@@ -32,13 +32,16 @@ public partial class QaProbe : MonoBehaviour
     IEnumerator Start()
     {
         yield return null;
-        if (Mode is not ("flow" or "pages" or "ui" or "journey" or "money") && SceneManager.GetActiveScene().name != Level) { SceneManager.LoadScene(Level); yield return null; yield return null; }     // two updates later, exactly as when it was the app's first scene
+        if (Mode is not ("flow" or "pages" or "ui" or "journey" or "money" or "net" or "rooms" or "party") && SceneManager.GetActiveScene().name != Level) { SceneManager.LoadScene(Level); yield return null; yield return null; }     // two updates later, exactly as when it was the app's first scene
         if (Mode == "levels") yield return Levels();
         if (Mode == "flow") yield return Flow();
         if (Mode == "pages") yield return Pages();
         if (Mode == "ui") yield return Interface();
         if (Mode == "journey") yield return Journey();
         if (Mode == "money") yield return Money();
+        if (Mode == "net") yield return Together();
+        if (Mode == "rooms") yield return RoomWalk();
+        if (Mode == "party") yield return Party();
         if (Mode == "trace") yield return Trace();
         if (Mode == "tests") yield return Tests();
         if (Mode == "perf") yield return Perf();
@@ -54,7 +57,7 @@ public partial class QaProbe : MonoBehaviour
         if (Mode == "juice") yield return Juice();
         if (Mode == "mend") yield return Mend();
         if (Mode is "batcher" or "framedebug") yield break;
-        File.WriteAllText($"{Out}/{Mode}.txt", log.ToString());
+        File.WriteAllText($"{Out}/{Mode}{Env("QA_NAME")}.txt", log.ToString());
         Debug.Log($"QA {Mode} done, {bad} failed");
 #if UNITY_EDITOR
         if (Mode == "capture") yield break;                                          // stay in play mode for the Stats and Profiler shots
@@ -64,7 +67,7 @@ public partial class QaProbe : MonoBehaviour
 #endif
     }
 
-    void Line(string s) => log.AppendLine(s);
+    void Line(string s) { log.AppendLine(s); if (Mode is "net" or "rooms" or "party") Debug.Log("QA " + s); }
     void Check(string name, bool ok, string detail) { if (!ok) bad++; Line($"{(ok ? "PASS" : "FAIL")} | {name} | {detail}"); }
     static string V(Vector3 v) => $"{v.x:F4},{v.y:F4},{v.z:F4}";
 
