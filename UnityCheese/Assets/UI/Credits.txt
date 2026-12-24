@@ -1,5 +1,4 @@
 <size=38><b>{title}</b></size>
-<color=#8F5729>Working title</color>
 
 <size=30>Music</size>
 "Carpe Diem" Kevin MacLeod (incompetech.com)

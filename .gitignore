@@ -31,3 +31,4 @@ Docs/phase16/*.apk
 Docs/phase16/*.aab
 *.jks
 *.keystore
+Docs/release/*.aab

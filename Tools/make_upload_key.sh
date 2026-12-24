@@ -3,7 +3,7 @@
 # The key lies outside the project. Back up both: ~/.cheeserider/upload.jks and the password.
 set -euo pipefail
 dir="$HOME/.cheeserider"; key="$dir/upload.jks"; item="Cheese Rider upload key"
-tool=$(ls -d /Applications/Unity/*/PlaybackEngines/AndroidPlayer/OpenJDK/bin/keytool /Applications/Unity/Hub/Editor/*/PlaybackEngines/AndroidPlayer/OpenJDK/bin/keytool 2>/dev/null | tail -1)
+tool=$(ls -d /Applications/Unity/*/PlaybackEngines/AndroidPlayer/OpenJDK/bin/keytool /Applications/Unity/Hub/Editor/*/PlaybackEngines/AndroidPlayer/OpenJDK/bin/keytool 2>/dev/null | tail -1 || true)
 [ -x "$tool" ] || { echo "Unity's keytool was not found."; exit 1; }
 [ ! -e "$key" ] || { echo "There is already a key: $key. Nothing was changed."; exit 1; }
 if ! security find-generic-password -a upload -s "$item" >/dev/null 2>&1; then
