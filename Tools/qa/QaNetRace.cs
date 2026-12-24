@@ -50,7 +50,7 @@ public partial class QaProbe
         if (host) { Net.Get().Create(n, int.Parse(Env("QA_LEVEL", "1")) - 1); yield return Wait(() => Net.Now == Net.Phase.In && Room.It && Link.Mine, 25, "room opened"); if (Net.Now != Net.Phase.In) yield break; File.WriteAllText(note, Net.Code); }
         else { yield return Wait(() => File.Exists(note), 45); if (!File.Exists(note)) { Check("a room to join", false, "the host never opened one"); yield break; } Net.Get().Join(File.ReadAllText(note)); yield return Wait(() => Net.Now == Net.Phase.In && Room.It && Link.Mine && Room.It.Seat(Net.It.Runner.LocalPlayer) >= 0, 25, "room joined"); if (Net.Now != Net.Phase.In) yield break; }
         yield return Wait(() => Link.All.Count == n, 40, $"{n} players in the room"); if (host) Room.It.Compete(true);
-        yield return Wait(() => Room.It && Room.It.Race, 8, "the room is set to a race"); if (!Link.Mine) yield break; Link.Mine.Ready = true;
+        yield return Wait(() => Room.It && Room.It.Race, 8, "the room is set to a race"); if (!Link.Mine) yield break; if (Env("QA_LOOKS") == "1") { yield return LobbyLooks(n); StartCoroutine(RaceLooks()); } if (!Link.Mine) yield break; Link.Mine.Ready = true;
         if (host) { yield return Wait(() => Room.It.CanStart, 15, "all ready"); Check("started", Room.It.Begin(), ""); }
         for (int k = 1; k <= races && !gone; k++)
         {
@@ -113,7 +113,7 @@ public partial class QaProbe
     IEnumerator NetQuick()
     {
         yield return Prepare(); int n = int.Parse(Env("QA_PLAYERS", "2")), nobody = 0; string act = Env("QA_DO", "find"); float lonely = EnvF("QA_LONELY"); Net.pool = Env("QA_POOL", "qa"); if (lonely > 0) Net.lonelyAfter = lonely; else lonely = Net.lonelyAfter; Net.Nobody += () => { nobody++; Line(N($"nobody|{Net.Searched:0.0}")); };
-        yield return Barrier(n); yield return Sleep(EnvF("QA_LATE"));
+        if (Env("QA_JAM") != "") { Net.hopAfter = 60; StartCoroutine(Jam(Env("QA_JAM"), n)); } yield return Barrier(n); yield return Sleep(EnvF("QA_LATE"));
         if (act == "friend")                                                                    // a room of friends is open: no stranger may land in it
         {
             Net.Get().Create(4, 0); yield return Wait(() => Net.Now == Net.Phase.In && Room.It, 25, "private room opened"); Check("a room of friends is not public", !Net.Public && Net.It.Runner.SessionInfo.IsVisible == false, ""); Line($"match|{Which}|1|private"); Mark("friend"); int most = 0; for (float t = Time.realtimeSinceStartup + 30; Time.realtimeSinceStartup < t;) { most = Mathf.Max(most, Link.All.Count); yield return null; } Check("no stranger came in", most == 1, $"{most} at most"); yield return Away(); yield break;
@@ -131,10 +131,11 @@ public partial class QaProbe
             Net.pool = pool; Net.It.Quick(); yield return Wait(() => Net.Found == 2 && Net.StartsIn >= 0, 45, "cancel 3: another rider there, counting down"); Net.It.Leave(); Mark("left"); yield return Sleep(3); Check("cancel 3: over, no race", Net.Now == Net.Phase.Off && !Net.Riding && !LevelFlow.It && Net.StartsIn < 0, $"{Net.Now}");
         }
         float s0 = Time.realtimeSinceStartup; Net.Get().Quick(); int was = -1; bool counting = false; float met = -1;
-        while (!Net.Riding && Time.realtimeSinceStartup - s0 < 140 && (Net.Now != Net.Phase.Off || trouble == ""))
+        while (!Net.Riding && Time.realtimeSinceStartup - s0 < 140 && !jammed && (Net.Now != Net.Phase.Off || trouble == ""))
         {
             yield return null; if (Net.Found != was || Net.StartsIn >= 0 != counting) { was = Net.Found; counting = Net.StartsIn >= 0; if (was > 1 && met < 0) met = Time.realtimeSinceStartup - s0; Line(N($"found|{Time.realtimeSinceStartup - s0:0.0}|{was}|{Net.StartsIn:0.0}|{Which}")); if (was < 2 && counting) Check("no countdown without a second rider", false, ""); }
         }
+        Line($"restarts|{Net.restarts}"); if (jammed) { yield return Away(); yield break; }
         Check("a race was found", Net.Riding, N($"after {Time.realtimeSinceStartup - s0:0.0} s")); if (!Net.Riding) { yield return Away(); yield break; }
         Line(N($"match|{Which}|{Net.Found}|public|{met:0.0}|{Time.realtimeSinceStartup - s0:0.0}|{Net.Trip}|{Net.Quality}")); Check("at least two riders", Net.Found >= 2, $"{Net.Found}"); yield return null; yield return null; Check("a public race", Net.Public && Room.It && Room.It.Race && !Net.Searching, $"public {Net.Public}, room {(bool)Room.It}, race {Room.It && Room.It.Race}, searching {Net.Searching}");
         var names = Link.All.Select(l => l.Name).ToArray(); Check("made-up names only", names.All(x => RiderName.Known(x) == x && x != "Rider") && !names.Any(Crew.Contains), string.Join(", ", names)); Line($"name|{Link.Mine.Name}");

@@ -25,7 +25,7 @@ public partial class Net
         rider.fair = true; rider.settings = rider.presets.FirstOrDefault(p => p.name == "Ride_Balanced") ?? rider.settings;                                        // the same ride for everybody, no help for some
         decks = FindObjectsByType<SlidingDeck>().OrderBy(d => d.Home.z).ThenBy(d => d.Home.x).ToArray<Moving>(); foreach (var l in Link.All) l.Forget();
         var box = new GameObject("Others"); box.SetActive(false); model = Instantiate(rider, box.transform); model.name = "Other rider"; Bare(model);
-        int seat = Room.It ? Mathf.Max(0, Room.It.Seat(runner.LocalPlayer)) : 0; rider.Place(new Vector3((seat - 1.5f) * .95f, 0, 0)); Cosmetics.Dress(rider); Link.Take(rider, decks); Link.Fresh(); if (Link.Mine) { Link.Mine.Finish = 0; Link.Mine.Flags = 0; Link.Mine.Ready = Link.Mine.Again = false; Link.Mine.Loaded = ridden; }
+        int seat = Room.It ? Mathf.Max(0, Room.It.Seat(runner.LocalPlayer)) : 0; rider.Place(new Vector3((seat - 1.5f) * .95f, 0, 0)); Cosmetics.Dress(rider); Link.Take(rider, decks); Link.Fresh(); if (Link.Mine) { Link.Mine.Dress(); Link.Mine.Finish = 0; Link.Mine.Flags = 0; Link.Mine.Ready = Link.Mine.Again = false; Link.Mine.Loaded = ridden; }
         counting = StartCoroutine(Countdown());
     }
 

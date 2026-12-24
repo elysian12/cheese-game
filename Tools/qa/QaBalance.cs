@@ -19,6 +19,9 @@ public partial class QaProbe
     static readonly Skill pilot = new("pilot", 0, 0, 0, 0);                                    // AutoPlay itself: never late, never wrong
     static int[] LevelList => Env("QA_LEVELS") is { Length: > 0 } s ? s.Split(',').Select(int.Parse).ToArray() : Enumerable.Range(1, 10).ToArray();
 
+    /// Other numbers without another build: QA_GUST=.4 (PowerReferee.FullGust, larger is softer, 0 the wind of Phase 14), QA_TURN=20,45,1 (FullTurn, NoTurn, Lead), QA_EASE=0 (Turbo Roll as in Phase 14). Only for these two modes.
+    void Knobs() { PowerReferee.FullGust = Num("QA_GUST", PowerReferee.FullGust); if (Env("QA_TURN") is { Length: > 0 } s) { var t = s.Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); (PowerReferee.FullTurn, PowerReferee.NoTurn) = (t[0], t[1]); if (t.Length > 2) PowerReferee.Lead = t[2]; } Line(N($"# full gust {PowerReferee.FullGust}, turbo eased from {PowerReferee.FullTurn} to {PowerReferee.NoTurn} degrees, {PowerReferee.Lead} s ahead{(Env("QA_EASE") == "0" ? ", easing OFF" : "")}")); }
+
     CheeseRider mould; Moving[] movers; SlidingDeck[] slides; Course way; Platform[] decks;
     IEnumerator Mould(int level)
     {
@@ -55,7 +58,7 @@ public partial class QaProbe
                 if (!Racing(i)) continue; var x = r[i]; var b = bot[i]; if (x.falls != fell[i]) { fell[i] = x.falls; hands[i] = Someone(i); }
                 if (x.floor) b.at = b.Where(x.floor); if (who[i].react > 0) hands[i].Drive(dt); else b.Drive();
                 float edge = Edge(i); if (x.grounded && !x.input.brake && edge > 10 && Straight(i) && Mathf.Repeat(clock + turn[i], 14) < who[i].pace) x.input.sprint = true; if (dash && x.grounded && !x.input.brake && Straight(i)) x.input.sprint = true;
-                if (p != null) { x.turbo = p.hands[i].turboTo > tick ? p.rules.turboSpeed : 1; x.grip = p.hands[i].slipTo > tick ? p.rules.grip : 1; }
+                if (p != null) { x.turbo = p.hands[i].turboTo > tick ? p.rules.turboSpeed : 1; x.ease = x.turbo > 1 ? Ease(i) : 1; x.grip = p.hands[i].slipTo > tick ? p.rules.grip : 1; }
                 foreach (var m in q.movers) m.At(x.clock);                                    // the decks as this rider left them: each one carries them on by itself
                 x.Advance(dt); if (x.finished) home[i] = x.runTime;
             }
@@ -64,12 +67,16 @@ public partial class QaProbe
         public float Edge(int i) => bot[i].at + 1 < bot[i].course.Length && bot[i].Gap(bot[i].at + 1) > 0 ? bot[i].ToEdge() : 99;
         public bool Straight(int i) => Mathf.Abs(bot[i].Error(8)) < .12f;
 
+        /// As in Chaos.Ride, for the whole ride of this frame.
+        public float Ease(int i) { if (!easing) return 1; var x = r[i]; int deck = x.floor && x.floor.slider ? Array.IndexOf(q.slides, x.floor.slider) : -1; return PowerReferee.Ease(q.way, x.transform.position - (deck >= 0 ? q.slides[deck].Offset(x.clock) : Vector3.zero), deck, x.transform.eulerAngles.y, x.speed); }
+        static readonly bool easing = Env("QA_EASE") != "0";
+
         void Judge()
         {
             tick++; for (int i = 0; i < r.Length; i++) { var was = seen[i]; seen[i] = See(i, was); }
             for (int i = 0; i < r.Length; i++) seen[i].place = 1 + Enumerable.Range(0, r.Length).Count(k => k != i && Before(k, i));
             if (p == null) return; for (int i = 0; will && i < r.Length; i++) if (Racing(i)) Use(i);
-            p.Step(tick, seen); foreach (var a in p.news) { acts.Add(a); if (a.deal == Deal.Hit && a.power == Power.Wind && a.to >= 0) r[a.to].Blow(a.way * p.rules.push); if (a.deal is Deal.NoTarget or Deal.NoRoom && a.from >= 0) wait[a.from] = clock + .5f; told?.Invoke(a); } p.news.Clear();
+            p.Step(tick, seen); foreach (var a in p.news) { acts.Add(a); if (a.deal == Deal.Hit && a.power == Power.Wind && a.to >= 0) r[a.to].Blow(Mathf.Sign(a.way) * p.rules.push, Mathf.Abs(a.way) / 100f); if (a.deal is Deal.NoTarget or Deal.NoRoom && a.from >= 0) wait[a.from] = clock + .5f; told?.Invoke(a); } p.news.Clear();
             for (int i = 0; i < r.Length; i++) if (Racing(i) && p.hands[i].slipTo > tick) slipTicks[i]++;
         }
         bool Before(int a, int b) => home[a] >= 0 ? home[b] < 0 || home[a] < home[b] : home[b] < 0 && (seen[a].along > seen[b].along || seen[a].along == seen[b].along && a < b);
@@ -77,13 +84,13 @@ public partial class QaProbe
         Seen See(int i, Seen was)
         {
             var x = r[i]; int deck = x.floor && x.floor.slider ? Array.IndexOf(q.slides, x.floor.slider) : -1; Vector3 at = x.transform.position - (deck >= 0 ? q.slides[deck].Offset(x.clock) : Vector3.zero);
-            return new Seen { racing = Racing(i), grounded = x.grounded, toppled = x.Toppled, critical = x.balance.State == BalanceState.Critical, at = at, yaw = x.transform.eulerAngles.y, speed = x.speed, along = q.way.Along(at, tick > 0 ? was.along : -1, out _), deck = deck, falls = x.falls, press = was.press, presses = was.presses };
+            return new Seen { racing = Racing(i), grounded = x.grounded, toppled = x.Toppled, critical = x.balance.State == BalanceState.Critical, at = at, yaw = x.transform.eulerAngles.y, speed = x.speed, along = q.way.Along(at, tick > 0 ? was.along : -1, out _), deck = deck, falls = x.falls, press = was.press, pressedAt = was.pressedAt, presses = was.presses };
         }
         void Use(int i)
         {
             var h = p.hands[i]; if (h.windAt == 0) warned[i] = 0; else if (warned[i] == 0) warned[i] = tick; if (h.holds == Power.None) { held[i] = clock; return; } if (clock < wait[i] || h.asked != seen[i].press) return;
             float behind = 999; bool target = false, near = false; for (int k = 0; k < r.Length; k++) { if (k == i || !Racing(k)) continue; float d = seen[i].along - seen[k].along; if (d > 0) behind = Mathf.Min(behind, d); if (Mathf.Abs(d) < 15) near = true; if (d < 0 && -d < p.rules.range && p.hands[k].safeTo <= tick && p.hands[k].windAt == 0 && seen[k].grounded) target = true; }
-            if (QaWill.Wants(h.holds, clock - held[i], target, behind, warned[i] > 0 && tick - warned[i] > who[i].react * PowerReferee.Rate, Edge(i), Straight(i), near)) { seen[i].press++; seen[i].presses = h.holds; }
+            if (QaWill.Wants(h.holds, clock - held[i], target, behind, warned[i] > 0 && tick - warned[i] > who[i].react * PowerReferee.Rate, Edge(i), Straight(i), near)) { seen[i].press++; seen[i].pressedAt = tick; seen[i].presses = h.holds; }
         }
         public void Clear() { foreach (var x in r) if (x) DestroyImmediate(x.gameObject); }
     }
@@ -93,7 +100,7 @@ public partial class QaProbe
     class Tally { public int received, used, hit, blocked, spared, kept, gone, falls, change, changes; }
     IEnumerator BalanceRaces()
     {
-        const float dt = 1 / 60f; int races = (int)Num("QA_RACES", 20); var began = System.Diagnostics.Stopwatch.StartNew(); Line("# SIMULATION WITH BOTS. Real levels, ride and power rules, but test pilots instead of people, no network, no delay. It says nothing about fun.");
+        const float dt = 1 / 60f; int races = (int)Num("QA_RACES", 20); var began = System.Diagnostics.Stopwatch.StartNew(); Knobs(); Line("# SIMULATION WITH BOTS. Real levels, ride and power rules, but test pilots instead of people, no network, no delay. It says nothing about fun.");
         var perRider = new StringBuilder("level;kind;race;rider;skill;place;finished;time;falls;received;used;hits_taken;slippery_share;last_used\n"); var perPower = new StringBuilder("level;race;tick;power;by;skill;result;to;place_then;place_5s_later;victim_fell_within_3s\n");
         var sum = new Dictionary<Power, Tally>(); foreach (Power w in Enum.GetValues(typeof(Power))) sum[w] = new Tally(); var best = new int[2]; var count = new int[2]; var times = new[] { new List<float>(), new List<float>() }; var falls = new float[2]; var ridden = new float[2]; var under = 0f; var last = new Dictionary<Power, (int n, int won)>(); var had = new Dictionary<Power, (int n, int won)>(); var wonBySkill = new Dictionary<(int, string), int>(); var byLevel = new List<string>(); int unfinished = 0; var changesOfLead = new int[2];
 
@@ -142,7 +149,7 @@ public partial class QaProbe
     // ---------- every level alone ----------
     IEnumerator PowerLevel()
     {
-        const float dt = 1 / 60f; int allHits = 0, allFalls = 0;
+        const float dt = 1 / 60f; int allHits = 0, allFalls = 0; Knobs();
         foreach (int level in LevelList)
         {
             yield return Mould(level); string L = $"Level {level}: ";
@@ -154,7 +161,7 @@ public partial class QaProbe
                 var p = new PowerReferee { rules = QaPowers.Usual(), course = way, dice = () => .5f }; p.Reset(p.rules); var seen = new Seen[Room.Most]; int press = 0;
                 for (int t = 0; t < ride.Count; t++)
                 {
-                    seen[0] = ride[t]; seen[0].place = 1; if (t % 64 == off) { p.hands[0].holds = Power.Slippery; press++; } seen[0].press = press; seen[0].presses = Power.Slippery; p.Step(t, seen);
+                    seen[0] = ride[t]; seen[0].place = 1; if (t % 64 == off) { p.hands[0].holds = Power.Slippery; press++; } seen[0].press = press; seen[0].pressedAt = t; seen[0].presses = Power.Slippery; p.Step(t, seen);
                     foreach (var a in p.news) { if (a.deal == Deal.NoRoom) no++; if (a.deal != Deal.Used) continue; laid++; var trap = p.traps.OrderByDescending(x => x.id).First(); back = Mathf.Max(back, ride[t].along - way.Along(trap.at, -1, out _)); Look(trap); }
                     p.news.Clear();
                 }
@@ -182,25 +189,25 @@ public partial class QaProbe
             // Turbo Roll as in a race: 3 s of it, 18 s from one to the next, begun at eight different moments, so that it meets every part of the course. The same rides without it show what the pilot does wrong by itself.
             foreach (var s in new[] { pilot, skills[1] })
             {
-                int rolls = 0, notHome = 0; var drops = new int[2]; var where = new List<string>();
-                for (int o = 0; o < 8; o++) foreach (int k in new[] { 0, 1 }) { float from = 10 + o * 2.25f; var g = new TurboLog(); yield return TurboRide(g, s, 300 + o, false, false, t => t >= from && (t - from) % 18 < 3, k == 1 ? 1.25f : 1); drops[k] += g.near.Count; if (k == 1) { rolls += g.rolls; where.AddRange(g.near); if (g.home < 0) notHome++; } }
-                Check(L + $"Turbo Roll as in a race, {s.name} pilot: every ride gets home, extra falls in fewer than a quarter of them", notHome == 0 && rolls > 0 && (drops[1] - drops[0]) * 4 < rolls, $"{rolls} Turbo Rolls, {drops[1]} falls during them or within 3 s, {drops[0]} at the same moments without; {notHome} not home{(where.Count == 0 ? "" : "; " + string.Join(", ", where.GroupBy(x => x).OrderByDescending(x => x.Count()).Take(4).Select(x => $"{x.Count()} on {x.Key}")))}");
+                int rolls = 0, notHome = 0; float kept = 0, whole = 0, gained = 0; var home = new float[2]; var drops = new int[2]; var where = new List<string>();
+                for (int o = 0; o < 8; o++) foreach (int k in new[] { 0, 1 }) { float from = 10 + o * 2.25f; var g = new TurboLog(); yield return TurboRide(g, s, 300 + o, false, false, t => t >= from && (t - from) % 18 < 3, k == 1 ? 1.25f : 1); drops[k] += g.near.Count; home[k] = g.home; if (k == 1) { kept += g.eased; whole += g.turbo; if (home[0] >= 0 && home[1] >= 0) gained += home[0] - home[1]; rolls += g.rolls; where.AddRange(g.near); if (g.home < 0) notHome++; } }
+                Check(L + $"Turbo Roll as in a race, {s.name} pilot: every ride gets home, extra falls in fewer than a quarter of them", notHome == 0 && rolls > 0 && (drops[1] - drops[0]) * 4 < rolls, $"{rolls} Turbo Rolls, {drops[1]} falls during them or within 3 s, {drops[0]} at the same moments without; {notHome} not home; {100 * kept / Mathf.Max(.01f, whole):0} % of the extra speed left after easing, {gained / Mathf.Max(1, rolls):0.00} s won by each{(where.Count == 0 ? "" : "; " + string.Join(", ", where.GroupBy(x => x).OrderByDescending(x => x.Count()).Take(4).Select(x => $"{x.Count()} on {x.Key}")))}");
             }
 
             // 3. a rider behind with one Wind Blast after the other, as fast as the rules allow, at an average test pilot
-            int hits = 0, fell = 0, blows = (int)Num("QA_RACES", 6);
-            for (int k = 0; k < blows; k++)
+            int hits = 0, fell = 0, calm = 0, still = 0, blows = (int)Num("QA_RACES", 6); float hard = 0;
+            foreach (bool real in new[] { true, false }) for (int k = 0; k < blows; k++)                                            // the same again with gusts that push nobody: what this pilot falls by itself at the same places
             {
-                c = new Crowd(this, Cast(1), new[] { skills[1] }, 50 + k, null); yield return null; var x = c.r[0]; var p = new PowerReferee { rules = QaPowers.Usual(), course = way, dice = () => .5f }; p.Reset(p.rules); var seen = new Seen[Room.Most]; int press = 0, judged = -1, hitAt = -999; x.Happened += (e, _) => { if (e is RideEvent.Topple or RideEvent.Fall && c.tick - hitAt <= 96) { fell++; hitAt = -999; } };
+                c = new Crowd(this, Cast(1), new[] { skills[1] }, 50 + k, null); yield return null; var x = c.r[0]; var p = new PowerReferee { rules = QaPowers.Usual(), course = way, dice = () => .5f }; p.Reset(p.rules); var seen = new Seen[Room.Most]; int press = 0, judged = -1, hitAt = -999; x.Happened += (e, _) => { if (e is RideEvent.Topple or RideEvent.Fall && c.tick - hitAt <= 96) { if (real) fell++; else calm++; hitAt = -999; } };
                 while (c.home[0] < 0 && c.clock < 200)
                 {
                     c.Step(dt); if (c.tick == judged) continue; judged = c.tick; seen[0] = c.seen[0]; seen[0].place = 1; int then = Mathf.Max(0, judged - 24); trailOf.Add(c.seen[0]); seen[1] = trailOf[Mathf.Min(then, trailOf.Count - 1)]; seen[1].racing = seen[1].grounded = true; seen[1].toppled = seen[1].critical = false; seen[1].place = 2; seen[1].falls = 0;
-                    if (judged % 8 == 0) { p.hands[1].holds = Power.Wind; press++; } seen[1].press = press; seen[1].presses = Power.Wind; p.Step(judged, seen);
-                    foreach (var a in p.news) if (a.deal == Deal.Hit && a.to == 0) { hits++; hitAt = c.tick; x.Blow(a.way * p.rules.push); } p.news.Clear();
+                    if (judged % 8 == 0) { p.hands[1].holds = Power.Wind; press++; } seen[1].press = press; seen[1].pressedAt = judged; seen[1].presses = Power.Wind; p.Step(judged, seen);
+                    foreach (var a in p.news) if (a.deal == Deal.Hit && a.to == 0) { hitAt = c.tick; if (!real) { still++; continue; } hits++; hard += Mathf.Abs(a.way); x.Blow(Mathf.Sign(a.way) * p.rules.push, Mathf.Abs(a.way) / 100f); } p.news.Clear();
                 }
                 trailOf.Clear(); c.Clear();
             }
-            allHits += hits; allFalls += fell; Line(N($"{L}{hits} gusts in {blows} rides of an average test pilot, {fell} falls within 3 s ({100f * fell / Mathf.Max(1, hits):0} %)"));
+            allHits += hits; allFalls += fell; Line(N($"{L}{hits} gusts in {blows} rides of an average test pilot, {fell} falls within 3 s ({100f * fell / Mathf.Max(1, hits):0} %), strength {hard / Mathf.Max(1, hits):0} % on average; the same without a push: {calm} of {still} ({100f * calm / Mathf.Max(1, still):0} %)")); if (hits >= 20) Check(L + "gusts: the average pilot falls after at most 12 % of them, or hardly more often than without a push", fell <= .12f * hits || fell / (float)hits <= calm / (float)Mathf.Max(1, still) + .03f, $"{fell} of {hits}, without {calm} of {still}");
         }
         Check("a gust does not mean a fall (fewer than half, average test pilot)", allHits > 0 && allFalls * 2 < allHits, $"{allFalls} of {allHits}");
     }
@@ -208,7 +215,7 @@ public partial class QaProbe
 
     class TurboLog
     {
-        public float home = -1, air, ground, takeoff, flight; public int falls, rolls; public readonly Trail trail = new(); public readonly List<string> skipped = new(), doubts = new(), places = new(), near = new();
+        public float home = -1, air, ground, takeoff, flight; public float eased, turbo; public int falls, rolls; public readonly Trail trail = new(); public readonly List<string> skipped = new(), doubts = new(), places = new(), near = new();
         public string Where => places.Count == 0 ? "" : " (" + string.Join(", ", places.GroupBy(x => x).OrderByDescending(x => x.Count()).Take(3).Select(x => $"{x.Count()} on {x.Key}")) + ")";
     }
     /// One rider alone. on: is it turbo time? boost 1: the same ride without, but counted at the same moments. near: the decks it fell from in turbo time or within 3 s of it.
@@ -219,7 +226,7 @@ public partial class QaProbe
         x.Happened += (e, _) => { if (e is not (RideEvent.Topple or RideEvent.Fall)) return; g.places.Add(deck); if (c.clock - last <= 3) g.near.Add(deck); };
         while (c.home[0] < 0 && c.clock < 200)
         {
-            bool now = on(c.clock); if (now) last = c.clock; if (now && !rolling) g.rolls++; rolling = now; x.turbo = now ? boost : 1; was = x.speed; Vector3 at = x.transform.position; if (x.floor) deck = x.floor.name; c.Step(dt);
+            bool now = on(c.clock); if (now) last = c.clock; if (now && !rolling) g.rolls++; rolling = now; x.turbo = now ? boost : 1; x.ease = now && boost > 1 ? c.Ease(0) : 1; if (now) { g.eased += x.ease * dt; g.turbo += dt; } was = x.speed; Vector3 at = x.transform.position; if (x.floor) deck = x.floor.name; c.Step(dt);
             if (!x.grounded) { g.air = Mathf.Max(g.air, x.speed); if (!up) { g.takeoff = Mathf.Max(g.takeoff, was); left = at; } } else { g.ground = Mathf.Max(g.ground, x.speed); if (up && x.floor) { Vector3 d = x.transform.position - left; d.y = 0; if (x.falls == g.falls) g.flight = Mathf.Max(g.flight, d.magnitude); } }
             up = !x.grounded; if (x.grounded && x.floor) { int to = x.floor.index; if (!x.floor.shortcut && !cuts && to > from + 1) g.skipped.Add($"{from} to {to}"); from = to; } g.falls = x.falls;
             if (c.tick != fed) { fed = c.tick; var y = c.seen[0]; var d = g.trail.Feed(way, c.clock, y.at, y.deck, y.falls, c.clock, 1.25f); if (d != Doubt.None) g.doubts.Add(N($"{d} at {y.along:0} m")); }

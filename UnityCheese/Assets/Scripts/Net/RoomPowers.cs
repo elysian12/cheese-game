@@ -30,7 +30,7 @@ public partial class Room
         for (int i = 0; i < Most; i++)
         {
             var s = Table[i]; var l = RiderOf(i); seen[i] = default; if (s.how != Outcome.Racing || !l || l.Loaded != Ride || l.Finish != 0 || !l.Raw(out var m)) continue; var t = global::Race.TrailOf(i);
-            seen[i] = new Seen { racing = true, grounded = m.Is(Moment.Grounded), toppled = m.Is(Moment.Toppled), critical = Mathf.Abs(m.lean) >= .75f, at = t.Last, deck = t.Deck, along = t.along, yaw = m.yaw, speed = Mathf.Clamp(m.speed, 0, 20), falls = m.Falls, place = s.place, press = l.Press, presses = l.Presses };      // .75: RideSettings.criticalLean
+            seen[i] = new Seen { racing = true, grounded = m.Is(Moment.Grounded), toppled = m.Is(Moment.Toppled), critical = Mathf.Abs(m.lean) >= .75f, at = t.Last, deck = t.Deck, along = t.along, yaw = m.yaw, speed = Mathf.Clamp(m.speed, 0, 20), falls = m.Falls, place = s.place, press = l.Press, pressedAt = l.PressTick, presses = l.Presses };      // .75: RideSettings.criticalLean
         }
     }
 }

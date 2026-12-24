@@ -19,7 +19,7 @@ public class PowerFeel : MonoBehaviour
     static readonly Color Danger = new(1.5f, .28f, .06f), Friend = new(.62f, .95f, .50f), Hot = new(1, .74f, .20f), Mild = new(1, .90f, .56f);
     static readonly Color32 Melted = new(255, 198, 66, 255), Breeze = new(226, 244, 255, 200), Leaf = new(134, 171, 108, 255), Straw = new(239, 208, 142, 255), Pale = new(255, 248, 214, 230);
     const float Radius = .58f, Drop = .16f;                                       // the puddle's outline is bent around the .55 m that count; seconds in the air
-    Spot[] spots; Seat[] seats; int ride = -1, warm;
+    Spot[] spots; Seat[] seats; int ride = -1, warm; Power asked;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Boot() { var p = Resources.Load<PowerFeel>("PowerFeel"); if (p) DontDestroyOnLoad(Instantiate(p).gameObject); }
@@ -53,6 +53,7 @@ public class PowerFeel : MonoBehaviour
         var cam = Link.rider.cam; if (!cam) return; Vector3 eye = cam.transform.position; float dt = Mathf.Min(Time.deltaTime, .1f);
         if (warm > 0) { Warm(cam.transform); return; }
         for (int i = 0; i < seats.Length; i++) Ride(i, seats[i], eye, dt);
+        if (Chaos.Asked != asked) { asked = Chaos.Asked; if (asked == Power.Turbo && At(Chaos.Mine) is { } me) me.mouse.WindUp(); }                       // the mouse ducks at once; the rush comes with the referee's word
         Traps(dt, cam.transform);
     }
 
@@ -71,16 +72,17 @@ public class PowerFeel : MonoBehaviour
         if (!r) return;
         Vector3 at = r.transform.position; bool near = (eye - at - Vector3.up * .8f).sqrMagnitude < 2.2f * 2.2f;                     // like Puppet: nothing right in front of the lens
 
-        float shield = Chaos.ShieldLeft(line); s.open = Mathf.MoveTowards(s.open, shield > 0 ? 1 : 0, dt / (shield > 0 ? .34f : .26f)); s.hit = Mathf.Min(1, s.hit + dt / .5f);
+        var ask = line == Chaos.Mine ? Chaos.Asked : Power.None; const float Hint = .3f;                                             // pressed, not granted yet: a first shimmer on the own screen, which fades when the answer is no
+        float shield = Chaos.ShieldLeft(line); s.open = Mathf.MoveTowards(s.open, shield > 0 ? 1 : ask == Power.Shield ? Hint : 0, dt / (shield > 0 ? .34f : .26f)); s.hit = Mathf.Min(1, s.hit + dt / .5f);
         bool seen = s.open > 0 && !near; if (s.bubble.enabled != seen) s.bubble.enabled = seen;
         if (seen)
         {
-            float last = shield is > 0 and < 1 ? Controls.calm ? .75f : .72f + .28f * Mathf.Cos(shield * 5 * Mathf.PI) : 1, big = shield > 0 ? .86f + .14f * Soft(s.open) : 1 + (1 - s.open) * (Controls.calm ? .05f : .18f);       // the last second: two and a half slow blinks. The end: a little bigger, and gone
+            float last = shield is > 0 and < 1 ? Controls.calm ? .75f : .72f + .28f * Mathf.Cos(shield * 5 * Mathf.PI) : 1, big = shield > 0 || ask == Power.Shield ? .86f + .14f * Soft(s.open) : 1 + (1 - s.open) * (Controls.calm ? .05f : .18f);       // the last second: two and a half slow blinks. The end: a little bigger, and gone
             var t = s.bubble.transform; t.SetPositionAndRotation(at + Vector3.up * .40f, Quaternion.identity); t.localScale = new Vector3(1.72f, 2.2f, 1.9f) * big;
             s.skin.SetFloat(Open, s.open); s.skin.SetFloat(Glow, last * (Controls.plain ? .8f : 1)); s.skin.SetVector(HitAt, new Vector4(s.from.x, s.from.y, s.from.z, s.hit));
         }
 
-        bool turbo = Chaos.TurboLeft(line) > 0; s.turbo = Mathf.MoveTowards(s.turbo, turbo ? 1 : 0, dt / (turbo ? .15f : .45f)); s.mouse.boosting = turbo; s.fx.boost = turbo ? 1 : 0;
+        bool turbo = Chaos.TurboLeft(line) > 0; s.turbo = Mathf.MoveTowards(s.turbo, turbo ? 1 : ask == Power.Turbo ? Hint : 0, dt / (turbo || ask == Power.Turbo ? .15f : .45f)); s.mouse.boosting = turbo; s.fx.boost = turbo ? 1 : 0;
         seen = s.turbo > 0 && !near; if (s.rim.enabled != seen) s.rim.enabled = seen;
         if (seen) { var t = s.rim.transform; t.SetPositionAndRotation(r.wheel.position, r.leanPivot.rotation); t.localScale = r.leanPivot.localScale; s.glow.SetFloat(Glow, s.turbo); }
 
@@ -170,17 +172,17 @@ public class PowerFeel : MonoBehaviour
             }
             case Deal.Used:
             {
-                float loud = Near(a.from); Say(Cue.PowerUse, loud); if (gave) Haptics.Nudge(false); var s = At(a.from);
+                float loud = Near(a.from); bool said = gave && Chaos.Waiting; if (!said) Say(Cue.PowerUse, loud); if (gave) Haptics.Nudge(false); var s = At(a.from);
                 switch (a.power)
                 {
                     case Power.Slippery: Say(Cue.TrapDrop, loud); break;
                     case Power.Shield: Say(Cue.ShieldUp, loud); break;
-                    case Power.Turbo: Say(Cue.Turbo, loud); if (s != null) { s.mouse.WindUp(); s.fx.Kick(); } break;
+                    case Power.Turbo: Say(Cue.Turbo, loud); if (s != null) { if (!said) s.mouse.WindUp(); s.fx.Kick(); } break;
                     case Power.Wind: if (s != null) { s.mouse.Gift(); s.fx.Shine(s.rider.transform.position + s.rider.transform.forward * .6f + Vector3.up * .5f, 5, 1.4f); } break;
                 }
                 break;
             }
-            case Deal.NoTarget: case Deal.NoRoom: case Deal.Refused: if (gave || got) Sound.Play(Cue.PowerNo); break;
+            case Deal.NoTarget: case Deal.NoRoom: case Deal.Refused: if (gave && (a.deal != Deal.Refused || Chaos.Waiting)) Sound.Play(Cue.PowerNo); break;
             case Deal.Warned:
                 if (At(a.to) is { } w) { w.gusted = true; w.gustFrom = a.from; w.warn = w.blow = 0; if (At(a.from) is { } f) w.head = f.rider.transform.position; }
                 if (got) { Sound.Play(Cue.WindWarn); Haptics.Nudge(false); } break;

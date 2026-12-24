@@ -1,6 +1,8 @@
 using Fusion;
 using UnityEngine;
 
+/// What the next race of a quick match will be, as the host's game sees it. "Sure": settled, also by the draw after a tie; it stays so unless the start is called off.
+public enum Lean : byte { Open, Classic, Chaos, Even, SureClassic, SureChaos }
 public enum RoomState : byte { Lobby, Loading, Riding, Results }           // Results: a race is over, its table stands, and there is a vote for another one
 
 /// What everybody in a room shares: who sits where, which level, and when the ride starts. Only the host's game can write it (Photon refuses the others); when the host leaves, Photon hands it to somebody who is still there.
@@ -23,6 +25,8 @@ public partial class Room : NetworkBehaviour
     [Networked] public NetworkBool Race { get; set; }
     /// A race with powers. Only together with Race.
     [Networked] public NetworkBool Chaos { get; set; }
+    /// Only in quick match: what the pages may announce before the start.
+    [Networked] public Lean Lean { get; set; }
     /// The tick at which a race closes for those still riding, 0 while nobody has finished. In Results: the tick at which the vote ends.
     [Networked] public int Closes { get; set; }
     [Networked, Capacity(Most)] public NetworkArray<Standing> Table => default;
@@ -35,8 +39,8 @@ public partial class Room : NetworkBehaviour
     public PlayerRef At(int seat) => Places[seat];
     public int Seat(PlayerRef p) { for (int i = 0; i < Most; i++) if (Places[i] == p) return i; return -1; }
 
-    public override void Spawned() { DontDestroyOnLoad(gameObject); if (It && It != this && Mine) { Runner.Despawn(Object); return; } It = this; }
-    public override void Despawned(NetworkRunner runner, bool still) { if (It == this) It = null; }
+    public override void Spawned() { DontDestroyOnLoad(gameObject); if (It && It != this && It.Runner == Runner && Mine) { Runner.Despawn(Object); return; } It = this; }
+    public override void Despawned(NetworkRunner runner, bool still) { if (It != this) return; It = null; foreach (var r in FindObjectsByType<Room>()) if (r != this && r.Object && r.Object.IsValid) It = r; }          // after a change of host there can be two for a moment: the other one counts now
 
     /// Photon hands the room to the next host, but does not start running it there.
     public override void Render() { if (Mine && !Object.IsInSimulation) Runner.SetIsSimulated(Object, true); }
@@ -44,7 +48,7 @@ public partial class Room : NetworkBehaviour
     /// Runs only in the host's game.
     public override void FixedUpdateNetwork()
     {
-        if (It != this) return;
+        if (It != this) { if (It && It.Mine) Runner.Despawn(Object); return; }                 // two rooms in one: others may be looking at this one, which nobody runs
         for (int i = 0; i < Most; i++) if (Places[i] != PlayerRef.None && !Runner.IsPlayerValid(Places[i])) { Places.Set(i, PlayerRef.None); Riders &= (byte)~(1 << i); }
         foreach (var p in Runner.ActivePlayers) if (Seat(p) < 0) for (int i = 0; i < Seats; i++) if (Places[i] == PlayerRef.None) { Places.Set(i, p); break; }
         if (State == RoomState.Riding) for (int i = 0; i < Most; i++) if (Link.Of(Places[i]) is { } back && back.Loaded == Ride) Riders |= (byte)(1 << i);          // back after a lost connection: part of the ride again
@@ -68,7 +72,7 @@ public partial class Room : NetworkBehaviour
     public bool Begin()
     {
         if (!CanStart) return false; byte who = 0; for (int i = 0; i < Most; i++) if (Link.Of(Places[i]) is { } l && (!Net.Public || l.Ready && !l.Away)) who |= (byte)(1 << i);
-        Launch(who); return true;
+        if ((who & who - 1) == 0) return false; Launch(who); return true;                      // somebody has no seat yet: nobody races alone
     }
 
     void Launch(byte who)

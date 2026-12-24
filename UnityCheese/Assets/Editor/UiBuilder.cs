@@ -147,7 +147,7 @@ public static class UiBuilder
         var s = go.AddComponent<CanvasScaler>(); s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; s.referenceResolution = new Vector2(1280, 720); s.matchWidthOrHeight = 1;
         var ev = new GameObject("Events", typeof(EventSystem), typeof(StandaloneInputModule)); ev.transform.SetParent(go.transform); ev.GetComponent<EventSystem>().sendNavigationEvents = false; ev.GetComponent<EventSystem>().pixelDragThreshold = 14;
         var back = new List<UiButton>(); var r = go.transform;
-        ui.hud = TheHud(r); Menu(ui, r); Map(ui, r, back); Looks(ui, r, back); Victory(ui, r); Greeting(ui, r, back); Pause(ui, r); Settings(ui, r, back); Credits(ui, r, back); Dialog(ui, r); Friends(ui, r, back); Loading(ui, r); ui.back = back.ToArray();
+        ui.hud = TheHud(r); Menu(ui, r); Map(ui, r, back); Looks(ui, r, back); Victory(ui, r); Greeting(ui, r, back); Pause(ui, r); Settings(ui, r, back); Credits(ui, r, back); Dialog(ui, r); Friends(ui, r, back); TasksPage(ui, r, back); BadgesPage(ui, r, back); Celebration(r); Loading(ui, r); ui.back = back.ToArray();
         PrefabUtility.SaveAsPrefabAsset(go, "Assets/Resources/UI.prefab"); Object.DestroyImmediate(go);
     }
 
@@ -216,14 +216,23 @@ public static class UiBuilder
         }).ToArray(); return l;
     }
 
+    /// The coin balance: 150 x 48, hides itself while there is no economy.
+    static CoinCount CoinPlate(Transform parent, Vector2 at, float x, float y)
+    {
+        var t = Box(parent, "Coins", at, x, y, 150, 48); var c = t.gameObject.AddComponent<CoinCount>(); var p = Fill(t, "Plate"); c.plate = p.gameObject; Pic(p, "hud"); c.coin = Box(p, "Coin", West, 27, 1, 38, 38, Mid); Pic(c.coin, "coin"); c.number = Words(Fill(p, "Number", 50, 12, 2), "0", 26, Cream, true, wrap: false); Shrink(c.number, 18); return c;
+    }
+
     static void Menu(Ui ui, Transform root)
     {
         ui.menu = Page(root, "Menu", 10); var a = Safe(ui.menu); var b = Fill(a, "Body"); ui.menu.body = b;
         var sign = Box(b, "Logo", NW, 26, -14, 452, 174); if (brand.logo) { var i = sign.gameObject.AddComponent<Image>(); i.sprite = brand.logo; i.preserveAspect = true; i.raycastTarget = false; }
         else { Pic(sign, "sign"); var w = Words(Fill(sign, "Name", 24, 120, 8, 18), brand.title.Count(x => x == ' ') == 1 ? brand.title.Replace(' ', '\n') : brand.title, 78, Hex("#FFD23F"), true, line: true); w.lineSpacing = -46; Shrink(w, 30); var ch = Box(sign, "Cheese", East, -26, 6, 118, 118); Pic(ch, "cheese"); ch.localRotation = Quaternion.Euler(0, 0, 14); }
         Words(Box(b, "Tagline", NW, 26, -186, 452, 36), brand.tagline, 26, Cream, true, line: true);
-        ui.play = Press(b, "Play", "gold", "Play", "play", NW, 72, -234, 360, 112, 46); ui.play.label.rectTransform.offsetMin = new Vector2(74, 38); ui.where = Words(Fill(ui.play.transform, "Where", 74, 20, 62, 18), "Level 1", 22, Brown, false, wrap: false); Shrink(ui.where, 16);
-        ui.levels = Press(b, "Levels", "blue", "Level map", "map", NW, 72, -356, 360, 88, 34); ui.looks = Press(b, "Wardrobe", "green", "Wardrobe", "hanger", NW, 72, -454, 360, 80, 31); ui.options = Press(b, "Settings", "cream", "Settings", "gear", NW, 72, -544, 176, 80, 25); ui.about = Press(b, "Credits", "cream", "Credits", "heart", NW, 256, -544, 176, 80, 25);
+        UiButton Half(string name, string tone, string label, string icon, float x, float y, float h) { var p = Press(b, name, tone, label, icon, NW, x, y, 196, h, 25); p.icon.rectTransform.sizeDelta = new Vector2(38, 38); p.icon.rectTransform.anchoredPosition = new Vector2(33, 5); p.label.rectTransform.offsetMin = new Vector2(57, 10); p.label.rectTransform.offsetMax = new Vector2(-10, -5); p.label.lineSpacing = -34; return p; }
+        TMP_Text Sign(UiButton on) { var d = Box(on.transform, "New", NE, -4, -2, 38, 38, Mid); Pic(d, "new_dot"); var w = Words(Fill(d, "Number", 2, 2, 0, 2), "1", 22, Color.white, true, line: true, wrap: false); d.gameObject.SetActive(false); return w; }
+        ui.play = Press(b, "Play", "gold", "Play", "play", NW, 52, -234, 400, 112, 46); ui.play.label.rectTransform.offsetMin = new Vector2(74, 38); ui.where = Words(Fill(ui.play.transform, "Where", 74, 20, 62, 18), "Level 1", 22, Brown, false, wrap: false); Shrink(ui.where, 16);
+        ui.levels = Half("Levels", "blue", "Level map", "map", 52, -354, 90); ui.looks = Half("Wardrobe", "green", "Wardrobe", "hanger", 256, -354, 90); ui.daily = Half("Daily", "cream", "Daily\nchallenges", "task", 52, -450, 90); ui.medals = Half("Achievements", "cream", "Achievements", "badge", 256, -450, 90);
+        ui.options = Half("Settings", "cream", "Settings", "gear", 52, -548, 76); ui.about = Half("Credits", "cream", "Credits", "heart", 256, -548, 76); ui.dailyNew = Sign(ui.daily); ui.medalsNew = Sign(ui.medals); ui.coins = CoinPlate(b, NE, -164, -22);
         var st = Box(b, "Stars", NE, -22, -22, 132, 48); Pic(st, "hud"); Pic(Box(st, "Star", West, 8, 1, 38, 38), "star"); ui.total = Words(Fill(st, "Total", 46, 10, 2), "0/30", 26, Cream, true, wrap: false);
     }
 
@@ -249,19 +258,28 @@ public static class UiBuilder
 
     static void Looks(Ui ui, Transform root, List<UiButton> back)
     {
-        ui.wardrobe = Page(root, "Wardrobe", 13); var w = ui.wardrobe.gameObject.AddComponent<Wardrobe>(); var b = Box(Safe(ui.wardrobe), "Body", West, 14, -16, 524, 624); Pic(b, "panel", null, true); ui.wardrobe.body = b; Ribbon(b, "Wardrobe", -12, 340, out _, 42); back.Add(Disc(b, "Close", "red", "close", NE, 10, 10, 72));
-        int n = Cosmetics.All.Length; w.cards = new UiButton[n]; w.locks = new Image[n]; w.ticks = new Image[n]; w.plain = S("card"); w.chosen = S("card_on"); w.ready = S("btn_gold"); w.waiting = S("btn_grey");
-        foreach (var (slot, name, y) in new[] { (Cosmetics.Slot.Scarf, "Scarf", -52), (Cosmetics.Slot.Cheese, "Cheese", -218) })
+        ui.wardrobe = Page(root, "Wardrobe", 13); var w = ui.wardrobe.gameObject.AddComponent<Wardrobe>(); w.burst = Pic(Box(ui.wardrobe.transform, "Burst", Mid, 0, 0, 520, 520), "burst"); var a = Safe(ui.wardrobe);
+        var b = Box(a, "Body", West, 14, -16, 560, 624); Pic(b, "panel", null, true); ui.wardrobe.body = b; Ribbon(b, "Wardrobe", -12, 340, out _, 42); back.Add(Disc(b, "Close", "red", "close", NE, 10, 18, 72));
+        w.plain = S("card"); w.chosen = S("card_on"); w.ready = S("btn_gold"); w.waiting = S("btn_grey"); w.tabOn = S("tab_on"); w.tabOff = S("tab_off"); w.coin = S("coin"); w.check = S("i_check"); w.play = S("i_play"); w.hanger = S("i_hanger"); w.chips = new[] { S("chip_common"), S("chip_rare"), S("chip_epic") };
+        w.tabs = new[] { ("Scarves", "scarf"), ("Cheeses", "wheel"), ("Hats", "hat"), ("Trails", "trail") }.Select((x, i) =>
         {
-            Words(Box(b, name, NW, 40, y, 300, 34), name, 26, Brown, true, TextAlignmentOptions.Left, wrap: false); int k = 0;
-            for (int i = 0; i < n; i++)
-            {
-                var it = Cosmetics.All[i]; if (it.slot != slot) continue; var c = Blank(it.id, "card", 107, 126); c.sound = Cue.Toggle; c.transform.SetParent(b, false); Move(c, NW, 36 + k++ * 115, y - 34); w.cards[i] = c; Pic(Box(c.transform, "Picture", Mid, 0, 3, 96, 96), "look_" + it.id);
-                w.locks[i] = Pic(Box(c.transform, "Locked", NE, 4, 4, 42, 42), "round_grey"); Pic(Box(w.locks[i].transform, "Lock", Mid, 0, 3, 22, 22), "i_lock", Ink); w.ticks[i] = Pic(Box(c.transform, "Worn", NE, 4, 4, 42, 42), "round_green"); Pic(Box(w.ticks[i].transform, "Tick", Mid, 0, 3, 24, 24), "i_check", Cream);
-            }
+            var t = Blank("Tab" + x.Item1, "tab_off", 121, 70); t.sound = Cue.Toggle; t.transform.SetParent(b, false); Move(t, NW, 32 + i * 125, -54); t.icon = Pic(Box(t.transform, "Icon", Up, 0, -7, 30, 30), "i_" + x.Item2, Ink); t.label = Words(Box(t.transform, "Name", Low, 0, 6, 109, 28), x.Item1, 22, Ink, true, wrap: false); Shrink(t.label, 18); return t;
+        }).ToArray();
+        // the cards: Wardrobe lays them out, this is only what is on them
+        w.grid = new Rect(32, -130, 496, 286); int n = Cosmetics.All.Length; w.cards = new UiButton[n]; w.locks = new Image[n]; w.ticks = new Image[n]; w.feet = new Image[n]; w.signs = new Image[n]; w.states = new TMP_Text[n];
+        for (int i = 0; i < n; i++)
+        {
+            var it = Cosmetics.All[i]; var c = Blank(it.id, "card", 94, 140); c.sound = Cue.Toggle; c.transform.SetParent(b, false); Move(c, NW, 32, -130); w.cards[i] = c; Pic(Box(c.transform, "Picture", Up, 0, -6, 78, 78), "look_" + it.id).preserveAspect = true;
+            var chip = Box(c.transform, "Kind", Up, 0, -76, 84, 28); Pic(chip, "chip_" + it.rarity.ToString().ToLowerInvariant()); Words(Fill(chip, "Words", 4, 4, 0, 2), it.Free ? "Basic" : it.rarity.ToString(), 18, Cream, true, line: true, wrap: false);
+            var f = Box(c.transform, "State", Low, 0, 7, 84, 28); w.feet[i] = Pic(f, "pill"); w.signs[i] = Pic(Box(f, "Sign", West, 6, 0, 20, 20), "i_check"); w.states[i] = Words(Fill(f, "Words", 28, 6), "Owned", 19, Cream, true, wrap: false); Shrink(w.states[i], 16);
+            w.locks[i] = Pic(Box(c.transform, "Locked", NE, 4, 4, 36, 36), "round_grey"); Pic(Box(w.locks[i].transform, "Lock", Mid, 0, 3, 19, 19), "i_lock", Ink); w.ticks[i] = Pic(Box(c.transform, "Worn", NE, 4, 4, 36, 36), "round_green"); Pic(Box(w.ticks[i].transform, "Tick", Mid, 0, 3, 21, 21), "i_check", Cream);
         }
-        w.title = Words(Box(b, "Name", NW, 40, -384, 444, 52), "", 31, Ink, true, TextAlignmentOptions.Left, wrap: false); w.words = Words(Box(b, "About", NW, 40, -430, 444, 66), "", 23, Brown, false, TextAlignmentOptions.TopLeft); w.words.lineSpacing = -30;
-        w.watch = Press(b, "Watch", "gold", "Watch ad to unlock", "play", Low, 0, 32, 400, 88, 32);
+        w.title = Words(Box(b, "Name", NW, 36, -422, 366, 40), "", 31, Ink, true, TextAlignmentOptions.Left, wrap: false); Shrink(w.title, 24); var kind = Box(b, "Kind", NE, -34, -425, 112, 36); w.plate = Pic(kind, "chip_common"); w.rarity = Words(Fill(kind, "Words", 6, 6, 0, 3), "", 22, Cream, true, line: true, wrap: false);
+        w.words = Words(Box(b, "About", NW, 36, -462, 488, 58), "", 23, Brown, false, TextAlignmentOptions.TopLeft); w.words.lineSpacing = -30; Shrink(w.words, 20);
+        w.act = Press(b, "Act", "gold", "Unlock", "hanger", Low, 0, 22, 400, 80, 30); w.watch = Press(b, "Watch", "gold", "Watch ad to unlock", "play", Low, 0, 22, 400, 80, 30);
+        // the coins, beside the panel
+        w.purse = CoinPlate(a, NE, -22, -22); w.gift = Press(a, "Gift", "gold", "+50 for an ad", "play", NE, -22, -82, 262, 82, 25); w.gift.label.rectTransform.offsetMin = new Vector2(66, 32); w.left = Words(Fill(w.gift.transform, "Left", 66, 16, 42, 14), "", 20, Brown, false, wrap: false);
+        var no = Box(a, "Note", NE, -22, -172, 300, 78); Pic(no, "hud"); w.note = Words(Fill(no, "Words", 18, 18, 6, 8), "", 21, Cream); w.note.lineSpacing = -30; Shrink(w.note, 18); w.noteBox = no.gameObject;
     }
 
     static void Victory(Ui ui, Transform root)
@@ -269,9 +287,52 @@ public static class UiBuilder
         ui.victory = Page(root, "Victory", 12); var v = ui.victory.gameObject.AddComponent<Victory>(); var a = Safe(ui.victory); var b = Box(a, "Card", East, -14, -14, 356, 606); v.card = b.gameObject.AddComponent<CanvasGroup>(); ui.victory.body = null; Pic(b, "panel", null, true); b.anchoredPosition = new Vector2(0, -14); b.SetParent(Fill(a, "Edge", 0, 14), false);
         v.rays = Box(b, "Rays", Up, 0, -118, 250, 250, Mid); Pic(v.rays, "rays", new Color(1, .82f, .35f, .4f)); Ribbon(b, "Level complete!", -14, 384, out var h, 36); v.heading = h; v.title = Words(Box(b, "Level", Up, 0, -52, 290, 34), "", 24, Brown, true, wrap: false); Shrink(v.title, 16);
         v.slots = new Image[3]; v.stars = new Image[3]; for (int i = 0; i < 3; i++) { float s = i == 1 ? 108 : 86; var o = Box(b, "Slot" + (i + 1), Up, (i - 1) * 92, i == 1 ? -132 : -144, s, s, Mid); o.localRotation = Quaternion.Euler(0, 0, (1 - i) * 10); v.slots[i] = Pic(o, "star_off"); v.stars[i] = Pic(Fill(o, "Star"), "star"); }
-        TMP_Text Line(string icon, string name, float y) { var t = Box(b, name, Up, 0, y, 284, 46); Pic(t, "card"); Pic(Box(t, "Icon", West, 10, 0, 30, 30), "i_" + icon, Brown); Words(Fill(t, "Name", 50, 100), name, 23, Ink, false, TextAlignmentOptions.Left, wrap: false); return Words(Fill(t, "Value", 100, 14, 2), "", 27, Ink, true, TextAlignmentOptions.Right, wrap: false); }
-        v.time = Line("clock", "Time", -200); v.falls = Line("fall", "Falls", -252); v.best = Line("trophy", "Best", -304); var rec = Box(b, "Record", Up, 104, -188, 132, 42, Mid); Pic(rec, "btn_red"); var rt = Words(Fill(rec, "Words", 4, 4, 0, 6), "New best!", 20, Cream, true, line: true, wrap: false); v.record = rec.gameObject; rec.localRotation = Quaternion.Euler(0, 0, -5);
+        TMP_Text Line(string icon, string name, float y) { var t = Box(b, name, Up, 0, y, 284, 43); Pic(t, "card"); Pic(Box(t, "Icon", West, 10, 0, 30, 30), "i_" + icon, Brown); Words(Fill(t, "Name", 50, 100), name, 23, Ink, false, TextAlignmentOptions.Left, wrap: false); return Words(Fill(t, "Value", 100, 14, 2), "", 27, Ink, true, TextAlignmentOptions.Right, wrap: false); }
+        v.time = Line("clock", "Time", -194); v.falls = Line("fall", "Falls", -240); v.best = Line("trophy", "Best", -286);
+        var ha = Box(b, "Haul", Up, 0, -334, 292, 54); v.haul = ha.gameObject; Pic(ha, "card_on"); Pic(Box(ha, "Coin", West, 10, 1, 34, 34), "coin"); v.brought = Words(Box(ha, "Coins", West, 48, 1, 76, 46), "+0", 27, Ink, true, TextAlignmentOptions.Left, wrap: false); Shrink(v.brought, 20); v.reasons = Words(Fill(ha, "Why", 124, 10, 3, 3), "", 18, Ink, false, TextAlignmentOptions.Right, wrap: false); v.reasons.lineSpacing = -34; Shrink(v.reasons, 16);
+        v.coins = CoinPlate(a, NE, -402, -16); var rec = Box(b, "Record", Up, 104, -188, 132, 42, Mid); Pic(rec, "btn_red"); var rt = Words(Fill(rec, "Words", 4, 4, 0, 6), "New best!", 20, Cream, true, line: true, wrap: false); v.record = rec.gameObject; rec.localRotation = Quaternion.Euler(0, 0, -5);
         var g = Fill(b, "Buttons"); v.buttons = g.gameObject.AddComponent<CanvasGroup>(); v.next = Press(g, "Next", "gold", "Next level", "next", Low, 0, 122, 288, 92, 34); v.again = Press(g, "Again", "blue", "Replay", "restart", Low, -73, 34, 142, 80, 23); v.map = Press(g, "Map", "green", "Map", "map", Low, 73, 34, 142, 80, 23);
+    }
+
+    static RectTransform Bar(RectTransform t) { Pic(t, "bar"); var f = Fill(t, "Fill"); f.anchorMax = new Vector2(0, 1); f.pivot = West; f.sizeDelta = new Vector2(30, 0); f.anchoredPosition = Vector2.zero; Pic(f, "bar_fill"); return f; }
+
+    static void TasksPage(Ui ui, Transform root, List<UiButton> back)
+    {
+        ui.tasks = Page(root, "Tasks", 13, Dim); ui.tasks.widest = 940; var b = Panel(ui.tasks, 940, 560); var w = ui.tasks.gameObject.AddComponent<Tasks>(); Ribbon(b, "Daily challenges", -12, 400, out _, 40); back.Add(Disc(b, "Close", "red", "close", NE, 10, 10, 72)); w.coins = CoinPlate(b, NW, 38, -26); w.plain = S("task_card"); w.done = S("task_done");
+        w.icons = Directory.GetFiles(Pics, "i_*.png").OrderBy(f => f == Pics + "i_task.png" ? 0 : 1).ThenBy(f => f).Select(f => S(Path.GetFileNameWithoutExtension(f))).ToArray(); var row = Fill(b, "Cards", 30, 30, 88, 128); w.none = Words(Fill(row, "None"), "No challenges right now.\nEverything else is open.", 28, Brown);
+        w.cards = Enumerable.Range(0, 3).Select(i =>
+        {
+            var t = Fill(row, "Card" + (i + 1), 6, 6); t.anchorMin = new Vector2(i / 3f, 0); t.anchorMax = new Vector2((i + 1) / 3f, 1); var c = new Tasks.Card { all = t, back = Pic(t, "task_card") }; var d = Box(t, "Sign", Up, 0, -16, 76, 76); Pic(d, "round_blue"); c.icon = Pic(Box(d, "Icon", Mid, 0, 3, 42, 42), "i_task", Cream);
+            c.text = Words(Fill(t, "Text", 18, 18, 98, 178), "", 26, Ink, true); c.text.lineSpacing = -30; Shrink(c.text, 20); var br = Fill(t, "Bar", 24, 24); br.anchorMin = new Vector2(0, 1); br.offsetMin = new Vector2(24, -198); br.offsetMax = new Vector2(-24, -174); c.fill = Bar(br); c.count = Words(Box(t, "Count", Up, 0, -201, 200, 32), "", 23, Ink, true, wrap: false);
+            var o = Box(t, "Reward", Low, 0, 30, 200, 52); c.waits = o.gameObject; Pic(Box(o, "Coin", Mid, -30, 0, 44, 44), "coin"); c.reward = Words(Box(o, "Coins", Mid, 40, 0, 90, 50), "75", 32, Ink, true, TextAlignmentOptions.Left, wrap: false);
+            var k = Box(t, "Collected", Low, 0, 30, 220, 52); c.taken = k.gameObject; var g = Box(k, "Sign", West, 14, 0, 44, 44); Pic(g, "round_green"); Pic(Box(g, "Tick", Mid, 0, 3, 24, 24), "i_check", Cream); Words(Fill(k, "Words", 66, 0), "Collected", 26, Ink, true, TextAlignmentOptions.Left, wrap: false);
+            c.collect = Press(t, "Collect" + (i + 1), "gold", "Collect 75", "check", Low, 0, 18, 226, 80, 27); c.collect.sound = Cue.Toggle; c.collect.icon.sprite = S("coin"); c.collect.icon.color = Color.white; return c;
+        }).ToArray();
+        var cl = Box(b, "Time", Low, 0, 76, 360, 42); Pic(cl, "card"); Pic(Box(cl, "Clock", West, 16, 0, 26, 26), "i_clock", Brown); w.left = Words(Fill(cl, "Words", 48, 14, 0, 2), "", 23, Ink, true, wrap: false); Shrink(w.left, 18); Words(Box(b, "Kind", Low, 0, 36, 780, 34), "Miss a day? Nothing is lost. Finished ones are always paid.", 22, Brown, false, wrap: false);
+    }
+
+    static void BadgesPage(Ui ui, Transform root, List<UiButton> back)
+    {
+        ui.badges = Page(root, "Badges", 13, Dim); ui.badges.widest = 1000; var b = Panel(ui.badges, 1000, 592); var w = ui.badges.gameObject.AddComponent<Badges>(); Ribbon(b, "Achievements", -12, 380, out _, 42); back.Add(Disc(b, "Close", "red", "close", NE, 10, 10, 72)); w.plain = S("card"); w.chosen = S("card_on"); w.pictures = Achievements.All.Select(x => S(x.Icon)).ToArray();
+        var n = Box(b, "Total", NW, 38, -26, 150, 40); Pic(n, "hud"); Pic(Box(n, "Icon", West, 12, 1, 26, 26), "i_badge", Cream); w.total = Words(Fill(n, "Words", 44, 10, 0, 2), "0 of 12", 23, Cream, true, wrap: false); Shrink(w.total, 18);
+        w.cells = Achievements.All.Select((x, i) =>
+        {
+            var c = Blank("Badge_" + x.id, "card", 124, 152); c.sound = Cue.Toggle; c.transform.SetParent(b, false); Move(c, NW, 36 + i % 4 * 131, -76 - i / 4 * 159); var o = new Badges.Cell { button = c, picture = Pic(Box(c.transform, "Picture", Up, 0, -8, 104, 104), "badge_off"), state = Words(Box(c.transform, "State", Low, 0, 9, 112, 28), "", 20, Ink, true, wrap: false) }; Shrink(o.state, 16);
+            var k = Box(c.transform, "Tick", NE, 3, -76, 36, 36); Pic(k, "round_green"); Pic(Box(k, "Mark", Mid, 0, 2, 20, 20), "i_check", Cream); o.tick = k.gameObject; var f = Box(c.transform, "New", NE, 4, 4, 52, 32); Pic(f, "btn_red"); Words(Fill(f, "Words", 2, 2, 0, 5), "New", 17, Cream, true, line: true, wrap: false); o.fresh = f.gameObject; return o;
+        }).ToArray();
+        var d = Fill(b, "Chosen", 576, 30, 76, 44); var ry = Box(d, "Rays", Up, 0, 6, 250, 250); w.rays = Pic(ry, "burst", new Color(1, .82f, .35f, .55f)); ry.pivot = Mid; ry.anchoredPosition = new Vector2(0, -112); w.big = Pic(Box(d, "Picture", Up, 0, -14, 196, 196), "badge_off");
+        w.title = Words(Fill(d, "Name", 0, 0, 226), "", 31, Ink, true); w.title.rectTransform.anchorMin = new Vector2(0, 1); w.title.rectTransform.offsetMin = new Vector2(0, -302); w.title.lineSpacing = -34; Shrink(w.title, 22); w.about = Words(Fill(d, "About"), "", 24, Brown); w.about.rectTransform.anchorMin = new Vector2(0, 1); w.about.rectTransform.offsetMin = new Vector2(4, -376); w.about.rectTransform.offsetMax = new Vector2(-4, -304); w.about.lineSpacing = -30; Shrink(w.about, 18);
+        var br = Fill(d, "Bar"); br.anchorMin = new Vector2(0, 1); br.offsetMin = new Vector2(10, -414); br.offsetMax = new Vector2(-10, -390); w.bar = br.gameObject; w.fill = Bar(br); w.state = Words(Box(d, "State", Up, 0, -420, 200, 36), "", 25, Ink, true, wrap: false); var tk = Box(d, "Tick", Up, 0, -378, 42, 42); Pic(tk, "round_green"); Pic(Box(tk, "Mark", Mid, 0, 2, 24, 24), "i_check", Cream); w.tick = tk.gameObject;
+    }
+
+    /// Flying coins, and the news about badges and challenges: over the pages, never touchable.
+    static void Celebration(Transform root)
+    {
+        var r = Layer(root, "CoinRain", 43, false); var rain = r.gameObject.AddComponent<CoinRain>(); rain.canvas = r; rain.coins = Enumerable.Range(0, 10).Select(i => Pic(Box(r.transform, "Coin" + (i + 1), Mid, 0, 0, 40, 40), "coin")).ToArray();
+        var c = Layer(root, "Toast", 44, false); var t = c.gameObject.AddComponent<Toast>(); t.canvas = c; t.Pictures(S("round_blue"), S("coins")); var a = Safe(c);
+        var s = Box(a, "Small", NW, 14, -84, 340, 46); t.small = s.gameObject.AddComponent<CanvasGroup>(); t.small.blocksRaycasts = false; Pic(s, "hud"); var d = Box(s, "Sign", West, 8, 0, 36, 36); Pic(d, "round_cream"); t.smallPicture = Pic(Fill(d, "Picture"), "i_task"); t.smallWords = Words(Fill(s, "Words", 52, 12, 0, 2), "", 21, Cream, true, TextAlignmentOptions.Left, wrap: false); Shrink(t.smallWords, 16);
+        var p = Box(a, "Big", NW, 0, 0, 430, 140, Mid); t.plate = p; t.big = p.gameObject.AddComponent<CanvasGroup>(); t.big.blocksRaycasts = false; t.burst = Pic(Box(p, "Burst", West, 72, 6, 216, 216, Mid), "burst", new Color(1, .82f, .35f, .9f)); Pic(Fill(p, "Back"), "bubble"); t.picture = Pic(Box(p, "Picture", West, 72, 8, 126, 126, Mid), "badge_off"); t.sign = Pic(Box(t.picture.transform, "Icon", Mid, 0, 5, 68, 68), "i_task", Cream);
+        t.head = Words(Box(p, "Head", NW, 146, -13, 268, 28), "", 21, Brown, true, TextAlignmentOptions.Left, wrap: false); t.title = Words(Box(p, "Title", NW, 146, -36, 268, 38), "", 30, Ink, true, TextAlignmentOptions.Left, wrap: false); Shrink(t.title, 20); t.about = Words(Box(p, "About", NW, 146, -72, 264, 44), "", 20, Brown, false, TextAlignmentOptions.TopLeft); t.about.lineSpacing = -34; Shrink(t.about, 16);
     }
 
     static RectTransform Panel(UiScreen p, float w, float h) { var a = Safe(p); var b = Box(a, "Body", Mid, 0, -8, w, h); Pic(b, "panel", null, true); p.body = b; return b; }
@@ -318,7 +379,7 @@ public static class UiBuilder
 
     static void Dialog(Ui ui, Transform root)
     {
-        ui.dialog = Page(root, "Dialog", 40, Dim); ui.dialog.overlay = true; var b = Panel(ui.dialog, 540, 300); ui.question = Words(Box(b, "Question", Up, 0, -44, 440, 56), "", 38, Ink, true, wrap: false); Shrink(ui.question, 24); ui.detail = Words(Box(b, "Detail", Up, 0, -100, 440, 50), "", 26, Brown); ui.yes = Press(b, "Yes", "red", "Yes", null, Low, -112, 38, 210, 86, 30); ui.no = Press(b, "No", "gold", "No", null, Low, 112, 38, 210, 86, 30);
+        ui.red = S("btn_red"); ui.gold = S("btn_gold"); ui.green = S("btn_green"); ui.cream = S("btn_cream"); ui.dialog = Page(root, "Dialog", 40, Dim); ui.dialog.overlay = true; var b = Panel(ui.dialog, 540, 300); ui.question = Words(Box(b, "Question", Up, 0, -44, 440, 56), "", 38, Ink, true, wrap: false); Shrink(ui.question, 24); ui.detail = Words(Box(b, "Detail", Up, 0, -100, 440, 50), "", 26, Brown); ui.yes = Press(b, "Yes", "red", "Yes", null, Low, -112, 38, 210, 86, 30); ui.no = Press(b, "No", "gold", "No", null, Low, 112, 38, 210, 86, 30);
     }
 
     // ---------- playing with friends ----------

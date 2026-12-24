@@ -12,7 +12,7 @@ using UnityEngine.SceneManagement;
 public partial class QaProbe
 {
     IEnumerator NetChaos() { StartCoroutine(Powers14()); if (Env("QA_ROLE") == "host" && Env("QA_CHAOS") != "0") StartCoroutine(Choose14()); yield return NetRace(); }
-    IEnumerator NetWish() { Net.Wish = (byte)EnvF("QA_WISH"); Line($"wish|{Net.Wish}"); StartCoroutine(Powers14()); yield return NetQuick(); }
+    IEnumerator NetWish() { Net.Wish = (byte)EnvF("QA_WISH"); Line($"wish|{Net.Wish}"); StartCoroutine(Announced()); if (Env("QA_NOCHAOS") == "1") StartCoroutine(NoChaos()); StartCoroutine(Powers14()); yield return NetQuick(); }
     /// The host's tap on Cheese Chaos, right after the race has been chosen.
     IEnumerator Choose14() { while (true) { if (Room.It && Room.It.Mine && Room.It.State == RoomState.Lobby && Room.It.Race && !Room.It.Chaos) Room.It.Compete(true, true); yield return null; } }
 

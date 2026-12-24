@@ -53,6 +53,8 @@ public static class UiArt
             var m = rider.GetComponent<MouseAnimator>().mouse; var day = sun.transform.rotation; var neck = m.TransformPoint(0, .33f, .08f);
             foreach (var it in Cosmetics.All)
             {
+                if (it.slot == Cosmetics.Slot.Trail || it.id == "hat_none") continue;                      // painted by Tools/make_looks.py
+                if (it.slot == Cosmetics.Slot.Hat) { m.gameObject.SetActive(true); rider.wheel.gameObject.SetActive(false); Cosmetics.Dress(rider); Cosmetics.Show(rider, it); sun.transform.rotation = day; Take("look_" + it.id, rider.gameObject, new Vector3(.35f, .22f, 1), 192, 192, 1, new Bounds(m.TransformPoint(0, .60f, .02f), new Vector3(.62f, .62f, .1f)), true); continue; }
                 bool scarf = it.slot == Cosmetics.Slot.Scarf; m.gameObject.SetActive(scarf); rider.wheel.gameObject.SetActive(!scarf); Cosmetics.Show(rider, it); sun.transform.rotation = scarf ? day : Quaternion.LookRotation(new Vector3(-1, -.45f, .35f));
                 if (scarf) Take("look_" + it.id, rider.gameObject, new Vector3(.35f, .1f, 1), 192, 192, 1, new Bounds(neck, new Vector3(.5f, .5f, .1f)), true); else Take("look_" + it.id, rider.gameObject, new Vector3(1, 0, .02f), 192, 192);
             }

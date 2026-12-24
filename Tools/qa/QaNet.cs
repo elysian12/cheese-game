@@ -20,7 +20,7 @@ public partial class QaProbe
     static void Fair() => Rain(EnvF("QA_DELAY"), EnvF("QA_JITTER"), EnvF("QA_LOSS"));
 
     IEnumerator Wait(Func<bool> ok, float seconds, string what) { float t = Time.realtimeSinceStartup + seconds; while (!ok() && Time.realtimeSinceStartup < t) yield return null; Check(what, ok(), $"{seconds - (t - Time.realtimeSinceStartup):0.00} s"); }
-    static void Clothes() { foreach (var id in Name switch { "Leo" => "scarf_sky,cheese_blue", "Ana" => "scarf_meadow,cheese_wax", "Tom" => "scarf_cherry,cheese_blue", _ => "scarf_cherry,cheese_golden" } is var w ? w.Split(',') : null) { var i = Cosmetics.All.First(x => x.id == id); Cosmetics.Grant(i); Cosmetics.Wear(i); } }
+    static void Clothes() { foreach (var id in Name switch { "Leo" => "scarf_sky,cheese_blue,hat_straw,trail_petals", "Ana" => "scarf_meadow,cheese_wax,hat_crown,trail_none", "Tom" => "scarf_cherry,cheese_blue,hat_none,trail_stars", _ => "scarf_cherry,cheese_golden,hat_none,trail_none" } is var w ? w.Split(',') : null) { var i = Cosmetics.All.First(x => x.id == id); Cosmetics.Grant(i); Cosmetics.Wear(i); } }
     static void Bot(CheeseRider r) { var b = r.gameObject.AddComponent<AutoPlay>(); b.benchmark = true; b.side = Name switch { "Mia" => -.5f, "Leo" => .5f, "Ana" => -1.1f, "Tom" => 1.1f, _ => 0 }; }
     static string trouble = "";
 

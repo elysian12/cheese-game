@@ -30,7 +30,9 @@ On a phone there are three control schemes, chosen at the first start and under 
 
 **Settings** (main menu or pause) also has sensitivity, dead zone, button visibility, left-handed layout, vibration, graphics quality, 30 or 60 fps, reduced motion, reduced effects and volumes.
 
-Finishing a level opens the next one. Up to three stars (for finishing, for two falls at most, for the time) are only for show. Best times, stars and settings are saved on the device.
+Finishing a level opens the next one. Up to three stars (for finishing, for two falls at most, for the time) are earned on every level. Best times, stars and settings are saved on the device.
+
+**Cheese Coins** come from riding alone: finishing levels, new stars, three daily challenges and, if you like, a rewarded ad. They unlock scarves, cheeses, hats and trails in the **Wardrobe**, where everything can be tried on first. Looks never change the ride. There are also twelve **achievements** with badges. Nothing costs real money, and coins live only on the device.
 
 | Level | New skill |
 |---|---|

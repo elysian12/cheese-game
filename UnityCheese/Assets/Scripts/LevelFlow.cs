@@ -11,7 +11,7 @@ public class LevelFlow : MonoBehaviour
     public CheeseRider rider;
 
     /// How the last ride went.
-    public struct Result { public LevelData level; public float time, best; public int falls, stars; public bool record, first, last; }
+    public struct Result { public LevelData level; public float time, best; public int falls, stars; public bool record, first, last; public Wallet.Haul haul; }
     public static Result result;
 
     public static bool automated;                    // bots and tests: no countdown, nothing saved, no pages
@@ -39,7 +39,7 @@ public class LevelFlow : MonoBehaviour
         rider.Happened += OnRide; if (Ui.It) { Ui.Clear(true); Ui.It.hud.Bind(rider, level); if (!together) rider.gameObject.AddComponent<Coach>(); }
         shared = together; together = false; if (shared) { rider.hold = true; if (Net.Riding) Net.It.Enter(this); return; }                               // together: Net runs the ride
         if (automated) return;
-        Cosmetics.Dress(rider); Progress.Last = level.Scene; AnalyticsService.LevelStarted(level.number); if (AdPlacementManager.It) AdPlacementManager.It.LevelStarted(level.number);
+        Challenges.Began(); Save.Flush(); Cosmetics.Dress(rider); Progress.Last = level.Scene; AnalyticsService.LevelStarted(level.number); if (AdPlacementManager.It) AdPlacementManager.It.LevelStarted(level.number);
         if (!counted) StartCoroutine(Countdown());
     }
 
@@ -54,7 +54,7 @@ public class LevelFlow : MonoBehaviour
     public static void Pause()
     {
         if (!It || automated || It.panel || Curtain.Busy || It.rider.finished) return;
-        It.panel = true; if (!Net.Riding) It.rider.hold = true; Sound.Play(Cue.Click); if (Ui.It) Ui.Show(Ui.It.pause);
+        It.panel = true; Challenges.Keep(); if (!Net.Riding) It.rider.hold = true; Sound.Play(Cue.Click); if (Ui.It) Ui.Show(Ui.It.pause);
     }
 
     public static void Resume()
@@ -69,11 +69,13 @@ public class LevelFlow : MonoBehaviour
 
     void OnRide(RideEvent what, float amount)
     {
-        if (what != RideEvent.Finish || Net.Riding || shared) return;                           // what is ridden together does not count for the stars
-        float was = Progress.Best(level); bool opens = HasNext && !Progress.Open(catalog, Index + 1);
+        if (Net.Riding || shared) return;                                                       // what is ridden together does not count: no stars, no coins, no tasks
+        if (!automated) Challenges.Saw(what, rider.floor); if (what != RideEvent.Finish) return;
+        float was = Progress.Best(level); int had = Progress.Stars(level); bool opens = HasNext && !Progress.Open(catalog, Index + 1);
         result = new Result { level = level, time = rider.runTime, falls = rider.falls, stars = Progress.Rate(level, rider.runTime, rider.falls), first = was <= 0, last = !HasNext };
         if (automated) return;
         result.record = Progress.Finish(level, rider.runTime, rider.falls); result.best = Progress.Best(level); AnalyticsService.LevelCompleted(level.number, result.time, result.falls, result.stars); if (AdPlacementManager.It) AdPlacementManager.It.LevelFinished();
+        Save.Commit(() => { result.haul = Wallet.Finished(result, had); Challenges.Finished(result, was); });      // coins, tasks and badges in one write
         if (Ui.It) { Ui.Show(Ui.It.victory); Ui.It.victory.GetComponent<Victory>().Celebrate(result, opens); }
     }
 
@@ -95,7 +97,7 @@ public class LevelFlow : MonoBehaviour
     public static void Ride(int i) { var c = Ui.It.catalog; if (i < 0 || i >= c.levels.Length) return; together = true; Load(c.levels[i].Scene, $"{i + 1}. {c.levels[i].title}"); }
     public static void ToRoom() { MenuStage.toRoom = true; Load("Menu", Net.Searching || Net.Public ? "Looking for riders" : Net.In ? "Back to the room" : "Sky Meadows"); }
 
-    static void GiveUp(string how) { if (It && !automated && !It.shared && !It.rider.finished) AnalyticsService.LevelAbandoned(It.level.number, It.rider.runTime, It.rider.falls, how); }
+    static void GiveUp(string how) { Challenges.Keep(); if (It && !automated && !It.shared && !It.rider.finished) AnalyticsService.LevelAbandoned(It.level.number, It.rider.runTime, It.rider.falls, how); }
     /// After a finished ride there may be an ad first. After any other there never is.
     static void Leave(Action go) { if (It && !automated && !It.shared && It.rider.finished && AdPlacementManager.It) AdPlacementManager.It.Between(It.level.number, go); else go(); }
 

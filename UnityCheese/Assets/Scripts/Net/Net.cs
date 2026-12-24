@@ -19,7 +19,7 @@ public partial class Net : MonoBehaviour
     public static string Code { get; private set; } = "";
     public static bool In => Now is Phase.In or Phase.Back;
     /// Only games that ride alike may meet: count this up whenever levels, physics or messages change.
-    public const string Version = "14";
+    public const string Version = "15";
     const float Retry = 25;                                                                  // seconds the game keeps looking for a lost room
 
     /// Why it did not work, in the player's words, and in one word for the statistics.
@@ -120,12 +120,15 @@ public partial class Net : MonoBehaviour
         Tock(); Hunt(); if (Now != Phase.In || !runner || !runner.IsRunning) return;
         // the host's game brings the room object, and brings it again if it ever got lost
         if (!Room.It && runner.IsSharedModeMasterClient) { orphan += Time.unscaledDeltaTime; if (orphan > (Link.All.Count > 1 ? 1.5f : 0)) { orphan = -5; int seats = Mathf.Clamp(runner.SessionInfo.MaxPlayers, 2, Room.Most); runner.Spawn(Resources.Load<GameObject>("Net/Room"), flags: NetworkSpawnFlags.SharedModeStateAuthMasterClient | NetworkSpawnFlags.DontDestroyOnLoad, onBeforeSpawned: (_, o) => { var x = o.GetComponent<Room>(); x.Seats = (byte)seats; x.Race = Public || race; x.Chaos = x.Race && chaos; Restore(x); }); } } else if (Room.It) orphan = 0;
-        if (Room.It) { level = Room.It.Level; wanted = Room.It.Seats; race = Room.It.Race; chaos = Room.It.Chaos; if (!Room.It.Mine && Link.Of(Room.It.Host) is { } h && h.Silent > 6 && Time.unscaledTime > ask) { ask = Time.unscaledTime + 3; runner.RequestMasterClientReassign(); } }              // the host's phone is in a pocket: somebody else keeps the room going
+        if (Room.It) { level = Room.It.Level; wanted = Room.It.Seats; race = Room.It.Race; chaos = Room.It.Chaos; }
+        // The host's phone is in a pocket, or its game has not shown itself at all, not even with a room: somebody else keeps the room going. Photon agrees only once nothing has come from the host for 5 seconds.
+        var h = Link.Of(runner.GetMasterClient()); bool led = runner.IsSharedModeMasterClient || Room.It && Room.It.Mine; mute = led || h ? 0 : mute + Mathf.Min(Time.unscaledDeltaTime, .5f);
+        if (!led && (h ? h.Silent > 6 : mute > 6) && Time.unscaledTime > ask) { ask = Time.unscaledTime + 3; runner.RequestMasterClientReassign(); }
         foreach (var l in Link.All) if (l != Link.Mine && !known.ContainsKey(l) && l.Name != "Rider") { known[l] = l.Name; if (Time.realtimeSinceStartup > quiet) Said?.Invoke($"{l.Name} is here"); }
         foreach (var k in known.Keys.Where(k => !k).ToArray()) { if (Time.realtimeSinceStartup > quiet) Said?.Invoke($"{known[k]} left"); known.Remove(k); }
         Follow();
     }
-    float ask;
+    float ask, mute;
 
     static Trouble Explain(ShutdownReason r, bool joining, bool opening = false)
     {

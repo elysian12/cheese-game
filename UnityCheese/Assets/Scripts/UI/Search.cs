@@ -28,18 +28,22 @@ public class Search : MonoBehaviour
     void Draw()
     {
         int found = Net.Found, begin = Net.StartsIn < 0 ? -1 : Mathf.CeilToInt(Net.StartsIn); if (found > 1 || begin >= 0) nobody = false; bool idle = Idle, asks = nobody || idle;
-        bool choice = Net.ChaosQuick, set = Room.It && Room.It.State != RoomState.Lobby; RaceList.Show(wishRow.gameObject, choice); float high = choice ? 650 : 572; if (page.body.sizeDelta.y != high) page.body.sizeDelta = new Vector2(page.body.sizeDelta.x, high);
-        if (choice) for (int i = 0; i < wishes.Length; i++) { var s = i == Net.Wish ? on : off; if (wishes[i].image.sprite != s) wishes[i].image.sprite = s; wishes[i].interactable = !set; }
+        var lean = Room.It && found > 1 && !idle ? Room.It.Lean : Lean.Open; bool choice = Net.ChaosQuick, set = Room.It && Room.It.State != RoomState.Lobby; RaceList.Show(wishRow.gameObject, choice); float high = choice ? 650 : 572; if (page.body.sizeDelta.y != high) page.body.sizeDelta = new Vector2(page.body.sizeDelta.x, high);
+        if (choice) for (int i = 0; i < wishes.Length; i++) { var s = i == Net.Wish ? on : off; if (wishes[i].image.sprite != s) wishes[i].image.sprite = s; wishes[i].interactable = !set && lean < Lean.SureClassic; }
         if (begin >= 0) { if (begin != starts) heading.text = $"Starting in {begin}"; } else RaceList.Write(heading, idle ? "Another race?" : nobody ? "Nobody is here right now" : !Net.Searching ? "Here we go!" : found > 1 ? "Looking for more riders..." : "Looking for riders..."); starts = begin;
-        RaceList.Write(detail, idle ? "Press the button when you want to ride again." : nobody ? "Keep looking, or try again a little later." : set && !Net.Searching ? Room.It.Chaos ? "This one is Cheese Chaos!" : "This one is a Classic Race!" : choice && found > 1 ? Lead() : begin >= 0 ? "Get your cheese ready!" : found > 1 ? "The race starts when everybody is ready." : "It takes two to start a race.");
+        RaceList.Write(detail, idle ? "Press the button when you want to ride again." : nobody ? "Keep looking, or try again a little later." : set && !Net.Searching ? Room.It.Chaos ? "This one is Cheese Chaos!" : "This one is a Classic Race!" : Lead(lean, choice) is { } lead ? lead : begin >= 0 ? "Get your cheese ready!" : found > 1 ? "The race starts when everybody is ready." : "It takes two to start a race.");
         RaceList.Show(cancel.gameObject, !asks); RaceList.Show(keep.gameObject, asks); RaceList.Show(stop.gameObject, asks); keep.Say(idle ? "New match" : "Keep looking");
         int now = (int)Net.Searched; if (now != seconds) { seconds = now; clock.SetText("{0}:{1:00}", (float)(now / 60), (float)(now % 60)); }
         var q = Net.Quality; if (q != drawn) { drawn = q; int n = q switch { Net.Line.Good => 3, Net.Line.Fair => 2, Net.Line.Poor => 1, _ => 0 }; for (int i = 0; i < bars.Length; i++) bars[i].color = i < n ? new Color32(62, 132, 44, 255) : new Color32(217, 182, 124, 255); line.text = q switch { Net.Line.Good => "Good connection", Net.Line.Fair => "Fair connection", Net.Line.Poor => "Slow connection", _ => "Checking..." }; }
         if (Link.All.Count > 0) Seats(false);                                                            // between two rooms the list is empty for a moment
     }
 
-    /// What it is going to be, as the riders stand now.
-    static string Lead() { var (a, b) = Net.Wishes; return a > b ? "It looks like a Classic Race. Most riders want it." : b > a ? "It looks like Cheese Chaos. Most riders want it." : a > 0 ? "It is even between the two. Luck decides." : "Classic Race or Cheese Chaos? Luck decides."; }
+    /// Only what the host's game says: it decides. choice: this game knows Cheese Chaos; without it a Classic Race is nothing to talk about.
+    static string Lead(Lean l, bool choice) => l switch
+    {
+        Lean.SureChaos => "It will be Cheese Chaos!", Lean.Chaos => "So far Cheese Chaos. Most riders want it.", Lean.Even => "It is even between the two. A draw decides.",
+        Lean.SureClassic when choice => "It will be a Classic Race.", Lean.Classic when choice => "So far a Classic Race. Most riders want it.", _ => null
+    };
 
     void Seats(bool clear)
     {

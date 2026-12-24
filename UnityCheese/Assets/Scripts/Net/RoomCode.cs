@@ -12,6 +12,8 @@ public static class RoomCode
 
     public static bool Knows(string region) => Array.IndexOf(regions, region) >= 0;
     public static string Make(string region) => Letters[Array.IndexOf(regions, region)] + new string(Enumerable.Range(1, Length - 1).Select(_ => Letters[UnityEngine.Random.Range(0, Letters.Length)]).ToArray());
+    /// Where everybody goes whose room does not work: worked out from its code alone, so they meet again.
+    public static string After(string code) => code[..^1] + Letters[(Letters.IndexOf(code[^1]) + 1) % Letters.Length];
     /// Null: there is no such code.
     public static string Region(string code) { if (code == null || code.Length != Length || code.Any(c => Letters.IndexOf(c) < 0)) return null; int i = Letters.IndexOf(code[0]); return i < regions.Length ? regions[i] : null; }
     /// What can be used of something typed or pasted: "Join me: b7k-2mq" is no code, "b7k 2mq" is.

@@ -8,10 +8,10 @@ public class Ui : MonoBehaviour
 {
     public static Ui It { get; private set; }
     public Brand brand; public LevelCatalog catalog;
-    public UiScreen menu, map, wardrobe, settings, credits, pause, victory, welcome, dialog;
+    public UiScreen menu, map, wardrobe, settings, credits, pause, victory, welcome, dialog, tasks, badges;
     public Hud hud; public Curtain curtain; public Rooms rooms;
-    [Header("Dialog")] public TMP_Text question, detail; public UiButton yes, no;
-    [Header("Main menu")] public UiButton play, levels, looks, options, about; public TMP_Text where, total;
+    [Header("Dialog")] public TMP_Text question, detail; public UiButton yes, no; public Sprite red, gold, green, cream;
+    [Header("Main menu")] public UiButton play, levels, looks, options, about, daily, medals; public TMP_Text where, total, dailyNew, medalsNew; public CoinCount coins;
     [Header("Pause")] public UiButton resume, restart, tune, leave; public TMP_Text place, paused;
     [Header("Closes a page")] public UiButton[] back;
 
@@ -23,16 +23,24 @@ public class Ui : MonoBehaviour
 
     void Start()
     {
-        play.onClick.AddListener(Play); levels.onClick.AddListener(() => Show(map)); looks.onClick.AddListener(() => Show(wardrobe)); options.onClick.AddListener(() => Show(settings)); about.onClick.AddListener(() => Show(credits));
+        play.onClick.AddListener(Play); levels.onClick.AddListener(() => Show(map)); looks.onClick.AddListener(() => Show(wardrobe)); options.onClick.AddListener(() => Show(settings)); about.onClick.AddListener(() => Show(credits)); daily.onClick.AddListener(() => Show(tasks)); medals.onClick.AddListener(() => Show(badges));
         resume.onClick.AddListener(LevelFlow.Resume); restart.onClick.AddListener(() => { if (Net.Riding) { rooms.AskEnd(); } else LevelFlow.Restart(); }); tune.onClick.AddListener(() => Show(settings)); leave.onClick.AddListener(() => { if (Net.Riding) rooms.AskLeave(); else LevelFlow.ToMap(); });
         foreach (var b in back) b.onClick.AddListener(() => Back()); no.onClick.AddListener(() => { var act = stayed; Back(); act?.Invoke(); }); yes.onClick.AddListener(() => { var act = agreed; Back(); act?.Invoke(); });
-        menu.Opening += () => { int i = Next; bool fresh = Progress.Last == "" && !Progress.Done(catalog.levels[0]); play.Say(fresh ? "Play" : "Continue"); where.text = $"Level {i + 1}  {catalog.levels[i].title}"; total.text = $"{Progress.Total(catalog)}/{catalog.levels.Length * 3}"; };
+        menu.Opening += () => { int i = Next; bool fresh = Progress.Last == "" && !Progress.Done(catalog.levels[0]); play.Say(fresh ? "Play" : "Continue"); where.text = $"Level {i + 1}  {catalog.levels[i].title}"; total.text = $"{Progress.Total(catalog)}/{catalog.levels.Length * 3}"; Signs(); };
+        Challenges.Changed += Signs; Achievements.Earned += _ => Signs();
         pause.Opening += () =>
         {
             place.text = LevelFlow.It ? $"{LevelFlow.It.level.number}. {LevelFlow.It.level.title}" : ""; bool with = Net.Riding; if (!with && home == null) return;
             home ??= leave.icon.sprite; again ??= restart.icon.sprite; paused.text = with ? "Menu" : "Paused"; bool three = with && (Net.Public || !(Room.It && Room.It.Mine)); if (restart.gameObject.activeSelf == three) { restart.gameObject.SetActive(!three); float up = three ? 98 : -98; foreach (var b in new[] { tune, leave }) ((RectTransform)b.transform).anchoredPosition += Vector2.up * up; pause.body.sizeDelta -= Vector2.up * up; } restart.Say(with ? Race.On ? "End race for all" : "End ride for all" : "Restart", with ? rooms.cancel.icon.sprite : again); leave.Say(with ? Net.Public ? "Leave race" : "Leave room" : "Level map", with ? rooms.open.icon.sprite : home);          // the others ride on, so nothing is paused
             if (with) place.text = Race.On ? "The race goes on" : "The ride goes on";
         };
+    }
+
+    /// How many finished challenges and new badges wait. Without challenges the badges have the row to themselves.
+    void Signs()
+    {
+        static void Sign(TMP_Text t, int n) { t.transform.parent.gameObject.SetActive(n > 0); if (n > 0) t.text = n.ToString(); } bool on = Challenges.On; Sign(dailyNew, on ? Challenges.Waiting : 0); Sign(medalsNew, Badges.Fresh);
+        if (daily.gameObject.activeSelf == on) return; daily.gameObject.SetActive(on); var t = (RectTransform)medals.transform; float w = ((RectTransform)daily.transform).sizeDelta.x + 8; t.sizeDelta += new Vector2(on ? -w : w, 0); t.anchoredPosition += new Vector2((on ? w : -w) / 2, 0);
     }
 
     /// Where "continue" leads: the level played last, or the one after it if that is still to be done.
@@ -51,7 +59,8 @@ public class Ui : MonoBehaviour
     public static void Clear(bool now = false) { if (!It) return; foreach (var s in It.pile) s.Close(now); It.pile.Clear(); }
 
     Sprite home, again; Action agreed, stayed;
-    public static void Ask(string what, string more, string yes, string no, Action then, Action otherwise = null) { It.yes.gameObject.SetActive(yes != null); ((RectTransform)It.no.transform).anchoredPosition = new Vector2(yes != null ? 112 : 0, ((RectTransform)It.no.transform).anchoredPosition.y); float extra = Mathf.Max(0, It.detail.GetPreferredValues(more, 440, 0).y - 50); It.dialog.body.sizeDelta = new Vector2(540, 300 + extra); It.detail.rectTransform.sizeDelta = new Vector2(440, 50 + extra); It.question.text = what; It.detail.text = more; It.yes.Say(yes); It.no.Say(no); It.agreed = then; It.stayed = otherwise; Sound.Play(Cue.Open); Show(It.dialog); }
+    /// gain: the yes brings something (green), instead of ending something (red).
+    public static void Ask(string what, string more, string yes, string no, Action then, Action otherwise = null, bool gain = false) { It.yes.image.sprite = gain ? It.green : It.red; It.no.image.sprite = gain ? It.cream : It.gold; It.yes.gameObject.SetActive(yes != null); ((RectTransform)It.no.transform).anchoredPosition = new Vector2(yes != null ? 112 : 0, ((RectTransform)It.no.transform).anchoredPosition.y); float extra = Mathf.Max(0, It.detail.GetPreferredValues(more, 440, 0).y - 50); It.dialog.body.sizeDelta = new Vector2(540, 300 + extra); It.detail.rectTransform.sizeDelta = new Vector2(440, 50 + extra); It.question.text = what; It.detail.text = more; It.yes.Say(yes); It.no.Say(no); It.agreed = then; It.stayed = otherwise; Sound.Play(Cue.Open); Show(It.dialog); }
 
     /// Something to know, and perhaps to try again.
     public static void Tell(string what, string more, string again, Action then) => Ask(what, more, again == null ? null : "Close", again ?? "OK", null, again == null ? null : then);

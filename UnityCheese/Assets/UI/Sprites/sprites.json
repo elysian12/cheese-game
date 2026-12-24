@@ -152,6 +152,87 @@
 60,
 60
 ]
+},
+{
+"name": "chip_common",
+"border": [
+34,
+30,
+34,
+30
+]
+},
+{
+"name": "chip_rare",
+"border": [
+34,
+30,
+34,
+30
+]
+},
+{
+"name": "chip_epic",
+"border": [
+34,
+30,
+34,
+30
+]
+},
+{
+"name": "tab_on",
+"border": [
+48,
+44,
+48,
+40
+]
+},
+{
+"name": "tab_off",
+"border": [
+48,
+44,
+48,
+40
+]
+},
+{
+"name": "task_card",
+"border": [
+50,
+50,
+50,
+50
+]
+},
+{
+"name": "task_done",
+"border": [
+50,
+50,
+50,
+50
+]
+},
+{
+"name": "bar",
+"border": [
+30,
+22,
+30,
+22
+]
+},
+{
+"name": "bar_fill",
+"border": [
+30,
+22,
+30,
+22
+]
 }
 ]
 }

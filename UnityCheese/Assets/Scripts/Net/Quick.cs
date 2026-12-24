@@ -40,20 +40,24 @@ public partial class Net
     public static bool Decide(int classic, int chaos, float roll) => classic == chaos ? roll < .5f : chaos > classic;
 
     /// For tests: only games with the same word here find one another. Seconds alone until Nobody, and until another room is tried (up to six more by chance).
-    public static string pool = ""; public static float lonelyAfter = 30, hopAfter = 8;
+    public static string pool = ""; public static float lonelyAfter = 30, hopAfter = 3;                                   // hop: in a model of four who press together, one is left over in 24 of 100 cases instead of 36 with 8 seconds
+    /// Seconds with others in a room and still no race, without a room that works, connecting, and in a level without "Go!": then something is broken, and the search goes on elsewhere. The first is longer than any countdown.
+    public static float patience = 40; const float NoRoom = 10, NoLine = 60, NoGo = 45;
+    /// How often that has happened. For the measurements.
+    public static int restarts;
     const string Kind = "match"; const float Short = 8, Long = 15; const int Easy = 3;
     static Dictionary<string, SessionProperty> Mark => new() { [Kind] = Version + pool };
 
-    float lonely, hop, missed, nextShow; double startAt, startLast; int startSeen, rolled;
+    float lonely, hop, missed, nextShow, stuck, limbo, waits; Phase stage; double startAt, startLast; int startSeen, rolled;
 
-    static void Forget() { Lay(); wish = null; Nobody = null; Trip = 0; Searched = 0; pool = ""; lonelyAfter = 30; hopAfter = 8; }
+    static void Forget() { Lay(); wish = null; Nobody = null; Trip = 0; Searched = 0; pool = ""; lonelyAfter = 30; hopAfter = 3; patience = 40; restarts = 0; }
     static void Lay() { Public = Searching = false; StartsIn = -1; }
 
     /// Also from a room of quick match: in its lobby this player is ready again, otherwise the search begins anew.
     public void Quick()
     {
         if (Now != Phase.Off && !Public || Searching) return; bool stay = Now == Phase.In && !Riding && Room.It && Room.It.State == RoomState.Lobby; if (Now != Phase.Off && !stay) Leave();
-        Public = Searching = true; Searched = lonely = missed = 0; StartsIn = -1; hop = Soon; AnalyticsService.Log("quick_match_started"); if (stay) { Changed?.Invoke(); return; }
+        Public = Searching = true; Searched = lonely = missed = stuck = limbo = 0; StartsIn = -1; hop = Soon; AnalyticsService.Log("quick_match_started"); if (stay) { Changed?.Invoke(); return; }
         level = Roll(-1); RiderName.Another(); Find();
     }
 
@@ -64,14 +68,16 @@ public partial class Net
     /// The first levels only: rolling, small jumps, bends. Somebody who has just installed the game can finish them, whatever the others have unlocked.
     static int Roll(int but) { int i; do i = UnityEngine.Random.Range(0, Easy); while (i == but); return i; }
 
-    async void Find()
+    /// to: the room to meet in again, if there is one.
+    async void Find(string to = null)
     {
-        int me = ++attempt; leaving = false; race = true; chaos = false; ridden = rolled = 0; missed = 0; startAt = startLast = 0; startSeen = 0; known.Clear(); wanted = Mathf.Clamp(RemoteConfigService.Now.seats, 2, Room.Most); Set(Phase.Connecting);
+        int me = ++attempt; leaving = false; StartsIn = -1; race = true; chaos = false; ridden = rolled = 0; missed = stuck = limbo = 0; startAt = startLast = 0; startSeen = 0; known.Clear(); wanted = Mathf.Clamp(RemoteConfigService.Now.seats, 2, Room.Most); Set(Phase.Connecting);
         string region; try { region = await Nearest(); } catch (Exception e) { Debug.Log("NET no regions: " + e.GetType().Name); if (me == attempt) Fail(Explain(ShutdownReason.PhotonCloudTimeout, false, true), false); return; }
         if (me != attempt) return; if (Trip == 0) Trip = trip; var r = ShutdownReason.Ok;
-        for (int i = 0; i < 2; i++) { r = await Connect(null, true, region); if (me != attempt) return; if (r == ShutdownReason.Ok || r == ShutdownReason.MaxCcuReached || Application.internetReachability == NetworkReachability.NotReachable) break; }
+        for (int i = 0; i < 2; i++) { r = await Connect(i == 0 ? to : null, true, region); if (me != attempt) return; if (r == ShutdownReason.Ok || r == ShutdownReason.MaxCcuReached || Application.internetReachability == NetworkReachability.NotReachable) break; }
         if (r != ShutdownReason.Ok) { Fail(Explain(r, false, true), false); return; }
-        Code = runner.SessionInfo.Name; hop = Soon; Set(Phase.In);
+        if (to != null && runner.SessionInfo.Name == to && runner.SessionInfo.Properties?.ContainsKey(Kind) != true) { Find(); return; }          // by a rare chance a room of friends: none of our business
+        Code = runner.SessionInfo.Name; hop = Soon + (to != null ? 8 : 0); Set(Phase.In);
     }
 
     /// Every frame, connected or not.
@@ -89,14 +95,22 @@ public partial class Net
         }
         if (there && room.Mine) Host(room, lobby, ready);
         StartsIn = lobby && ready >= 2 && room.Closes > 0 ? Mathf.Clamp((float)(room.Closes * (double)runner.DeltaTime - Server), 0, Long) : -1;
-        if (!Searching) return;
+
+        // Nobody waits for ever, whatever has gone wrong. dt is bounded: a phone that has slept has not waited.
+        float tick = Mathf.Min(dt, .5f); waits = Riding && !going ? waits + tick : 0; if (waits > NoGo) { waits = 0; Broken("level"); Quick(); return; }
+        if (!Searching) return; if (stage != Now) { stage = Now; stuck = limbo = 0; }
+        stuck = lobby && Link.All.Count < 2 ? 0 : stuck + tick; limbo = Now == Phase.In && !there ? limbo + tick : 0;
+        if (limbo > NoRoom || stuck > (Now == Phase.In ? patience : NoLine)) { Broken(limbo > NoRoom ? "room" : Now == Phase.In ? "start" : "line"); Find(Now == Phase.In && RoomCode.Region(Code) != null ? RoomCode.After(Code) : null); return; }
 
         if (ready >= 2) { lonely = 0; hop = Soon; } else if ((lonely += dt) > lonelyAfter) { lonely = 0; Nobody?.Invoke(); }
         if (!there) return;
         // Two who pressed at the same moment can each sit in a room of their own. Whoever is alone gives the room up now and then and searches again; the waits are drawn by chance, so the two do not miss each other for long, and nobody moves any more once two are together.
         if (lobby && ready < 2 && (hop -= dt) < (runner.SessionInfo.PlayerCount > 1 ? -4 : 0)) { Find(); return; }                          // -4: somebody is just coming in
-        missed = room.State != RoomState.Lobby && (room.Seat(runner.LocalPlayer) is var s && (s < 0 || (room.Riders & 1 << s) == 0)) ? missed + dt : 0; if (missed > 1) Find();                 // came in while the others were starting
+        bool taken = room.State == RoomState.Loading && room.Seat(runner.LocalPlayer) is var s && s >= 0 && (room.Riders & 1 << s) != 0;
+        missed = lobby || taken ? 0 : missed + dt; if (missed > 1) Find();                                // came in while the others were starting, or was away until they had gone
     }
+
+    static void Broken(string what) { restarts++; Debug.Log($"NET stuck ({what}), looking again"); AnalyticsService.Log("quick_match_failed", ("reason", "stuck_" + what)); }
 
     /// Only in the host's game: the countdown, and whether strangers can still find the room.
     void Host(Room room, bool lobby, int ready)
@@ -107,9 +121,16 @@ public partial class Net
         if (!lobby) { startAt = 0; startSeen = 0; return; }
         if (room.Ride > rolled) { rolled = room.Ride; room.Choose(Roll(room.Level)); }
         double now = Server, step = runner.DeltaTime; if (startSeen == 0 && ready >= 2 && room.Closes * step > now) { startAt = startLast = room.Closes * step; startSeen = ready; }          // the host has changed: the countdown goes on
-        Plan(ready, room.Seats, now, ref startAt, ref startLast, ref startSeen); int tick = (int)Math.Round(startAt / step); if (room.Closes != tick) room.Closes = tick;
-        if (startAt > 0 && now >= startAt && room.CanStart) { var (a, b) = Wishes; room.Compete(true, ChaosQuick && Decide(a, b, UnityEngine.Random.value)); room.Begin(); }
+        // In the last moments the kind of race is settled and told, so nothing is put off any more: only a full room starts sooner, and with one rider nothing starts.
+        bool Near() => startAt > 0 && startAt - now < Told; if (!Near() || ready < 2 || ready >= room.Seats) Plan(ready, room.Seats, now, ref startAt, ref startLast, ref startSeen);
+        var lean = room.Lean; if (!Near() || lean < Lean.SureClassic || !ChaosQuick) { var (a, b) = Wishes; lean = Leaning(a, b, ChaosQuick, Near(), UnityEngine.Random.value); } if (room.Lean != lean) room.Lean = lean;
+        int tick = (int)Math.Round(startAt / step); if (room.Closes != tick) room.Closes = tick;
+        if (startAt > 0 && now >= startAt && room.CanStart) { room.Compete(true, lean == Lean.SureChaos); room.Begin(); }
     }
+
+    const float Told = 1.5f;                                                                 // seconds before the start in which the kind of race is settled
+    /// What the host's game may announce. offered: this game has Cheese Chaos in quick match at all; near: now it is settled.
+    public static Lean Leaning(int classic, int chaos, bool offered, bool near, float roll) => !offered ? Lean.SureClassic : near ? Decide(classic, chaos, roll) ? Lean.SureChaos : Lean.SureClassic : classic == chaos ? Lean.Even : chaos > classic ? Lean.Chaos : Lean.Classic;
 
     /// When to start, in seconds of the server, 0: not yet. Two ready riders wait a little for a third, a third gives a fourth a chance, a full room does not wait.
     public static void Plan(int ready, int seats, double now, ref double at, ref double last, ref int seen)

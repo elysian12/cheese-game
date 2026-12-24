@@ -1,6 +1,6 @@
 using UnityEngine;
 
-/// What the player has done, kept on the device. ponytail: PlayerPrefs, move to a save file with a checksum if progress ever has to survive a reinstall or be worth cheating for.
+/// Levels and stars, kept on the device in PlayerPrefs: the truth about them, also for the coins they bring (Wallet.Settle). What is owned is in Save.
 public static class Progress
 {
     public const int FewFalls = 2;
@@ -24,6 +24,7 @@ public static class Progress
         PlayerPrefs.SetInt("stars." + l.id, stars); if (better) PlayerPrefs.SetFloat("best." + l.id, time); PlayerPrefs.Save(); return better;
     }
 
+    /// Forgets the rides, not what they have paid: riding it all again brings no first or star coins twice.
     public static void Reset(LevelCatalog c)
     {
         foreach (var l in c.levels) { PlayerPrefs.DeleteKey("best." + l.id); PlayerPrefs.DeleteKey("stars." + l.id); }

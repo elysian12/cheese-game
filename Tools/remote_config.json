@@ -11,7 +11,7 @@
       "defaultValue": {
         "value": "true"
       },
-      "description": "Optional ads in the wardrobe that unlock a look.",
+      "description": "Optional ads in the wardrobe that unlock a look or bring Cheese Coins.",
       "valueType": "BOOLEAN"
     },
     "interstitial_ads_enabled": {
@@ -278,6 +278,111 @@
         "value": "1.5"
       },
       "description": "Times the weight of Cheese Shield and Turbo Roll for riders at the back. 1 to 3.",
+      "valueType": "NUMBER"
+    },
+    "economy_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Cheese Coins: the whole of it. false hides coins, shop and daily challenges; looks owned stay owned and nothing earned is lost.",
+      "valueType": "BOOLEAN"
+    },
+    "coin_shop_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Looks can be bought with Cheese Coins. Only counts while economy_enabled is true.",
+      "valueType": "BOOLEAN"
+    },
+    "daily_challenges_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Three small challenges a day. Only counts while economy_enabled is true.",
+      "valueType": "BOOLEAN"
+    },
+    "rewarded_coins_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Cheese Coins for an optional ad in the wardrobe. Also needs ads_enabled and rewarded_ads_enabled.",
+      "valueType": "BOOLEAN"
+    },
+    "rewarded_cosmetics_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Some common looks for an optional ad in the wardrobe. Also needs ads_enabled and rewarded_ads_enabled.",
+      "valueType": "BOOLEAN"
+    },
+    "coins_first_completion": {
+      "defaultValue": {
+        "value": "50"
+      },
+      "description": "Coins for finishing a level for the first time. 0 to 1000.",
+      "valueType": "NUMBER"
+    },
+    "coins_repeat_completion": {
+      "defaultValue": {
+        "value": "10"
+      },
+      "description": "Coins for finishing a level again. 0 to 1000.",
+      "valueType": "NUMBER"
+    },
+    "coins_new_star": {
+      "defaultValue": {
+        "value": "15"
+      },
+      "description": "Coins for every star earned for the first time. 0 to 1000.",
+      "valueType": "NUMBER"
+    },
+    "coins_daily_challenge": {
+      "defaultValue": {
+        "value": "75"
+      },
+      "description": "Coins for each daily challenge. 0 to 1000.",
+      "valueType": "NUMBER"
+    },
+    "coins_rewarded_ad": {
+      "defaultValue": {
+        "value": "50"
+      },
+      "description": "Coins for one optional ad. 0 to 1000; 0 hides the offer.",
+      "valueType": "NUMBER"
+    },
+    "coin_repeat_daily_limit": {
+      "defaultValue": {
+        "value": "10"
+      },
+      "description": "Repeat completions paid per day. 0 to 100.",
+      "valueType": "NUMBER"
+    },
+    "coin_ad_daily_limit": {
+      "defaultValue": {
+        "value": "5"
+      },
+      "description": "Ads paid with coins per day. 0 to 20.",
+      "valueType": "NUMBER"
+    },
+    "price_common": {
+      "defaultValue": {
+        "value": "150"
+      },
+      "description": "Price of a common look in coins. 1 to 100000.",
+      "valueType": "NUMBER"
+    },
+    "price_rare": {
+      "defaultValue": {
+        "value": "400"
+      },
+      "description": "Price of a rare look in coins. 1 to 100000.",
+      "valueType": "NUMBER"
+    },
+    "price_epic": {
+      "defaultValue": {
+        "value": "800"
+      },
+      "description": "Price of an epic look in coins. 1 to 100000.",
       "valueType": "NUMBER"
     }
   }

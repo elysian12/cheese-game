@@ -477,4 +477,81 @@ MonoBehaviour:
     rest: 0.06
     most: 2
     priority: 40
+  - cue: 40
+    clips:
+    - {fileID: 8300000, guid: 11f87a8f5a39b4e959cf3400906b33e0, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -68705424798767945, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.32
+    volumeSpread: 0.08
+    pitchSpread: 0
+    rest: 0.035
+    most: 4
+    priority: 60
+  - cue: 41
+    clips:
+    - {fileID: 8300000, guid: c007dbac6e843472ea08101cadc9dc0e, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -68705424798767945, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.5
+    volumeSpread: 0
+    pitchSpread: 0
+    rest: 0.3
+    most: 1
+    priority: 40
+  - cue: 42
+    clips:
+    - {fileID: 8300000, guid: ad332846191cd4c2ea518372e429a5f9, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -68705424798767945, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.6
+    volumeSpread: 0
+    pitchSpread: 0
+    rest: 0.2
+    most: 1
+    priority: 20
+  - cue: 43
+    clips:
+    - {fileID: 8300000, guid: 2eb050edff07d4d6ab977adfb0029aed, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -68705424798767945, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.5
+    volumeSpread: 0
+    pitchSpread: 0
+    rest: 0.2
+    most: 1
+    priority: 30
+  - cue: 44
+    clips:
+    - {fileID: 8300000, guid: 66447fb5a9dc1431dac8f7375c5cad25, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -68705424798767945, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.6
+    volumeSpread: 0
+    pitchSpread: 0
+    rest: 0.5
+    most: 1
+    priority: 10
+  - cue: 45
+    clips:
+    - {fileID: 8300000, guid: 03a46e959891643c08e43509e335ff23, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -68705424798767945, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.55
+    volumeSpread: 0
+    pitchSpread: 0
+    rest: 0.2
+    most: 2
+    priority: 20
+  - cue: 46
+    clips:
+    - {fileID: 8300000, guid: 8b43f26a9b8494a9088537f1875d264b, type: 3}
+    layer: {fileID: 0}
+    group: {fileID: -68705424798767945, guid: babfe3cdce5b14fed917f8422e11f0a5, type: 2}
+    volume: 0.55
+    volumeSpread: 0
+    pitchSpread: 0
+    rest: 0.3
+    most: 1
+    priority: 20
   voices: 12

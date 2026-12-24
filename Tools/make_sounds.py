@@ -1,6 +1,6 @@
 """Makes every audio file of the game from the originals listed in ThirdPartyAudioLicenses.md, plus the sounds drawn from scratch here.
 /Applications/Blender.app/Contents/Resources/5.3/python/bin/python3.* Tools/make_sounds.py <folder with the originals> : needs numpy and ffmpeg.
-With "race" or "powers" instead of a folder: only the sounds of the races, or of Cheese Chaos, no originals needed."""
+With "race", "powers" or "coins" instead of a folder: only the sounds of the races, of Cheese Chaos, or of coins, shop and badges, no originals needed."""
 import sys, subprocess, pathlib, wave
 import numpy as np
 SRC = pathlib.Path(sys.argv[1]); OUT = pathlib.Path(__file__).resolve().parent.parent/"UnityCheese/Assets/Audio"; OUT.mkdir(exist_ok=True)
@@ -89,9 +89,28 @@ def powers():
     save("PowerEnd", fade(mix((0, .5*glide(640, 290, .14)*np.sin(np.pi*t(.14)/.14)), (.07, .7*marimba(67, .3, .8)), (.16, .6*marimba(60, .4)))), .5)
     save("PowerNo", mix((0, .8*knock(175, .14, .4)), (.11, .7*knock(148, .18, .4)), (0, .3*marimba(55, .2, .6)), (.11, .3*marimba(54, .25, .6))), .5)
     rng = keep
-if sys.argv[1] != "powers": race()
-if sys.argv[1] != "race": powers()
-if sys.argv[1] in ("race", "powers"): sys.exit()
+
+# ---------- coins, shop, badges ----------
+def coins():
+    """Own dice once more. Small and soft: a coin is heard often. All in C, so a coin, a badge and the finish can sound together."""
+    global rng; keep, rng = rng, np.random.default_rng(15)
+    def clink(n, s=.16, d=30): f = note(n); x = t(s); return fade(sum(a*np.sin(2*np.pi*f*k*x+rng.uniform(0, 6))*np.exp(-x*d*q) for k, a, q in ((1, 1, 1), (1.506, .4, 1.3), (2.63, .28, 1.9), (4.21, .12, 3))), .001, .02)       # a thin disc, not a string
+    def air(lo, hi, s, top): x = t(s)/s; n = band(rng.standard_normal(len(x)), lo, hi); return n/np.abs(n).max()*np.where(x < top, x/top, (1-x)/(1-top))**1.8
+    save("Coin", mix((0, .5*clink(91, .08, 55)), (.022, clink(96, .19, 26)), (0, .22*marimba(84, .09, .5))), .5)
+    pour = [(.62*(k/22)**1.15+rng.uniform(0, .02), (.35+.65*np.sin(np.pi*(k+1)/24))*clink(int(rng.choice((84, 88, 91, 93, 96))), .13, 38)*.5) for k in range(23)]
+    save("CoinsIn", fade(mix(*pour, *[(s, .32*knock(210+rng.uniform(-25, 25), .1, .5)) for s in (.1, .22, .33, .45, .57)], (0, .3*air(500, 2600, .8, .55)), (.7, .55*knock(150, .22, .3)), (.7, .5*marimba(72, .5)), (.7, .25*glock(84, .6))), .002, .08), .55)
+    save("Buy", fade(mix((0, .8*knock(300, .12, .8)), (.045, .35*knock(520, .08, .7)), (.1, .8*glock(79, .9)), (.1, .35*marimba(67, .5)), (.19, glock(84, 1.1)), (.19, .5*glock(88, 1)), (.19, .5*marimba(60, .7, 1.4)), *[(.27+.05*k, (.3-.04*k)*clink(n, .14, 34)) for k, n in enumerate((96, 91, 96, 100))]), .001, .15), .65)
+    save("NoCoins", fade(mix((0, .8*marimba(67, .35, 1.2)), (.13, .8*marimba(64, .5, 1.5)), (.13, .3*marimba(52, .5, 1.5)), (0, .18*knock(190, .1, .2))), .003, .1), .42)
+    b = .13                                                 # ta-ta-ta-taa, and a chord that stands still
+    save("Badge", fade(mix(*[(k*b, .8*marimba(n, .6, 1.4)+.45*fade(sum(np.sin(2*np.pi*note(n)*h*t(.6))/h**1.6 for h in (1, 2, 3, 4))*np.exp(-t(.6)*7), .012)) for k, n in ((0, 67), (1, 72), (2, 76))],
+        *[(3.5*b, g*fade(sum(np.sin(2*np.pi*note(n)*h*t(1.35)*(1+.0004*h))/h**1.7 for h in (1, 2, 3, 4))*np.exp(-t(1.35)*2.6), .018, .3)) for n, g in ((60, .32), (67, .3), (72, .3), (76, .28), (79, .42))], (3.5*b, .9*marimba(79, .9, 1.7)), (3.5*b, .6*knock(98, .35, .4)), (3.5*b, .7*marimba(48, .9, 1.8)), *[(3.5*b+.07*k, (.34-.05*k)*glock(n, 1)) for k, n in enumerate((84, 88, 91, 96))]), .002, .2), .75)
+    save("TaskDone", fade(mix((0, .9*marimba(72, .5, 1.6)), (0, .25*glock(84, .5)), (.15, marimba(79, .8, 1.9)), (.15, .35*glock(91, .9)), (.15, .4*marimba(60, .7, 1.8))), .002, .12), .6)
+    up = [(.035*k, (.1+.02*k)*glock(n, .5)) for k, n in enumerate((72, 76, 79, 84, 88, 91, 96, 100, 103, 108))]
+    save("Reveal", fade(mix(*up, (0, .5*air(700, 5200, .62, .8)), (0, .22*glide(262, 523, .5)*np.sin(np.pi*t(.5)/.5)), (.5, .75*glide(300, 780, .07)*np.sin(np.pi*t(.07)/.07)), (.52, .5*knock(180, .16, .3)), (.53, .7*marimba(72, .8, 1.8)), (.53, .5*glock(84, 1.1)), (.53, .4*glock(91, 1.1)), *[(.62+.06*k, .13*clink(n, .2, 20)) for k, n in enumerate((103, 100, 108))]), .004, .2), .65)
+    rng = keep
+OWN = dict(race=race, powers=powers, coins=coins)
+if sys.argv[1] in OWN: OWN[sys.argv[1]](); sys.exit()
+for make in OWN.values(): make()
 
 # ---------- the wheel ----------
 n = R*3; rumble = band(rng.standard_normal(n), 70, 420)*1.0+.22*band(rng.standard_normal(n), 500, 1500)

@@ -23,7 +23,7 @@ public partial class QaProbe : MonoBehaviour
     static void Boot()
     {
         if (Mode == "") return;
-        Application.runInBackground = true; LevelFlow.automated = !Online && Mode is not ("flow" or "pages" or "ui" or "journey" or "money") && Level != "Menu"; if (Mode is "flow" or "ui" or "money") Guard(); Dressed();
+        Application.runInBackground = true; LevelFlow.automated = !Online && Mode is not ("flow" or "pages" or "ui" or "journey" or "money" or "coins" or "cointime") && Level != "Menu"; Save.Use(Env("QA_SAVE", Out)); if (Mode is "flow" or "ui" or "money" or "coins" or "cointime") Guard(); Dressed();
         if (Online) { PlayerPrefs.DeleteKey("ads.config"); RemoteConfigService.Recall(); }               // what config2 set in an earlier run must not count in the next
         if (Mode is "trace" or "tests" or "capture" or "view" or "film" or "stills" or "thumbs") Time.captureFramerate = 60;      // fixed step: both versions get identical frames
         if (Mode == "perf" && Environment.GetEnvironmentVariable("QA_VSYNC") == null) { QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; }
@@ -33,13 +33,15 @@ public partial class QaProbe : MonoBehaviour
     IEnumerator Start()
     {
         yield return null;
-        if (!Online && Mode is not ("flow" or "pages" or "ui" or "journey" or "money") && SceneManager.GetActiveScene().name != Level) { SceneManager.LoadScene(Level); yield return null; yield return null; }     // two updates later, exactly as when it was the app's first scene
+        if (!Online && Mode is not ("flow" or "pages" or "ui" or "journey" or "money" or "coins" or "cointime") && SceneManager.GetActiveScene().name != Level) { SceneManager.LoadScene(Level); yield return null; yield return null; }     // two updates later, exactly as when it was the app's first scene
         if (Mode == "levels") yield return Levels();
         if (Mode == "flow") yield return Flow();
         if (Mode == "pages") yield return Pages();
         if (Mode == "ui") yield return Interface();
-        if (Mode == "journey") yield return Journey();
+        if (Mode == "journey") yield return Env("QA_STORY") is { Length: > 0 } ? CoinStory() : Journey();
         if (Mode == "money") yield return Money();
+        if (Mode == "coins") yield return Coins();
+        if (Mode == "cointime") CoinTime();
         if (Mode == "net") yield return Together();
         if (Mode == "race") Referees();
         if (Mode == "netrace") yield return NetRace();

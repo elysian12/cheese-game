@@ -49,7 +49,7 @@ public static class QaPowers
         public void Give(int i, Power w) { p.hands[i].holds = w; if (p.hands[i].drawn == 0) p.hands[i].drawn = 1; }
         /// Gives the power and presses, judged in the next tick.
         public void Use(int i, Power w) { Give(i, w); Press(i, w); }
-        public void Press(int i, Power w) { s[i].press++; s[i].presses = w; }
+        public void Press(int i, Power w) { s[i].press++; s[i].presses = w; s[i].pressedAt = now; }
         public int Count(Deal d, Power w = Power.None, int from = -9, int to = -9) => acts.Count(a => a.deal == d && (w == Power.None || a.power == w) && (from == -9 || a.from == from) && (to == -9 || a.to == to));
         public int When(Deal d, Power w = Power.None) => acts.Where(a => a.deal == d && (w == Power.None || a.power == w)).Select(a => a.tick).DefaultIfEmpty(-1).First();
         public string Said => string.Join(", ", acts.Where(a => a.deal != Deal.Received).Select(a => $"{a.tick}:{a.deal} {a.power} {a.from}>{a.to}").TakeLast(8));
@@ -60,7 +60,7 @@ public static class QaPowers
     /// After the first seconds, nobody holds anything, no draws in between. Rider 0 at 60 m, the others where the test puts them.
     static Board Duel(int riders = 2, PowerRules? r = null) { var b = new Board(riders, r: r); b.Go(1); b.Quiet(); return b; }
 
-    public static IEnumerable<(string, bool, string)> Run() => Distribution().Concat(Presses()).Concat(Winds()).Concat(Traps()).Concat(Shields()).Concat(Mixed()).Concat(Hosts()).Concat(Speeds()).Concat(Config()).Select(x => ("Powers: " + x.Item1, x.Item2, x.Item3));
+    public static IEnumerable<(string, bool, string)> Run() => Distribution().Concat(Presses()).Concat(Late()).Concat(Gentle()).Concat(Winds()).Concat(Traps()).Concat(Shields()).Concat(Mixed()).Concat(Hosts()).Concat(Speeds()).Concat(Config()).Select(x => ("Powers: " + x.Item1, x.Item2, x.Item3));
 
     // ---------- who gets what, and when ----------
     static IEnumerable<(string, bool, string)> Distribution()
@@ -98,16 +98,47 @@ public static class QaPowers
     static IEnumerable<(string, bool, string)> Presses()
     {
         { var b = Duel(1); b.Use(0, Power.Turbo); b.Go(2); yield return ("one press counts once, however often it is reported", b.Count(Deal.Used) == 1 && b.H(0).holds == Power.None, b.Said); }
-        { var b = Duel(1); b.Use(0, Power.Turbo); b.Tick(); b.Give(0, Power.Shield); b.s[0].press--; b.s[0].presses = Power.Shield; b.Go(1); bool old = b.H(0).holds == Power.Shield; b.s[0].press++; b.Go(1); yield return ("an old press number does nothing", old && b.H(0).holds == Power.Shield && b.Count(Deal.Used) == 1, b.Said); }
-        { var b = Duel(1); b.Give(0, Power.Turbo); b.s[0].press += 5; b.s[0].presses = Power.Turbo; b.Go(1); yield return ("lost presses in between: the newest counts, once", b.Count(Deal.Used) == 1, b.Said); }
+        { var b = Duel(1); b.Use(0, Power.Turbo); b.Tick(); b.Give(0, Power.Shield); b.s[0].press--; b.s[0].presses = Power.Shield; b.s[0].pressedAt = b.now; b.Go(1); yield return ("an old press number does nothing", b.H(0).holds == Power.Shield && b.Count(Deal.Used) == 1, b.Said); }
+        { var b = Duel(1); b.Give(0, Power.Turbo); b.s[0].press += 5; b.s[0].pressedAt = b.now; b.s[0].presses = Power.Turbo; b.Go(1); yield return ("lost presses in between: the newest counts, once", b.Count(Deal.Used) == 1, b.Said); }
         { var b = Duel(1); b.Give(0, Power.Shield); b.Press(0, Power.Turbo); b.Go(1); yield return ("another power claimed than held: refused, the held one stays", b.Count(Deal.Used) == 0 && b.H(0).holds == Power.Shield && b.H(0).turboTo == 0, b.Said); }
         { var b = Duel(1); foreach (Power w in Enum.GetValues(typeof(Power))) { b.Press(0, w); b.Go(.2f); } yield return ("pressing with an empty hand does nothing", b.Count(Deal.Used) == 0 && b.H(0).turboTo == 0 && b.H(0).shieldTo == 0 && b.p.traps.All(t => t.id == 0), b.Said); }
         {
-            string broke = "none"; var b = Duel(2); try { foreach (int n in new[] { int.MinValue, -1, 0, int.MaxValue }) { b.Give(0, Power.Turbo); b.s[0].press = n; b.s[0].presses = (Power)200; b.Go(.1f); } b.s[1].at = new Vector3(float.NaN, float.PositiveInfinity, 0); b.s[1].along = float.NaN; b.s[1].deck = 99; b.s[1].falls = -7; b.Use(0, Power.Wind); b.Go(1); b.Use(0, Power.Slippery); b.Go(1); } catch (Exception e) { broke = e.GetType().Name; }
+            string broke = "none"; var b = Duel(2); try { foreach (int n in new[] { int.MinValue, -1, 0, int.MaxValue }) { b.Give(0, Power.Turbo); b.s[0].press = b.s[0].pressedAt = n; b.s[0].presses = (Power)200; b.Go(.1f); } b.s[1].at = new Vector3(float.NaN, float.PositiveInfinity, 0); b.s[1].along = float.NaN; b.s[1].deck = 99; b.s[1].falls = -7; b.Use(0, Power.Wind); b.Go(1); b.Use(0, Power.Slippery); b.Go(1); } catch (Exception e) { broke = e.GetType().Name; }
             yield return ("rubbish numbers from another game break nothing", broke == "none" && b.Count(Deal.Used, (Power)200) == 0 && b.p.traps.All(t => float.IsFinite(t.at.x + t.at.y + t.at.z + t.yaw)), $"error: {broke}");
         }
         { var b = new Board(1); b.now = -100; b.Give(0, Power.Turbo); b.Press(0, Power.Turbo); b.Go(2); yield return ("nothing works before Go", b.Count(Deal.Used) == 0, b.Said); }
         { var b = Duel(1); b.Use(0, Power.Turbo); b.Go(2.9f); bool on = b.H(0).turboTo > b.now; b.Go(.3f); yield return ("Turbo lasts 3 s and says when it ends", on && b.H(0).turboTo <= b.now && b.Count(Deal.Expired, Power.Turbo) == 1 && Mathf.Abs(b.When(Deal.Expired) - b.When(Deal.Used) - 96) <= 1, $"{(b.When(Deal.Expired) - b.When(Deal.Used)) / 32f:0.00} s"); }
+    }
+
+    // ---------- a press that arrives late ----------
+    static IEnumerable<(string, bool, string)> Late()
+    {
+        foreach (var (late, counts) in new[] { (.3f, true), (1.4f, true), (1.6f, false), (12, false) })
+        { var b = Duel(1); b.Go(13); b.Give(0, Power.Turbo); b.Press(0, Power.Turbo); b.s[0].pressedAt -= Mathf.RoundToInt(late * Sec); b.Go(1); yield return (N($"a press that arrives {late:0.0} s late {(counts ? "counts" : "does nothing, the power is kept")}"), counts ? b.Count(Deal.Used) == 1 : b.Count(Deal.Used) == 0 && b.H(0).holds == Power.Turbo && b.Count(Deal.Refused) == 1, b.Said); }
+        { var b = Duel(1); b.Give(0, Power.Turbo); b.s[0].racing = false; b.Press(0, Power.Turbo); b.Go(9); b.s[0].racing = true; b.Go(1); bool kept = b.Count(Deal.Used) == 0 && b.H(0).holds == Power.Turbo; b.Press(0, Power.Turbo); b.Go(1); yield return ("pressed, line lost for 9 s, back: nothing fires; a new press then works", kept && b.Count(Deal.Used, Power.Turbo) == 1, b.Said); }
+        { var b = Duel(1); b.Give(0, Power.Shield); b.Press(0, Power.Shield); var c = Copy(b.p); var acts = new List<Act>(); int now = b.now + 7 * Sec; for (int k = 0; k < 64; k++) { c.Step(++now, b.s); acts.AddRange(c.news); c.news.Clear(); } yield return ("pressed while the host was leaving, the next host starts 7 s later: nothing fires", acts.All(a => a.deal != Deal.Used) && c.hands[0].holds == Power.Shield && c.hands[0].asked == b.s[0].press, string.Join(", ", acts.Select(a => $"{a.tick}:{a.deal}"))); }
+        { var b = Duel(1); b.Give(0, Power.Turbo); b.Press(0, Power.Turbo); b.s[0].pressedAt = int.MaxValue; b.Go(1); yield return ("a press from the future does nothing", b.Count(Deal.Used) == 0 && b.H(0).holds == Power.Turbo, b.Said); }
+    }
+
+    // ---------- less turbo before a bend, a softer gust where it is narrow ----------
+    static IEnumerable<(string, bool, string)> Gentle()
+    {
+        static Course.Bit Deck(float x, float z, float yaw, float length, float width) { float a = yaw * Mathf.Deg2Rad; return new Course.Bit { at = new Vector3(x, 0, z), ahead = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)), right = new Vector3(Mathf.Cos(a), 0, -Mathf.Sin(a)), up = Vector3.up, half = length / 2, side = width / 2 }; }
+        // 60 m straight, a square, out of its right side, 40 m to the right
+        var bend = new Course(new[] { (Deck(0, 30, 0, 60, 8), 0f), (Deck(0, 64.5f, 0, 9, 9), 0f), (Deck(24.5f, 64.5f, 90, 40, 6), 0f) }); float E(float x, float z, float yaw, float v = 7.5f) => PowerReferee.Ease(bend, new Vector3(x, .5f, z), -1, yaw, v);
+        yield return ("turbo: all of it on a straight", E(0, 20, 0) == 1 && E(0, 20, 10) == 1 && E(0, 45, 0, 12.5f) == 1, N($"{E(0, 20, 0)} {E(0, 20, 10)} {E(0, 45, 0, 12.5f)}"));
+        yield return ("turbo: nothing extra close before a right-angled bend, in it, and until the wheel looks along the way", E(0, 59, 0) == 0 && E(0, 64, 45) == 0 && E(8, 64.5f, 30) == 0, N($"{E(0, 59, 0)} {E(0, 64, 45)} {E(8, 64.5f, 30)}"));
+        yield return ("turbo: back after the bend", E(12, 64.5f, 88) == 1, N($"{E(12, 64.5f, 88)}")); yield return ("turbo: a faster wheel eases earlier", E(0, 54, 0) == 1 && E(0, 54, 0, 12.5f) == 0, N($"{E(0, 54, 0)} {E(0, 54, 0, 12.5f)}"));
+        { bool ok = true; for (float z = 0; z < 70; z += .5f) for (int yaw = -180; yaw <= 180; yaw += 15) foreach (float v in new[] { 0f, 6, 15 }) { float e = E(0, z, yaw, v); ok &= e >= 0 && e <= 1; } ok &= PowerReferee.Ease(bend, new Vector3(float.NaN, 0, 0), 9, float.NaN, float.NaN) is var n && !(n < 0) && !(n > 1); yield return ("turbo: never below the normal speed and never above turbo", ok, ""); }
+
+        // rider 1 on a deck this wide, 5 m before the next one
+        (int way, string said) Blown(float width, float next, float x = 0)
+        {
+            var c = new Course(new[] { (Deck(0, 6, 0, 12, 8), 0f), (Deck(0, 42, 0, 60, width), 0f), (Deck(0, 102, 0, 60, next), 0f), (Deck(0, 138, 0, 12, 9), 0f) }); var b = new Board(2, c); b.Go(1); b.Quiet(); b.At(0, 61); b.At(1, 67, x); b.Use(0, Power.Wind); b.Go(1.2f); return (b.acts.Where(a => a.deal == Deal.Hit).Select(a => (int)a.way).DefaultIfEmpty(0).First(), b.Said);
+        }
+        { var a = Blown(9, 9); var l = Blown(9, 9, 1); var r = Blown(9, 9, -1); yield return ("wind: the full push where it is wide, towards the side with more room", Mathf.Abs(a.way) == 100 && l.way == -100 && r.way == 100, $"{a.way} {l.way} {r.way}; {a.said}"); }
+        { var a = Blown(4, 4); yield return ("wind: softer on a deck of 4 m", Mathf.Abs(a.way) is >= 40 and <= 60, $"{a.way}; {a.said}"); }
+        { var a = Blown(8, 2.4f); yield return ("wind: softer just before a narrow deck", Mathf.Abs(a.way) is >= 30 and <= 50, $"{a.way}; {a.said}"); }
     }
 
     // ---------- Wind Blast ----------
@@ -191,7 +222,7 @@ public static class QaPowers
             for (int i = 0; i < 4; i++)
             {
                 if (b.s[i].at.z > 320) b.s[i].racing = false; if (R() < .004f) { b.s[i].falls++; b.At(i, Mathf.Max(3, b.s[i].at.z - 8), 0); } if (R() < .01f) air[i] = b.now + 25; b.s[i].grounded = b.now >= air[i]; b.s[i].toppled = R() < .002f; b.s[i].critical = R() < .01f; b.v[i] = b.s[i].racing ? Mathf.Clamp(b.v[i] + (R() - .5f) * .6f, 4, 10) : 0;
-                if (R() < .001f) gone[i] = b.now + 200; if (b.s[i].at.z <= 320) b.s[i].racing = b.now >= gone[i]; if (R() < .03f) { b.s[i].press++; b.s[i].presses = R() < .8f ? b.H(i).holds : (Power)d.Next(6); }
+                if (R() < .001f) gone[i] = b.now + 200; if (b.s[i].at.z <= 320) b.s[i].racing = b.now >= gone[i]; if (R() < .03f) { b.s[i].press++; b.s[i].pressedAt = b.now; b.s[i].presses = R() < .8f ? b.H(i).holds : (Power)d.Next(6); }
             }
         };
         for (int t = 0; t < 90 * Sec; t++)

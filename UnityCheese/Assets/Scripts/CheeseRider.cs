@@ -25,6 +25,8 @@ public class CheeseRider : MonoBehaviour
     [NonSerialized] public bool fair, puppet;  // fair: no help however often one falls. puppet: somebody else's rider, moved by Puppet.cs
     /// Cheese Chaos: times the speed on the ground (in the air never more than a normal sprint, so no jump gets longer), and the share of grip on something slippery. 1 everywhere else, and then every number is the same as without.
     [NonSerialized] public float turbo = 1, grip = 1;
+    /// How much of what turbo adds is left before and in a bend, 0 to 1 (PowerReferee.Ease). Means nothing without turbo.
+    [NonSerialized] public float ease = 1;
     /// What just happened and how strongly (a landing: metres a second downwards). Sound, animation, effects and level flow listen; the ride itself does not care.
     public event Action<RideEvent, float> Happened;
 
@@ -113,7 +115,7 @@ public class CheeseRider : MonoBehaviour
         {
             float target = input.sprint ? s.sprintSpeed : input.brake ? s.brakeSpeed : s.cruiseSpeed;
             float rate = target > speed ? (speed < s.cruiseSpeed ? s.accel : s.sprintAccel) : input.brake ? s.braking : s.coasting;
-            if (turbo > 1 && !input.brake) { target *= turbo; rate = target > speed ? s.accel : rate; }
+            if (turbo > 1 && !input.brake) { target *= 1 + (turbo - 1) * ease; rate = target > speed ? Mathf.Lerp(rate, s.accel, ease) : rate; }
             speed = Mathf.MoveTowards(speed, target, rate * grip * dt);
             if (floor && floor.checkpoint)
             {
@@ -165,10 +167,10 @@ public class CheeseRider : MonoBehaviour
         Happened?.Invoke(RideEvent.Bump, way);
     }
 
-    /// A gust from the side: leans the wheel and pushes it a little. Never further than can still be steered back.
-    public void Blow(float push)
+    /// A gust from the side: leans the wheel and pushes it a little. Never further than can still be steered back. share: how much of it, 0 to 1.
+    public void Blow(float push, float share = 1)
     {
-        if (finished || Toppled || !grounded) return; balance.Rate = Mathf.Clamp(balance.Rate + push, -Mathf.Max(Mathf.Abs(push), Mathf.Abs(balance.Rate)), Mathf.Max(Mathf.Abs(push), Mathf.Abs(balance.Rate))); shove = Mathf.Sign(push) * 1.5f;
+        if (finished || Toppled || !grounded) return; push *= share; balance.Rate = Mathf.Clamp(balance.Rate + push, -Mathf.Max(Mathf.Abs(push), Mathf.Abs(balance.Rate)), Mathf.Max(Mathf.Abs(push), Mathf.Abs(balance.Rate))); shove = Mathf.Sign(push) * 1.5f * share;
     }
 
     void Move(float dt)

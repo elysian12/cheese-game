@@ -6,7 +6,7 @@ using UnityEngine;
 public class Puppet : MonoBehaviour
 {
     [System.NonSerialized] public Link link; public CheeseRider rider;
-    readonly List<Deed> deeds = new(); float delay = .1f, want = .1f, dt, ground; int last = -1; float newest = float.MinValue; Moment now; bool seen = true; int scarf = -1, cheese = -1; Renderer[] bits;
+    readonly List<Deed> deeds = new(); float delay = .1f, want = .1f, dt, ground; int last = -1; float newest = float.MinValue; Moment now; bool? seen = true; readonly int[] looks = { -1, -1, -1, -1 }; Renderer[] bits;
     readonly float[] lates = new float[128], order = new float[128]; int heard;              // how late the last positions came: about four seconds of them
     /// For the measurements: how far behind it is shown, in how many frames it had to guess, jumps that were no respawn, frames with a correction of more than 10 cm under way.
     public float Delay => delay; [System.NonSerialized] public int guessed, frames, jumps; [System.NonSerialized] public int wrongs; Vector3 was, pace, error;
@@ -20,7 +20,7 @@ public class Puppet : MonoBehaviour
     void Update()
     {
         if (!link || !link.Object) { Destroy(gameObject); return; }
-        if (link.Wears(Cosmetics.Slot.Scarf) != scarf) { scarf = link.Wears(Cosmetics.Slot.Scarf); Cosmetics.Show(rider, link.Look(Cosmetics.Slot.Scarf)); bits = null; } if (link.Wears(Cosmetics.Slot.Cheese) != cheese) { cheese = link.Wears(Cosmetics.Slot.Cheese); Cosmetics.Show(rider, link.Look(Cosmetics.Slot.Cheese)); bits = null; }
+        for (int k = 0; k < looks.Length; k++) if (link.Wears((Cosmetics.Slot)k) is var w && w != looks[k]) { looks[k] = w; Cosmetics.Show(rider, link.Look((Cosmetics.Slot)k)); bits = null; seen = null; }
         var p = link.past; if (p.Count == 0) return; dt = Mathf.Min(Time.deltaTime, .1f);
         // How late do positions arrive? 95 of 100 shall be there in time. The time shown runs a little slower or faster to get there, so it never stands still or turns back.
         if (p[^1].at != newest)
@@ -45,7 +45,7 @@ public class Puppet : MonoBehaviour
         if (cut || frames < 3) error = pace = Vector3.zero; else if (off) { error += should - raw; if (error.sqrMagnitude > 64) error = Vector3.zero; } else if (dt > 0) pace = (raw - was) / dt;
         error = Vector3.MoveTowards(error, Vector3.zero, Mathf.Min(error.magnitude * (1 - Mathf.Exp(-dt * 8)), Mend * dt)); was = raw; place += error;
         float step = (place - transform.position).magnitude; if (!cut && step > Mathf.Max(.35f, 14 * Time.deltaTime * 1.6f)) jumps++; if (!cut && error.sqrMagnitude > .01f) wrongs++;
-        bool near = (rider.cam.transform.position - place - Vector3.up * .8f).sqrMagnitude < 2.2f * 2.2f; if (near == seen) { seen = !near; foreach (var r in bits ??= GetComponentsInChildren<Renderer>(true)) if (r) r.forceRenderingOff = near; }          // never a mouse right in front of the lens
+        bool near = (rider.cam.transform.position - place - Vector3.up * .8f).sqrMagnitude < 2.2f * 2.2f; if (seen != !near) { seen = !near; foreach (var r in bits ??= GetComponentsInChildren<Renderer>(true)) if (r) r.forceRenderingOff = near; }          // never a mouse right in front of the lens
         now = a; rider.Follow(place, yaw, lean, speed, a, dt);
         while (deeds.Count > 0 && deeds[0].at <= t) { var d = deeds[0]; deeds.RemoveAt(0); rider.Say((RideEvent)d.what, d.amount); }
     }

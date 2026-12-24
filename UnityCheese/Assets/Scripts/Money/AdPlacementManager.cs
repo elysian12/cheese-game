@@ -10,7 +10,7 @@ public class AdPlacementManager : MonoBehaviour
     public static AdPlacementManager It { get; private set; }
     public static bool Multiplayer;                                                                        // Phase 12 sets it: no ads there, whatever the switches say
     public readonly AdFrequencyController frequency = new();
-    /// Set while the wardrobe is open and holds something still to be earned.
+    /// Set while the wardrobe is open. An ad is only fetched if it could bring something: a look or coins.
     public bool wantsGift;
 
     class Shelf { public bool loading, ready; public int fails, turn; public double since, again; }
@@ -49,7 +49,7 @@ public class AdPlacementManager : MonoBehaviour
 
     // ---------- loading ----------
     bool Allowed(AdKind k) { var c = RemoteConfigService.Now; return ads != null && ConsentService.Ads && !Multiplayer && c.ads && AdBuild.It.Unit(k) != null && (k == AdKind.Rewarded ? c.rewarded : c.interstitials && RemoteConfigService.Share < c.rollout && frequency.Shown < c.perSession); }
-    bool Wanted(AdKind k) => k == AdKind.Rewarded ? wantsGift : wantsFull;
+    bool Wanted(AdKind k) => k == AdKind.Rewarded ? wantsGift && RewardService.Offers : wantsFull;
 
     void Update()
     {
@@ -105,7 +105,7 @@ public class AdPlacementManager : MonoBehaviour
     // ---------- coming and going ----------
     void OnApplicationPause(bool paused)
     {
-        if (paused) { left = Now; if (!showing) AnalyticsService.SessionSoFar(Now - begun); return; }
+        if (paused) { Save.Flush(); left = Now; if (!showing) AnalyticsService.SessionSoFar(Now - begun); return; }
         if (left < 0) return; if (Now - left > Away) { frequency.NewSession(); AnalyticsService.SessionStarted(); begun = Now; } left = -1;
     }
 }

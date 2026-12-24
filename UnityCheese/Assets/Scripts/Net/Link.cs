@@ -31,6 +31,8 @@ public class Link : NetworkBehaviour
     [Networked] public NetworkBool Ready { get; set; }
     [Networked] byte Scarf { get; set; }
     [Networked] byte Cheese { get; set; }
+    [Networked] byte Hat { get; set; }
+    [Networked] byte Trail { get; set; }
     /// The ride whose level stands ready in this player's game.
     [Networked] public int Loaded { get; set; }
     /// Seconds, 0 while still on the way. In a race: from the tick of "Go!" to the finish on the common clock (see Net.Mine).
@@ -47,10 +49,12 @@ public class Link : NetworkBehaviour
     /// The last press of the power button: its number, counted up within a ride, and the power that was meant. The referee answers in Room.
     [Networked] public int Press { get; set; }
     [Networked] public Power Presses { get; set; }
+    /// When it was pressed, in ticks since "Go!" (PowerReferee.Rate): an old press must not fire a power seconds later.
+    [Networked] public int PressTick { get; set; }
     /// The same, kept by this game: after a lost connection there is a new Link, and no press may be lost or counted twice.
-    internal static int pressed; static Power meant;
-    public void Ask(Power p) { Press = ++pressed; Presses = meant = p; }
-    internal static void Fresh() { pressed = 0; meant = Power.None; if (Mine) { Mine.Press = 0; Mine.Presses = Power.None; } }
+    internal static int pressed, pressedAt; static Power meant;
+    public void Ask(Power p) { Press = ++pressed; Presses = meant = p; PressTick = pressedAt = Mathf.FloorToInt(Net.Clock * PowerReferee.Rate); }
+    internal static void Fresh() { pressed = pressedAt = 0; meant = Power.None; if (Mine) { Mine.Press = Mine.PressTick = 0; Mine.Presses = Power.None; } }
     [Networked] public short Ping { get; set; }
     [Networked] int Beat { get; set; }
     [Networked] Moment Now { get; set; }
@@ -62,7 +66,13 @@ public class Link : NetworkBehaviour
     public void Call(string name) { if (Object && Object.HasStateAuthority) Called = name; }
     /// The newest report as it came, not smoothed. False: nothing usable yet.
     public bool Raw(out Moment m) { m = Now; return Loaded != 0 && Finite(m); }
-    public byte Wears(Cosmetics.Slot s) => s == Cosmetics.Slot.Scarf ? Scarf : Cheese;
+    public byte Wears(Cosmetics.Slot s) => s switch { Cosmetics.Slot.Scarf => Scarf, Cosmetics.Slot.Cheese => Cheese, Cosmetics.Slot.Hat => Hat, _ => Trail };
+    /// Tells the others what this player wears now. Only what differs is sent.
+    public void Dress()
+    {
+        static byte At(Cosmetics.Slot s) => (byte)Array.IndexOf(Cosmetics.All, Cosmetics.Worn(s)); if (!Object || !Object.HasStateAuthority) return;
+        Scarf = At(Cosmetics.Slot.Scarf); Cheese = At(Cosmetics.Slot.Cheese); Hat = At(Cosmetics.Slot.Hat); Trail = At(Cosmetics.Slot.Trail);
+    }
     public Cosmetics.Item Look(Cosmetics.Slot s) => Look(s, Wears(s));
     public static Cosmetics.Item Look(Cosmetics.Slot s, int i) { if (i < Cosmetics.All.Length && Cosmetics.All[i].slot == s) return Cosmetics.All[i]; foreach (var x in Cosmetics.All) if (x.slot == s) return x; return null; }
     /// Nothing heard for a while: the phone is in a pocket, or its connection is gone.
@@ -81,7 +91,7 @@ public class Link : NetworkBehaviour
     public override void Spawned()
     {
         DontDestroyOnLoad(gameObject); All.Add(this); heard = Time.realtimeSinceStartup; for (int i = 0; i < 4; i++) deeds = Mathf.Max(deeds, Deeds[i].count); if (!Object.HasStateAuthority) return;
-        Mine = this; Token = token; Press = pressed; Presses = meant; Called = Net.Public ? RiderName.Public : RiderName.Mine; Scarf = (byte)Array.IndexOf(Cosmetics.All, Cosmetics.Worn(Cosmetics.Slot.Scarf)); Cheese = (byte)Array.IndexOf(Cosmetics.All, Cosmetics.Worn(Cosmetics.Slot.Cheese)); Net.It.Joined(this);
+        Mine = this; Token = token; Press = pressed; Presses = meant; PressTick = pressedAt; Called = Net.Public ? RiderName.Public : RiderName.Mine; Dress(); Net.It.Joined(this);
     }
     public override void Despawned(NetworkRunner runner, bool still) { All.Remove(this); if (Mine == this) Mine = null; }
 
@@ -90,7 +100,7 @@ public class Link : NetworkBehaviour
 
     public override void FixedUpdateNetwork()
     {
-        if (Time.realtimeSinceStartup > nextBeat) { nextBeat = Time.realtimeSinceStartup + 1; Beat++; if (Beat > 2) Ping = (short)Mathf.Clamp((float)(Runner.GetPlayerRtt(Runner.LocalPlayer) * 1000), 0, 9999); }
+        if (Time.realtimeSinceStartup > nextBeat) { nextBeat = Time.realtimeSinceStartup + 1; Beat++; if (Beat > 2) Ping = (short)Mathf.Clamp((float)(Runner.GetPlayerRtt(Runner.LocalPlayer) * 1000), 0, 9999); if (!rider) Dress(); }          // between two rides the look may change
         if (!rider || Loaded == 0) return; var r = rider; int deck = -1; Vector3 at = r.transform.position; if (r.grounded && r.floor && r.floor.slider) { deck = Array.IndexOf(decks, r.floor.slider); at -= r.floor.slider.Offset(r.clock); }
         Now = new Moment
         {

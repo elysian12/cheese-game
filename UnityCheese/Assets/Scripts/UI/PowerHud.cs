@@ -20,7 +20,7 @@ public class PowerHud : MonoBehaviour
     /// What the message plate says now.
     public Kind Now { get; private set; }
 
-    Power held, tipFor; int seconds = -1, told; float popped = 1, shaken, noteLeft, tipLeft, look; string note = ""; Sprite noteIcon;
+    Power held, tipFor; int seconds = -1, told; float popped = 1, shaken, noteLeft, tipLeft, look, sent; bool asking; string note = ""; Sprite noteIcon; bool noAnswer;      // noAnswer: pressed and nothing told yet
 
     void Awake() { it = this; canvas.enabled = false; Chaos.Acted += Happened; Fresh(); }
     void OnDestroy() { Chaos.Acted -= Happened; if (it == this) it = null; }
@@ -28,13 +28,13 @@ public class PowerHud : MonoBehaviour
     /// Before a ride.
     public void Fresh()
     {
-        held = tipFor = Power.None; seconds = -1; told = 0; popped = 1; shaken = noteLeft = tipLeft = look = 0; Now = Kind.None; plateShown.alpha = glow.alpha = 0; Dress(); foreach (var c in chips) { c.was = 0; c.all.SetActive(false); }
+        held = tipFor = Power.None; seconds = -1; told = 0; popped = 1; asking = false; sent = 0; shaken = noteLeft = tipLeft = look = 0; Now = Kind.None; plateShown.alpha = glow.alpha = 0; Dress(); foreach (var c in chips) { c.was = 0; c.all.SetActive(false); }
     }
 
     /// The power button, by finger or key.
     public static void Press() { if (!Chaos.On || LevelFlow.Paused || Chaos.Use() || Chaos.Asking || !it || !it.canvas.enabled || it.shaken > 0) return; it.shaken = .35f; Sound.Play(Cue.PowerNo, .6f); }
 
-    void Dress() { bool has = held != Power.None; back.sprite = has ? ready : resting; ring.color = has ? Pale : Gold; icon.enabled = has; wait.enabled = !has; if (has) { icon.sprite = icons[(int)held]; ring.fillAmount = 1; } aim.SetActive(false); }
+    void Dress() { bool has = held != Power.None; icon.color = Color.white; ring.transform.localRotation = Quaternion.identity; back.sprite = has ? ready : resting; ring.color = has ? Pale : Gold; icon.enabled = has; wait.enabled = !has; if (has) { icon.sprite = icons[(int)held]; ring.fillAmount = 1; } aim.SetActive(false); }
 
     public void Draw(CheeseRider rider, bool on, bool touch, TouchLayout a, float dt, float scale)
     {
@@ -57,11 +57,20 @@ public class PowerHud : MonoBehaviour
         }
         else if (held == Power.Wind && (look -= dt) <= 0) { look = .1f; RaceList.Show(aim, Chaos.Target >= 0); }
         RaceList.Show(key, !TouchInput.Shown);
+        bool ask = Chaos.Asking;
+        if (ask != asking)
+        {
+            asking = ask; if (ask) { sent = 0; Sound.Play(Cue.PowerUse); Haptics.Nudge(false); }                                     // in the frame of the press, whatever the referee will say
+            else { Dress(); if (Chaos.Held != Power.None && noAnswer) { shaken = .35f; note = "No answer. Try again"; noteIcon = icons[(int)held]; noteLeft = 1.8f; Sound.Play(Cue.PowerNo, .6f); } }
+            noAnswer = ask;
+        }
+        if (asking) { sent += dt; icon.color = new Color(1, 1, 1, .55f); ring.fillAmount = Controls.calm ? Mathf.Clamp01(sent / 2) : .3f; if (!Controls.calm) ring.transform.localRotation = Quaternion.Euler(0, 0, -400 * sent); }
 
         bool down = touch && TouchInput.It.Powering || Chaos.Asking; float o = !touch || down ? 1 : Mathf.Lerp(.4f, 1, Controls.opacity); if (held == Power.None) o *= .8f; else o = Mathf.Max(o, .85f); if (face.alpha != o) face.alpha = o;
         float size = (touch ? a.powerR * 2 : 92 * scale) * 224 / 212 / scale / 100 * (down ? .92f : 1);      // the picture is a little larger than the round thing in it
         Vector2 at = touch ? a.power : new Vector2(a.area.xMax - 66 * scale, a.area.yMin + 66 * scale); float shine = 0, grow = 1.1f;
         if (popped < 1) { popped = Mathf.Min(1, popped + dt / .55f); shine = 1 - popped; if (!Controls.calm) { size *= 1 + .35f * Mathf.Sin(popped * Mathf.PI) * (1 - popped * .4f); grow = 1 + .6f * popped; } }
+        else if (asking && sent < .25f) { shine = 1 - sent / .25f; if (!Controls.calm) size *= 1 - .12f * shine; }
         else if (urgent || Now == Kind.Tip) shine = Controls.calm ? .8f : .65f + .35f * Mathf.Sin(Time.time * (urgent ? 22 : 7));
         if (glow.alpha != shine) { glow.alpha = shine; glow.transform.localScale = new Vector3(grow, grow, 1); }
         if (shaken > 0) { shaken = Mathf.Max(0, shaken - dt); if (!Controls.calm) at.x += Mathf.Sin(shaken * 55) * 9 * scale * shaken / .35f; }
@@ -94,7 +103,8 @@ public class PowerHud : MonoBehaviour
     void Happened(Act x)
     {
         int me = Chaos.Mine; bool mine = x.from == me, at = x.to == me; if (me < 0 || !canvas.enabled || !mine && !at) return; bool wind = x.power == Power.Wind;
-        if (mine && x.deal is (Deal.NoRoom or Deal.Refused)) shaken = .35f;
+        if (mine && x.deal is (Deal.Used or Deal.NoTarget or Deal.NoRoom or Deal.Refused)) noAnswer = false;
+        if (mine && (x.deal == Deal.NoRoom || x.deal == Deal.Refused && Chaos.Waiting)) shaken = .35f;                          // a refusal of something long given up is not shown
         string s = x.deal switch
         {
             Deal.NoTarget when mine => "Nobody in reach yet", Deal.NoRoom when mine => "No room for a trap here",

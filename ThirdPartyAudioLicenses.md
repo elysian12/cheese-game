@@ -10,7 +10,7 @@ Every sound file in `UnityCheese/Assets/Audio` that comes from someone else, and
 | Credit line for Kenney | Not required, recommended | Done, on the same page |
 | 51 UI sound effects: the pack's readme names no licence, its page says CC0 | Release | Accepted on the page's statement; a saved copy of the page is recommended |
 
-Phase 09 added four interface sounds, all made for this game. Phase 14 added eleven sounds for Cheese Chaos, also made for this game. Last reviewed 24 December 2026.
+Phase 09 added four interface sounds, all made for this game. Phase 14 added eleven sounds for Cheese Chaos, also made for this game. Phase 15 added seven for coins, shop, daily tasks and badges, also made for this game. Last reviewed 24 December 2026.
 
 ## Must be credited in the game
 
@@ -69,7 +69,7 @@ The readme inside the 51 UI sounds pack does not name a licence. It allows perso
 
 ## Made for this game
 
-Computed from scratch by [`Tools/make_sounds.py`](Tools/make_sounds.py), with no outside material: `Roll_Wood`, `Wobble`, `Jump_1` to `Jump_3`, `Land_1` to `Land_4`, `HardLand_1` and `HardLand_2`, `Critical`, `Recover`, `Topple`, `Fall`, `Respawn`, `Checkpoint`, `Unlock`, `Count`, `Go`, `RaceCount`, `RaceGo`, `PlaceUp`, `PlaceDown`, `RivalHome`, `LastSeconds`, `Found`, `Victory`, `Defeat`, `Open`, `Close`, `Toggle`, `Star`, and for Cheese Chaos (Phase 14) `PowerReady`, `PowerUse`, `TrapDrop`, `TrapHit`, `WindBlast`, `WindWarn`, `ShieldUp`, `ShieldBlock`, `Turbo`, `PowerEnd`, `PowerNo`. These need no licence and no credit.
+Computed from scratch by [`Tools/make_sounds.py`](Tools/make_sounds.py), with no outside material: `Roll_Wood`, `Wobble`, `Jump_1` to `Jump_3`, `Land_1` to `Land_4`, `HardLand_1` and `HardLand_2`, `Critical`, `Recover`, `Topple`, `Fall`, `Respawn`, `Checkpoint`, `Unlock`, `Count`, `Go`, `RaceCount`, `RaceGo`, `PlaceUp`, `PlaceDown`, `RivalHome`, `LastSeconds`, `Found`, `Victory`, `Defeat`, `Open`, `Close`, `Toggle`, `Star`, and for Cheese Chaos (Phase 14) `PowerReady`, `PowerUse`, `TrapDrop`, `TrapHit`, `WindBlast`, `WindWarn`, `ShieldUp`, `ShieldBlock`, `Turbo`, `PowerEnd`, `PowerNo`, and for coins, shop, daily tasks and badges (Phase 15) `Coin`, `CoinsIn`, `Buy`, `NoCoins`, `Badge`, `TaskDone`, `Reveal`. These need no licence and no credit.
 
 ## Left out
 

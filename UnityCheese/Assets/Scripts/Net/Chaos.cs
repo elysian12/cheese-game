@@ -25,11 +25,16 @@ public static partial class Chaos
     public static float Wait => Can && hands[Mine].holds == Power.None ? Mathf.Clamp((hands[Mine].next - Tick) / PowerReferee.Rate, 0, 999) : 0;
     public static float Charge => !Can ? 0 : hands[Mine].holds != Power.None ? 1 : Mathf.Clamp01(1 - Wait / Mathf.Max(1, hands[Mine].drawn == 0 ? rules.first : rules.recharge));
     /// Pressed, and the referee has not answered yet.
-    public static bool Asking => Can && Link.pressed > hands[Mine].asked;
+    public static bool Asking => Can && Room.It && Waiting && Link.pressed > hands[Mine].asked;
+    /// The power that was pressed, while Asking. For the picture only: nothing has been granted yet.
+    public static Power Asked => Asking ? asked : Power.None;
+    /// Pressed a moment ago, and no answer has been told. Ends by itself, later than the referee would still accept the press (PowerReferee.Stale), so whoever presses again is not surprised by the old one.
+    public static bool Waiting => waits && Time.realtimeSinceStartup - askedAt < 2;
+    static Power asked; static float askedAt; static bool waits;
     /// The power button. False: nothing to use now.
     public static bool Use()
     {
-        if (Held == Power.None || Asking || !Link.Mine || !Room.It || Room.It.State != RoomState.Riding || Room.It.Ride != Net.It.Ridden || Link.rider.hold || Link.rider.Toppled) return false; Link.Mine.Ask(Held); return true;
+        if (Held == Power.None || Asking || !Link.Mine || !Room.It || Room.It.State != RoomState.Riding || Room.It.Ride != Net.It.Ridden || Link.rider.hold || Link.rider.Toppled) return false; asked = Held; askedAt = Time.realtimeSinceStartup; waits = true; Link.Mine.Ask(asked); return true;
     }
     static float Left(int until) => until <= 0 ? 0 : Mathf.Clamp((until - Tick) / PowerReferee.Rate, 0, 60);          // 0: never given. The ticks before "Go!" are negative, so 0 would still lie ahead
     static bool Has(int line) => line >= 0 && line < hands.Length && On && !Race.Settled;
@@ -63,7 +68,7 @@ public static partial class Chaos
     static int used, given, taken, level; static Power hitBy; static float hitAt;
 
     /// Before the next race.
-    internal static void Fresh() { Array.Clear(hands, 0, hands.Length); Array.Clear(traps, 0, traps.Length); Array.Clear(riders, 0, riders.Length); Array.Clear(ways, 0, ways.Length); Array.Clear(turned, 0, turned.Length); Mine = aim = lain = -1; used = given = taken = 0; hitBy = Power.None; lying.Clear(); }
+    internal static void Fresh() { Array.Clear(hands, 0, hands.Length); Array.Clear(traps, 0, traps.Length); Array.Clear(riders, 0, riders.Length); Array.Clear(ways, 0, ways.Length); Array.Clear(turned, 0, turned.Length); Mine = aim = lain = -1; used = given = taken = 0; hitBy = Power.None; waits = false; lying.Clear(); }
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void Clear() { Fresh(); kept = false; told = -1; room = ""; Acted = null; }
 
     /// Every frame in a room.
@@ -71,8 +76,8 @@ public static partial class Chaos
     {
         kept = r.Race && r.Chaos; if (!kept || r.Ride != Net.It.Ridden || !Net.Riding) return; level = r.Level + 1; if (room != Net.Code) { room = Net.Code; told = -1; }
         for (int i = 0; i < Room.Most; i++) { var l = r.RiderOf(i); if (l && l == Link.Mine) Mine = i; riders[i] = !l ? null : l == Link.Mine ? Link.rider : l.shown; }
-        if (r.State != RoomState.Riding) return; rules = r.Rules.Clean(); for (int i = 0; i < hands.Length; i++) hands[i] = r.Hands[i]; for (int i = 0; i < traps.Length; i++) traps[i] = r.Laid[i];
-        if (Held == Power.Wind && Time.unscaledTime >= nextAim) { nextAim = Time.unscaledTime + .1f; r.See(seen); guess.rules = rules; guess.course = Race.CourseOf(r); Array.Copy(hands, guess.hands, hands.Length); aim = guess.Aim((int)Tick, Mine, seen); }
+        if (r.State != RoomState.Riding) return; rules = r.Rules.Clean(); for (int i = 0; i < hands.Length; i++) hands[i] = r.Hands[i]; for (int i = 0; i < traps.Length; i++) traps[i] = r.Laid[i]; if (Race.CourseOf(r) is { } way) guess.course = way;
+        if (Held == Power.Wind && Time.unscaledTime >= nextAim) { nextAim = Time.unscaledTime + .1f; r.See(seen); guess.rules = rules; Array.Copy(hands, guess.hands, hands.Length); aim = guess.Aim((int)Tick, Mine, seen); }
         int newest = 0; for (int i = 0; i < Room.News; i++) newest = Mathf.Max(newest, r.Acts[i].id); int first = told; told = newest;
         for (int id = Mathf.Max(first + 1, newest - Room.News + 1, 1); id <= newest; id++) { var a = r.Acts[id % Room.News]; if (a.id == id && a.deal is not Deal.None and <= Deal.Expired && a.power <= Power.Turbo && Mathf.Abs(Tick - a.tick) < 2 * PowerReferee.Rate) Happen(a); }
     }
@@ -82,8 +87,8 @@ public static partial class Chaos
         if (a.from is < -1 or >= Room.Most) a.from = -1; if (a.to is < -1 or >= Room.Most) a.to = -1; bool me = a.from == Mine && Mine >= 0, at = a.to == Mine && Mine >= 0; if (a.way != 0 && a.to >= 0) ways[a.to] = a.way > 0 ? 1 : -1;
         if (me && a.deal == Deal.Received) Log("power_received", a.power); else if (me && a.deal == Deal.Used) { used++; Log("power_activated", a.power); }
         else if (me && a.deal == Deal.Hit) { given++; Log("power_hit", a.power); } else if (at && a.deal == Deal.Blocked) Log("power_blocked", a.power);
-        if (at && a.deal == Deal.Hit) { taken++; hitBy = a.power; hitAt = Time.unscaledTime; if (a.power == Power.Wind && Can && !Link.rider.hold) Link.rider.Blow(ways[Mine] * rules.push); }
-        Acted?.Invoke(a);
+        if (at && a.deal == Deal.Hit) { taken++; hitBy = a.power; hitAt = Time.unscaledTime; if (a.power == Power.Wind && Can && !Link.rider.hold) Link.rider.Blow(ways[Mine] * rules.push, Mathf.Min(1, Mathf.Abs(a.way) / 100f)); }
+        Acted?.Invoke(a); if (me && a.deal is (Deal.Used or Deal.NoTarget or Deal.NoRoom or Deal.Refused)) waits = false;
     }
     static void Log(string what, Power p) => AnalyticsService.Log(what, ("power", p.ToString().ToLowerInvariant()), ("level", level), ("place", Race.Place));
 
@@ -91,7 +96,13 @@ public static partial class Chaos
     internal static float Fast(in Hand h, in PowerRules r, float at) { float to = Mathf.Abs(h.turboTo) / (float)PowerReferee.Rate; var c = r.Clean(); return to > 0 && at > to - c.turbo - .4f && at < to + 1 ? c.turboSpeed : 1; }
 
     /// Every frame of the own ride, connected or not. Without powers both are 1, and the ride is the classic one.
-    internal static void Ride(CheeseRider r) { bool on = Can && !r.hold; r.turbo = on && TurboLeft(Mine) > 0 ? rules.turboSpeed : 1; r.grip = on && SlipLeft(Mine) > 0 ? rules.grip : 1; }
+    internal static void Ride(CheeseRider r) { bool on = Can && !r.hold; r.turbo = on && TurboLeft(Mine) > 0 ? rules.turboSpeed : 1; r.grip = on && SlipLeft(Mine) > 0 ? rules.grip : 1; r.ease = r.turbo > 1 ? Ease(r) : 1; }
+    static float Ease(CheeseRider r)
+    {
+        var c = guess.course; if (c == null) return 1; Vector3 at = r.transform.position; int mover = -1;
+        if (r.floor && r.floor.slider is { } deck && deck) { at -= deck.Offset(r.clock); for (int i = 0; i < c.Count; i++) if (c[i].mover > 0 && c[i].at == deck.Home) mover = c[i].mover - 1; }
+        return PowerReferee.Ease(c, at, mover, r.transform.eulerAngles.y, r.speed);
+    }
     /// The own rider falls: because of a power?
     internal static void Fell() { if (On && hitBy != Power.None && Time.unscaledTime - hitAt < 3) Log("power_fall", hitBy); hitBy = Power.None; }
     internal static void Over() => End("chaos_race_completed");

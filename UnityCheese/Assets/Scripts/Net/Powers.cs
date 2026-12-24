@@ -49,11 +49,11 @@ public struct Trap : INetworkStruct { public int id, from, to; public sbyte owne
 /// Something that happened with powers. Every one has its own number, written once by the referee and shown once by every game.
 public enum Deal : byte { None, Received, Used, NoTarget, NoRoom, Refused, Warned, Hit, Blocked, Spared, Expired }      // Warned: wind on its way. Spared: arrived at somebody who is safe, in the air or down. Expired: shield, turbo or trap at its end
 /// from and to: Received, Expired shield or turbo: both the rider. Used: to is the target of the wind, the rider itself for shield and turbo, -1 for a trap. NoTarget, NoRoom, Refused: to -1. Warned, Hit, Blocked, Spared: attacker (owner of the trap) and victim. Expired trap: its owner and -1.
-/// at: the trap, else the rider. way: where a gust pushes its victim, 1 its right, -1 its left.
+/// at: the trap, else the rider. way: where a gust pushes its victim, above 0 its right, below 0 its left, and how hard: 100 is the full push, less where there is little room.
 public struct Act : INetworkStruct { public int id, tick; public Deal deal; public Power power; public sbyte from, to, way; public Vector3 at; }      // from, to: lines of the race table, -1 none
 
 /// How a rider stands, as its own game reported it last (never as it is drawn). What the referee judges by.
-public struct Seen { public bool racing, grounded, toppled, critical; public Vector3 at; public float yaw, speed, along; public int deck, falls, place; public int press; public Power presses; }
+public struct Seen { public bool racing, grounded, toppled, critical; public Vector3 at; public float yaw, speed, along; public int deck, falls, place; public int press, pressedAt; public Power presses; }      // pressedAt: when the last press was made, in ticks on the rider's own clock
 
 /// The rules of the powers, without a network and without a scene, so they can be tested and played through quickly. The host's game feeds it, and copies what it says into Room.
 /// It is no proof against cheating: in Shared Mode each rider's own game applies what is written here to its own ride.
@@ -72,6 +72,11 @@ public class PowerReferee
     const int Arm = 11, Pause = 8;                                         // ticks: a new trap is harmless for this long, so whoever rides close behind can see it; between two presses that come to nothing
     const float Behind = 1.5f, Back = 14, Apart = 4;                       // metres: a trap lies this far behind, at most this far; two traps are never closer, so there is always a way past
     readonly Seen[] was = new Seen[Room.Most];                             // only to see the way between two reports; a new host does without for one tick
+
+    /// Ticks after which a press is too old to count: longer than any line that can still be raced on needs, and far shorter than a lost connection or a change of host.
+    public const int Stale = Rate * 3 / 2;
+    /// Not constants only so that a test can try other numbers. FullGust: seconds of riding, times the push, that must be free to the side for a full gust. FullTurn, NoTurn: degrees up to which a Turbo Roll keeps all of its extra speed, and from which it keeps none. Lead: seconds ahead that it looks for bends.
+    public static float FullGust = .4f, FullTurn = 20, NoTurn = 45, Lead = 1;
 
     /// Before a race. The numbers of the acts go on.
     public void Reset(in PowerRules r)
@@ -100,7 +105,7 @@ public class PowerReferee
             ref var h = ref hands[i]; ref var s = ref seen[i];
             if (h.windAt != 0 && now >= h.windAt)
             {
-                int from = Mathf.Min(h.windFrom, n - 1), way = Way(i, s); h.windAt = 0; h.windFrom = 0;
+                int from = Mathf.Min(h.windFrom, n - 1), way = Gust(i, s); h.windAt = 0; h.windFrom = 0;
                 if (s.racing && now < h.shieldTo || Open(now, i, seen) && Fair(s, 0, SpaceLate)) Strike(now, Power.Wind, from, i, s.at, way); else Tell(now, Deal.Spared, Power.Wind, from, i, s.at, way);
             }
             if (!s.racing || h.holds != Power.None || now < h.next || rules.on == 0) continue;
@@ -112,7 +117,25 @@ public class PowerReferee
 
     /// Can be blown at: on its wheel, on the ground, and nothing bad has just happened to it.
     bool Open(int now, int i, Seen[] seen) => seen[i].racing && seen[i].grounded && !seen[i].toppled && !seen[i].critical && now >= hands[i].safeTo && now >= hands[i].slipTo;
-    int Way(int i, in Seen s) => course.Side(course.On(s.at, s.deck), s.at, s.yaw, (hands[i].windAt & 1) == 0, out _);
+    /// Which way and how hard, see Act.way: towards the side with more room, and softer the less there is of it, here and on the decks reached before a rider has steered back.
+    int Gust(int i, in Seen s)
+    {
+        int d = course.On(s.at, s.deck), way = course.Side(d, s.at, s.yaw, (hands[i].windAt & 1) == 0, out float room); float z = Vector3.Dot(s.at - course[d].at, course[d].ahead), left = Mathf.Max(3, s.speed) * 1.2f;
+        while ((d = Next(course, d, ref z, ref left)) >= 0) room = Mathf.Min(room, course[d].side); return way * Mathf.RoundToInt(100 * Mathf.Clamp(room / Mathf.Max(.01f, FullGust * rules.push * Mathf.Max(3, s.speed)), .3f, 1));
+    }
+    /// The deck after this one, -1 when it is more than left metres away. z: metres past the middle of the deck. Both go on to the next one. A way that turns sharply leaves the deck in its middle.
+    static int Next(Course c, int deck, ref float z, ref float left)
+    {
+        ref readonly var b = ref c[deck]; int n = b.plank ? b.joins : deck + 1; if (n < 0 || n >= c.Count || c[n].plank) return -1; bool side = Mathf.Abs(Vector3.Dot(b.ahead, c[n].ahead)) < .5f;
+        left -= Mathf.Max(0, (side ? 0 : b.half) - z); if (!(left >= 0)) return -1; left -= c[n].gap + (side ? b.side : 0); z = -c[n].half; return n;
+    }
+    /// How much of its extra speed a Turbo Roll keeps here, 0 to 1. Less before a bend, in it, and until the rider looks along the way again. Never less than the normal speed: only the extra goes.
+    public static float Ease(Course c, Vector3 at, int mover, float yaw, float speed)
+    {
+        int d = c.On(at, mover); float a = yaw * Mathf.Deg2Rad, z = Vector3.Dot(at - c[d].at, c[d].ahead), left = 1.5f + Lead * speed, worst = 1; Vector3 look = new(Mathf.Sin(a), 0, Mathf.Cos(a));          // left: room to lose the extra speed (coasting) and to begin the turn
+        do { Vector3 to = c[d].ahead; to.y = 0; worst = Mathf.Min(worst, Vector3.Dot(look, to.normalized)); } while ((d = Next(c, d, ref z, ref left)) >= 0);
+        return 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(FullTurn, NoTurn, Mathf.Acos(Mathf.Clamp(worst, -1, 1)) * Mathf.Rad2Deg));
+    }
     /// May a gust that arrives in so many seconds hit this rider? Not on a beam, not before a jump, and only with enough room on the side it pushes to: at 6 m/s it carries a rider who answers after a third of a second about 1.6 m aside, at 10 m/s 2.3 m (worked out with Balance). share: of that room.
     bool Fair(in Seen v, float seconds, float share) { int d = course.On(v.at, v.deck); if (course.Calm(d, v.along, v.speed, seconds)) return false; course.Side(d, v.at, v.yaw, true, out float room); return room >= share * rules.push * Mathf.Max(3, v.speed); }
     const float Space = .15f, SpaceLate = .1f;                             // when aimed; when it arrives, for whoever has got faster or nearer to an edge meanwhile
@@ -127,12 +150,13 @@ public class PowerReferee
     void Judge(int now, int i, Seen[] seen)
     {
         ref var h = ref hands[i]; ref var s = ref seen[i]; h.asked = s.press; var p = h.holds; h.quiet = now + Pause; int to = i;
-        if (p == Power.None || s.presses != p) { Tell(now, Deal.Refused, s.presses <= Power.Turbo ? s.presses : Power.None, i, -1, s.at); return; }
+        bool old = (long)now - s.pressedAt > Stale || (long)s.pressedAt - now > Rate;                                                // made before or while the line was lost, or by a clock that cannot be right
+        if (p == Power.None || s.presses != p || old) { Tell(now, Deal.Refused, s.presses <= Power.Turbo ? s.presses : Power.None, i, -1, s.at); return; }
         Vector3 at = s.at; if (p == Power.Wind && (to = Aim(now, i, seen)) < 0) { Tell(now, Deal.NoTarget, p, i, -1, at); return; }
         if (p == Power.Slippery) { to = -1; if (!Lay(now, i, s, act + 1, out at)) { Tell(now, Deal.NoRoom, p, i, -1, s.at); return; } }
         h.holds = Power.None; h.next = now + Ticks(rules.recharge); Tell(now, Deal.Used, p, i, to, at);
         if (p == Power.Shield) h.shieldTo = now + Ticks(rules.shield); else if (p == Power.Turbo) h.turboTo = now + Ticks(rules.turbo);
-        else if (p == Power.Wind) { hands[to].windAt = now + Ticks(rules.warn); hands[to].windFrom = (byte)i; Tell(now, Deal.Warned, p, i, to, seen[to].at, Way(to, seen[to])); }
+        else if (p == Power.Wind) { hands[to].windAt = now + Ticks(rules.warn); hands[to].windFrom = (byte)i; Tell(now, Deal.Warned, p, i, to, seen[to].at, Gust(to, seen[to])); }
     }
 
     /// Whom a gust from this line would reach: the nearest one ahead, -1 nobody. One metre more than the range, because every place is a moment old.

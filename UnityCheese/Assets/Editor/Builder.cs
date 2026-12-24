@@ -71,7 +71,7 @@ public static class Builder
         Baker.Clear();
         var water = Asset("Water", "Cheese/Waterfall"); water.SetColor("_Color", Hex("#7FC4D6")); water.SetColor("_Deep", Hex("#5BA3C4")); Asset("Cloud", "Cheese/Cloud").SetColor("_Horizon", Horizon.gamma);
 
-        SeaMeshes(); Looks(); AudioBuilder.Build(); PowerKit();
+        SeaMeshes(); Looks(); AudioBuilder.Build(); PowerKit(); LookKit();
 
         var catalog = LevelDesigns.Catalog();
         string all = AssetDatabase.GetAssetPath(catalog); string[] levels = catalog.levels.Select(AssetDatabase.GetAssetPath).ToArray();
@@ -557,13 +557,13 @@ public static class Builder
     }
 
     /// One kind of effect: pictures `first` and on of T_Fx, never more than `most` at a time.
-    static ParticleSystem Sprites(Transform parent, string name, int first, int kinds, int most, float gravity, AnimationCurve size, bool fade)
+    static ParticleSystem Sprites(Transform parent, string name, int first, int kinds, int most, float gravity, AnimationCurve size, bool fade, string look = "Fx")
     {
         var p = Child(name, parent, Vector3.zero).gameObject.AddComponent<ParticleSystem>(); var m = p.main; m.simulationSpace = ParticleSystemSimulationSpace.World; m.maxParticles = most; m.gravityModifier = gravity; m.startRotation3D = true;
         var em = p.emission; em.rateOverTime = 0; var shape = p.shape; shape.enabled = false; var s = p.sizeOverLifetime; s.enabled = true; s.size = new ParticleSystem.MinMaxCurve(1, size);
         var sheet = p.textureSheetAnimation; sheet.enabled = true; sheet.numTilesX = sheet.numTilesY = 4; sheet.frameOverTime = 0; sheet.startFrame = kinds == 1 ? new ParticleSystem.MinMaxCurve(first / 16f) : new ParticleSystem.MinMaxCurve(first / 16f, (first + kinds - .01f) / 16f);
         if (fade) { var c = p.colorOverLifetime; c.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(.8f, .4f), new GradientAlphaKey(0, 1) }); c.color = g; }
-        var r = p.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Fx.mat"); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; return p;
+        var r = p.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>($"Assets/Materials/{look}.mat"); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; return p;
     }
     static void Flat(ParticleSystem p) { var r = p.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Mesh; r.mesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx"); r.alignment = ParticleSystemRenderSpace.World; }
 
@@ -615,6 +615,37 @@ public static class Builder
             string path = $"Assets/Settings/{name}.asset"; var m = AssetDatabase.LoadAssetAtPath<Mesh>(path); if (!m) { m = new Mesh(); AssetDatabase.CreateAsset(m, path); }
             m.Clear(); m.SetVertices(v); if (c != null) m.SetColors(c); m.SetTriangles(tri, 0); m.RecalculateNormals(); m.RecalculateBounds(); EditorUtility.SetDirty(m); return m;
         }
+    }
+
+    /// Without the levels: the pictures, hats and trails of the wardrobe only.
+    [MenuItem("Cheese/Rebuild looks")]
+    public static void BuildLooks() { AssetDatabase.Refresh(); Textures(); LookKit(); AssetDatabase.SaveAssets(); Debug.Log("CHEESE looks built"); }
+
+    /// Hats and trails for the wardrobe (Tools/make_cosmetics.py, Tools/make_fx.py), one prefab each in Resources/Looks: loaded only when somebody wears one. The textures must be imported before.
+    public static void LookKit()
+    {
+        const string to = "Assets/Resources/Looks/"; Directory.CreateDirectory("Assets/Baked");
+        foreach (var (name, gloss) in new[] { ("Straw", .12f), ("Party", .16f), ("Pilot", .5f), ("Crown", .62f) })
+        {
+            Hero(Mat("Hat_" + name, "#FFFFFF", gloss, "T_Hat_" + name));
+            var stage = new GameObject("Stage").transform; var mouse = Child("Mouse", stage, Vector3.zero); Model("SM_Mouse", mouse, Vector3.zero); var hat = Child("Hat_" + name, stage, Vector3.zero); Model("SM_Hat_" + name, hat, Vector3.zero); Baker.Shade(hat, mouse);
+            hat.SetParent(mouse.GetComponentsInChildren<Transform>().First(p => p.name == "Head"), true); hat.SetParent(null, false);      // keeps its place relative to the bone, as modelled: right in every pose
+            if (hat.GetComponentInChildren<Collider>()) throw new Exception("a hat must not have a collider"); PrefabUtility.SaveAsPrefabAsset(hat.gameObject, to + hat.name + ".prefab"); Object.DestroyImmediate(hat.gameObject); Object.DestroyImmediate(stage.gameObject);
+        }
+
+        Asset("Trail", "Cheese/Fx").SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "T_Trail.png") ?? throw new Exception("run Tools/make_fx.py")); var rainbow = Asset("Rainbow", "Cheese/Fx"); rainbow.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "T_Rainbow.png"));
+        AnimationCurve pop = new(new Keyframe(0, .3f), new Keyframe(.2f, 1), new Keyframe(.75f, 1), new Keyframe(1, 0)), grow = new(new Keyframe(0, .4f), new Keyframe(.6f, 1), new Keyframe(.94f, 1.12f), new Keyframe(1, 0)), away = AnimationCurve.EaseInOut(0, 1, 1, 0);
+        Color32 white = new(255, 255, 255, 235);
+        Bits("Petals", 0, 4, 36, .12f, pop, t => { t.rate = 38; t.small = .10f; t.big = .17f; t.life = .75f; t.rise = .55f; t.tints = new[] { white, new Color32(255, 226, 234, 235) }; });
+        Bits("Bubbles", 4, 4, 24, -.04f, grow, t => { t.rate = 24; t.small = .07f; t.big = .17f; t.life = .8f; t.rise = .35f; t.tints = new Color32[] { new(255, 255, 255, 215), new(214, 240, 255, 215), new(255, 226, 244, 215) }; });
+        Bits("Stars", 8, 4, 40, .05f, away, t => { t.rate = 46; t.small = .08f; t.big = .17f; t.life = .7f; t.rise = .4f; t.tints = new Color32[] { new(255, 255, 255, 255), new(255, 236, 150, 255), new(200, 226, 255, 255) }; });
+        var band = Kit("Rainbow", out var trail); var b = trail.ribbon = Child("Ribbon", band, Vector3.zero).gameObject.AddComponent<TrailRenderer>(); trail.life = .42f; b.sharedMaterial = rainbow; b.time = trail.life; b.minVertexDistance = .12f; b.alignment = LineAlignment.TransformZ; b.textureMode = LineTextureMode.Stretch;
+        b.widthMultiplier = .32f; b.widthCurve = new(new Keyframe(0, .8f), new Keyframe(.15f, 1), new Keyframe(1, .55f)); b.numCapVertices = 0; b.shadowCastingMode = ShadowCastingMode.Off; b.receiveShadows = false; b.emitting = false;
+        var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0) }, new[] { new GradientAlphaKey(.8f, 0), new GradientAlphaKey(.6f, .5f), new GradientAlphaKey(0, 1) }); b.colorGradient = g; Done(band);
+
+        void Bits(string name, int first, int kinds, int most, float gravity, AnimationCurve size, Action<WheelTrail> set) { var o = Kit(name, out var t); t.bits = Sprites(o, "Bits", first, kinds, most, gravity, size, false, "Trail"); set(t); var spin = t.bits.rotationOverLifetime; spin.enabled = name != "Bubbles"; spin.z = new ParticleSystem.MinMaxCurve(-2.5f, 2.5f); Done(o); }
+        static Transform Kit(string name, out WheelTrail t) { t = new GameObject("Trail_" + name).AddComponent<WheelTrail>(); return t.transform; }
+        static void Done(Transform o) { PrefabUtility.SaveAsPrefabAsset(o.gameObject, to + o.name + ".prefab"); Object.DestroyImmediate(o.gameObject); }
     }
 
     static ParticleSystem Particles(string name, Transform parent, Vector3 pos, string material, float small, float big, float life, float speed, float gravity)
