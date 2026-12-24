@@ -1,6 +1,6 @@
 # Phase 12: Multiplayer Networking and Private Rooms
 
-Starts from tag `phase11-approved` · 24 December 2026 · **waiting for director approval**, Phase 13 not started
+Starts from tag `phase11-approved` · 24 December 2026 · **approved by the director**, Phase 13 not started
 
 ## Result
 
