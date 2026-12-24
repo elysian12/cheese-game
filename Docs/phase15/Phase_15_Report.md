@@ -1,6 +1,6 @@
 # Phase 15: Coins, Looks, Daily Challenges and Achievements
 
-Starts from tag `phase14-approved` · 24 December 2026 · **waiting for director approval**, Phase 16 not started
+Starts from tag `phase14-approved` · 24 December 2026 · **approved by the director**, Phase 16 not started
 
 ## Result
 
