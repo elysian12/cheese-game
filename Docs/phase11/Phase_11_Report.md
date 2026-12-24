@@ -1,6 +1,6 @@
 # Phase 11: AdMob Monetization and Firebase Remote Configuration
 
-Starts from tag `phase10-approved` · 24 December 2026 · **waiting for director approval**, Phase 12 not started
+Starts from tag `phase10-approved` · 24 December 2026 · **approved by the director**, Phase 12 not started
 
 ## Result
 
