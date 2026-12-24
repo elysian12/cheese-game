@@ -1,6 +1,6 @@
 # Phase 13: Competitive Racing and Quick Match
 
-Starts from tag `phase12-approved` · 24 December 2026 · **waiting for director approval**, Phase 14 not started
+Starts from tag `phase12-approved` · 24 December 2026 · **approved by the director**, Phase 14 not started
 
 ## Result
 
